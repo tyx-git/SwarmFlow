@@ -1,0 +1,70 @@
+{
+  "name": "swarmflow",
+  "version": "0.4.0",
+  "private": true,
+  "description": "SwarmFlow — A multi-agent AI coding assistant with swarm orchestration, parallel sub-agents, and adaptive context management",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "node node_modules/typescript/bin/tsc -p tsconfig.json && node scripts/build.mjs",
+    "build:sea": "node scripts/build.mjs",
+    "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+    "dev": "node --import tsx src/cli.ts",
+    "start": "node --import tsx src/cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.61.0",
+    "@inquirer/prompts": "^8.3.0",
+    "@jimp/plugin-print": "1.6.1",
+    "@joplin/turndown-plugin-gfm": "^1.0.67",
+    "@mozilla/readability": "^0.6.0",
+    "@opentui/core": "0.4.1",
+    "@opentui/react": "0.4.1",
+    "@xmldom/xmldom": "^0.9.10",
+    "commander": "^12.0.0",
+    "diff": "^9.0.0",
+    "gpt-tokenizer": "^3.4.0",
+    "ignore": "^7.0.13",
+    "jimp": "^1.6.0",
+    "js-yaml": "^4.1.0",
+    "jszip": "^3.10.1",
+    "linkedom": "^0.18.12",
+    "mammoth": "^1.12.0",
+    "marked": "^15.0.0",
+    "marked-terminal": "^7.0.0",
+    "openai": "^4.90.0",
+    "react": "^19.2.4",
+    "shiki": "^4.0.2",
+    "string-width": "7.2.0",
+    "strip-ansi": "^7.1.0",
+    "tree-sitter-bash": "^0.25.1",
+    "tree-sitter-powershell": "^0.26.4",
+    "turndown": "^7.2.4",
+    "unpdf": "^1.6.2",
+    "web-tree-sitter": "0.25.10"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^20",
+    "@types/react": "^19.2.14",
+    "@types/turndown": "^5.0.6",
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.4"
+  },
+  "optionalDependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "@opentui/core-darwin-arm64": "0.4.1",
+    "@opentui/core-linux-arm64": "0.4.1",
+    "@opentui/core-linux-x64": "0.4.1",
+    "@opentui/core-win32-arm64": "0.4.1",
+    "@opentui/core-win32-x64": "^0.4.1"
+  }
+}
