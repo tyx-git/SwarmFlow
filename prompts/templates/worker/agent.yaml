@@ -1,0 +1,8 @@
+type: agent
+name: worker
+description: "Bounded implementation agent with project-file editing and validation tools."
+system_prompt_file: system_prompt.md
+tools: [read, edit, bash, web_search, web_fetch, find_symbol, grep, glob, list_dir, jq, kill_shell, await_event, task_create, task_list, task_get, task_update, send_message]
+tools_prompt_file: tools.md
+mcp_tools: none
+max_tool_rounds: 200

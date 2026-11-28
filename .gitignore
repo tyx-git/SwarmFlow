@@ -1,0 +1,7 @@
+node_modules/
+release/
+dist/
+.tmp/
+.dsh/
+external/*
+!external/opentui/
