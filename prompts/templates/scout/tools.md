@@ -34,7 +34,9 @@ Inspect configuration, manifests, and structured fixtures with a focused query i
 
 ### `bash`
 `bash(command, timeout, cwd?)`
-Run only non-destructive inspection, reproduction, test, and verification commands: re-run a claimed check, `git status` / `git log` / `git diff` to confirm history, or a focused read-only probe. `timeout` is required (1–600 seconds); it is a synchronous wait budget, not a kill switch. Never modify source or configuration, stage or commit, or run state-changing commands. Normal build/cache output from standard checks is acceptable. If the wait budget elapses, the command keeps running as a tracked background shell; the result includes its absolute log path inside the project: `.swarmflow/<session-id>/shells/<shell-id>.log` for a root session, or `.swarmflow/<root-session-id>/agents/<child-id>/shells/<shell-id>.log` for a child agent. Read that exact path with `read_file` (`tail_lines=200` shows the latest output), wait with `await_event`, or stop it with `kill_shell`. Never re-run it just because it timed out.
+Run only non-destructive inspection, reproduction, test, and verification commands: re-run a claimed check, `git status` / `git log` / `git diff` to confirm history, or a focused read-only probe. `timeout` is required (1–600 seconds); it is a synchronous wait budget, not a kill switch. Never modify source or configuration, stage or commit, or run state-changing commands. Normal build/cache output from standard checks is acceptable. A timed-out command keeps running as a tracked background shell; use its reported `log:` path with `read_file`, wait with `await_event`, or stop it with `kill_shell` — never re-run it just because it timed out.
+
+{SHELL_NOTES}
 
 ### `kill_shell`
 `kill_shell(ids, signal?)`

@@ -97,7 +97,7 @@ export function deliverInboxMessage(host: InboxHost, msg: MessageEnvelope): Deli
   host._inbox.push(msg);
   // 搭车消息（wake === false）不会从 idle 启动回合；它们留在 inbox 里，
   // 等别的消息（用户输入或唤醒消息）把 agent 叫醒时一起排空。
-  if (host._agentState === "idle" && msg.wake !== false) {
+  if (host._agentState === "idle" && isWakingMessage(msg)) {
     host._scheduleAutoResume();
   }
   return { accepted: true };
@@ -205,9 +205,9 @@ export async function autoResumeFromIdle(host: InboxHost): Promise<void> {
     if (host._agentState !== "idle") return;
     if (host._activeAsk) return;
     if (host._pendingTurnState) return;
-    // 没有可处理的内容就跳过：inbox 为空，且没有待回复的
-    // user_message 条目。
-    if (host._inbox.length === 0 && !host._hasUnprocessedUserMessage()) return;
+    // 起回合闸门：只有唤醒型消息构成起回合的理由。搭车消息（wake:false）
+    // 不构成——它们等下一个真实回合顺带排空（见 beginActiveInput）。
+    if (!hasWakingInboxMessages(host) && !host._hasUnprocessedUserMessage()) return;
     try {
       await host._turnInner("", { skipUserInput: true });
     } catch (err) {
@@ -248,19 +248,25 @@ export function hasUnprocessedUserMessage(host: InboxHost): boolean {
 }
 
 /**
- * 检查 inbox 里是否有待处理消息。
+ * 排空闸门：回合已经开启，只问“有没有内容要注入”。
+ * 搭车消息（wake:false）也要在这一回合落日志，所以这里不区分 wake。
  */
 export function hasInboxMessages(host: InboxHost): boolean {
   return host._inbox.length > 0;
 }
 
 /**
- * 检查 inbox 里是否有待处理的“唤醒型”消息。搭车消息（wake === false）
- * 不阻塞手动上下文命令——它们是等待下个回合的被动记录
- *（例如用户发起的 kill 通知）。
+ * 起回合闸门：只有唤醒型消息才允许 idle 会话自行起一个回合。
+ * 搭车消息（wake:false）不构成理由——它们是等待下个回合的被动记录
+ *（例如用户发起的 kill 通知），也不阻塞手动上下文命令。
  */
 export function hasWakingInboxMessages(host: InboxHost): boolean {
-  return host._inbox.some((msg) => msg.wake !== false);
+  return host._inbox.some(isWakingMessage);
+}
+
+/** `wake` 的唯一判定：缺省视为唤醒，只有显式 false 才是搭车。 */
+export function isWakingMessage(msg: MessageEnvelope): boolean {
+  return msg.wake !== false;
 }
 
 /** 真正投递用户输入前，清掉上一批已完成的任务列表。 */

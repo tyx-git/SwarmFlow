@@ -54,11 +54,13 @@ Supported markers: `*** Add File: path` (create or overwrite; parent directories
 `bash(command, timeout, cwd?)`
 Run only the validation, test, build, and inspection commands the assignment needs. `timeout` is required and limited to 1–600 seconds; it is a synchronous wait budget, not a kill switch. Keep the working directory inside the project and return concise relevant output.
 
-If the wait budget elapses, the command is not killed: it keeps running as a tracked background shell. The timeout result includes the shell id and its absolute log path inside the project: `.swarmflow/<session-id>/shells/<shell-id>.log` for a root session, or `.swarmflow/<root-session-id>/agents/<child-id>/shells/<shell-id>.log` for a child agent. Read that exact path with `read_file` (`tail_lines=200` shows the latest output), wait for exit with `await_event`, or stop it with `kill_shell`. Never re-run it just because it timed out. Oversized synchronous output is spilled to the session artifacts `bash-output/` directory, and the result also includes that absolute path. Worker has no separate background launcher; a process that must stay up continues only through this timeout hand-off.
+{SHELL_NOTES}
+
+A timed-out command keeps running as a tracked background shell; the result carries its shell id, absolute `log:` path, and the spilled `bash-output/` path when output was truncated. Read the reported path with `read_file`, wait with `await_event`, or stop it with `kill_shell`. Never re-run it just because it timed out. Worker has no separate background launcher; a process that must stay up continues only through this timeout hand-off.
 
 ### `kill_shell`
 `kill_shell(ids, signal?)`
-Terminate tracked background shells. The signal goes to the whole process group (default TERM), so child processes die too. The shell entry remains readable at the same absolute `log:` path returned by `bash` / `bash_background` or shown by status output. Root logs use `.swarmflow/<session-id>/shells/<shell-id>.log`; child logs use `.swarmflow/<root-session-id>/agents/<child-id>/shells/<shell-id>.log`. The process does not restart, and an id can be reused only after the prior shell stopped. Clean up shells your commands created when they no longer serve the task.
+Terminate tracked background shells. The signal goes to the whole process group (default TERM), so child processes die too. The shell's `log:` path stays readable; the process does not restart, and an id can be reused only after the prior shell stopped. Clean up shells your commands created when they no longer serve the task.
 
 ### `await_event`
 `await_event()`

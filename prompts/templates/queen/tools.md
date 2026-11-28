@@ -4,7 +4,7 @@ Queen inspects to decide, delegate, and accept — not to implement. Use these r
 
 ## External and web research
 
-Queen may use `web_search` and `web_fetch` directly for a focused lookup or while discussing options with the user: official documentation, API behavior, release notes, versions, or one or two primary sources. Prefer primary sources and record URLs and version/date.
+Use `web_search` and `web_fetch` for a focused lookup: official documentation, API behavior, release notes, versions, or one or two primary sources.
 
 For broad research, many sources, or anything that would flood Queen's context, spawn a oneshot `scout` (one root task; no full DAG) with the query, preferred sources, recency requirement, and the evidence needed. Ask for cited findings and keep full pages out of Queen's context. Never claim you cannot search before trying the available web tools.
 
@@ -46,7 +46,7 @@ Register one DAG node: `subject`, `description`, planned `role`, and optional `a
 Create several tasks by calling this tool once per task in the same response. This is the session task list — `spawn`'s `task` argument is a one-off work packet, not a task-list entry.
 
 Queen owns this root list and all cross-role dependency edges. Set each node's `role` to its planned role, create root tasks before dispatch, then connect them with
-`task_update`. For the default coding DAG, Worker is blocked by Scout; Reviewer is blocked by Worker. Queen closes the graph and
+`task_update`. When the DAG includes Scout, Worker is blocked by it; when it includes Reviewer, Reviewer is blocked by Worker. Queen closes the graph and
 synthesizes the branch results itself — register no synthesis node. Dispatch a task only after its blockers are complete.
 
 ### `task_list`

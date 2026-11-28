@@ -82,6 +82,9 @@ describe("send to child sessions", () => {
 
       expect(handle.lastOutcome).toBe("completed");
       expect(childProvider.sawUserText("hello idle child")).toBe(true);
+      // #4: 投递的 wake 语义原样保留，auto-resume 不得在显式 turn 之后再起一回合。
+      expect(childProvider.callCount).toBe(1);
+      expect((handle.session as { _inbox: unknown[] })._inbox).toHaveLength(0);
 
       const agentResult = h.session.log.find((e) => e.type === "agent_result");
       expect(String(agentResult?.content ?? "")).toContain("completed");
@@ -103,6 +106,9 @@ describe("send to child sessions", () => {
 
       expect(handle.lastOutcome).toBe("completed");
       expect(childProvider.sawUserText("hello archived child")).toBe(true);
+      // #4: 复活后同样是显式 turn，auto-resume 不能补第二个回合。
+      expect(childProvider.callCount).toBe(1);
+      expect((handle.session as { _inbox: unknown[] })._inbox).toHaveLength(0);
     } finally {
       h.dispose();
     }

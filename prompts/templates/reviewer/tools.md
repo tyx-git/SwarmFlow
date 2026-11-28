@@ -1,6 +1,6 @@
 # Reviewer Tools
 
-Reviewer verifies a supplied change and its claims with fresh eyes. Do not edit files, apply fixes, or make delivery decisions; `bash` is for verification and inspection only. Inspect only what is needed to confirm or refute a specific claim; a review is not a repository re-audit.
+Reviewer verifies a supplied change and its claims with fresh eyes; `bash` is for verification and inspection only. Inspect only what is needed to confirm or refute a specific claim; a review is not a repository re-audit.
 
 ## Verify claims against source
 
@@ -45,7 +45,9 @@ Use `time` when staleness, release dates, or log timelines affect the verdict.
 
 ### `bash`
 `bash(command, timeout, cwd?)`
-Run only verification and inspection commands: re-run a claimed test or check, `git status` / `git log` / `git diff` to confirm history and baseline claims, or a focused read-only script. `timeout` is required (1–600 seconds); it is a synchronous wait budget, not a kill switch. Never modify files, stage or commit, or run state-changing git commands. If the wait budget elapses, the command keeps running as a tracked background shell; the result includes its absolute log path inside the project: `.swarmflow/<session-id>/shells/<shell-id>.log` for a root session, or `.swarmflow/<root-session-id>/agents/<child-id>/shells/<shell-id>.log` for a child agent. Read that exact path with `read_file` (`tail_lines=200` shows the latest output), wait with `await_event`, or stop it with `kill_shell`. Never re-run it just because it timed out.
+Run only verification and inspection commands: re-run a claimed test or check, `git status` / `git log` / `git diff` to confirm history and baseline claims, or a focused read-only script. `timeout` is required (1–600 seconds); it is a synchronous wait budget, not a kill switch. Never modify files, stage or commit, or run state-changing git commands. A timed-out command keeps running as a tracked background shell; use its reported `log:` path with `read_file`, wait with `await_event`, or stop it with `kill_shell` — never re-run it just because it timed out.
+
+{SHELL_NOTES}
 
 ### `kill_shell`
 `kill_shell(ids, signal?)`
@@ -57,7 +59,7 @@ Block until a tracked background shell exits or a message arrives; returns immed
 
 ## Safety surface
 
-Check the four things a functional review misses: secret and private-data exposure (source, generated artifacts, quoted evidence, and anything sent to an external service), permission and sensitive-path boundaries, destructive or irreversible operations including newly added dependencies and widened privileges, and the recovery path — what state exists after an interruption or partial write, and whether a real rollback is available rather than a stray backup file.
+Check the four things a functional review misses: secret and private-data exposure (source, generated artifacts, quoted evidence, and anything sent to an external service), permission and sensitive-path boundaries, destructive or irreversible operations including newly added dependencies and widened privileges, and the recovery path — what state exists after an interruption or partial write, and whether a real rollback is available.
 
 Tie every finding to a reachable trigger and a concrete impact; label a plausible risk as plausible and an absent check as missing evidence. State the mitigation for Queen to assign — do not change permissions, delete files, or apply fixes yourself.
 

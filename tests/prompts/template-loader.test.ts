@@ -87,6 +87,26 @@ describe("template type validation", () => {
     }
   });
 
+  it("keeps shell-specific guidance injectable for every bash-bearing role", () => {
+    const templates = loadTemplates(
+      join(process.cwd(), "prompts", "templates"),
+      makeConfig(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "test-model",
+    );
+    for (const role of ["worker", "scout", "reviewer"]) {
+      expect(templates[role]?.systemPrompt, role).toContain("{SHELL_NOTES}");
+    }
+    // Queen 没有 bash，不需要 shell 语法提示。
+    expect(templates.queen?.systemPrompt).not.toContain("{SHELL_NOTES}");
+
+    // Worker 子会话会被剥离 bash_background，提示词不得再承诺该工具。
+    expect(templates.worker?.systemPrompt).not.toContain("bash_background");
+  });
+
   it("keeps the four role prompts explicit about ownership and bounded handoffs", () => {
     const templates = loadTemplates(
       join(process.cwd(), "prompts", "templates"),

@@ -734,12 +734,15 @@ export class ChildSessionManager {
       });
     }
 
-    // 单点投递：running 保持调用方的 wake 语义（消息搭车，由子会话自己排空）；
-    // archived / idle 需要显式启动 turn，故 wake:false，避免与 auto-resume 重复起 turn。
+    // 单点投递，wake 原样传递：send 是真实工作，消息本身就构成起回合的理由。
+    // idle / archived 随后由 _startChildTurn 显式起 turn；turn() 在 withTurnLock 里
+    // 同步抢占 _turnInFlight（早于任何 await），auto-resume 微任务只会排在这次
+    // turn 之后，排空完毕看到 inbox 为空即返回，不会重复起 turn。
+    // 若显式 turn 在排空前失败，消息仍是唤醒型，auto-resume 会补上一个回合。
     // 在起 turn 之前捕获：_startChildTurn 会把 lifecycle 改成 running。
     const wasArchived = handle.lifecycle === "archived";
     const startsTurn = wasArchived || handle.lifecycle === "idle";
-    const delivered = this.deps.deliverToChild(session, startsTurn ? { ...msg, wake: false } : msg);
+    const delivered = this.deps.deliverToChild(session, msg);
     if (!delivered.accepted) {
       return ToolResult.error(
         delivered.reason === "compact_in_progress"

@@ -81,6 +81,25 @@ describe("system prompt snapshot", () => {
     }
   });
 
+  it("renders shell notes into the assembled role prompt", () => {
+    const root = makeTempDir("swarmflow-snapshot-project-");
+    const home = makeTempDir("swarmflow-snapshot-home-");
+    try {
+      const prompt = assembleFullSystemPrompt({
+        agentPrompt: "ROLE\n\n{SHELL_NOTES}",
+        projectRoot: root,
+        homeDir: home,
+        skills: [],
+        shellNotes: "SHELL-HINT",
+      });
+      expect(prompt).toContain("SHELL-HINT");
+      expect(prompt).not.toContain("{SHELL_NOTES}");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it("caps memory and skills while keeping the project layer first", () => {
     const root = makeTempDir("swarmflow-snapshot-project-");
     const home = makeTempDir("swarmflow-snapshot-home-");

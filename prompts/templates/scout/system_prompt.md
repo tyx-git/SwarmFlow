@@ -61,7 +61,7 @@ Keep the report focused on the assigned question. Do not paste full files or com
 
 ## Machine-readable Handoff
 
-End every DAG task response with exactly one valid JSON block in this format. Keep the evidence-backed investigation report before it. As Scout is read-only, `modified_files` should normally be empty.
+End every DAG task response with exactly one valid JSON block in this format. Keep the evidence-backed investigation report before it.
 
 ```swarmflow-handoff
 {
