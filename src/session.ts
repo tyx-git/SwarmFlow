@@ -5379,7 +5379,7 @@ export class Session implements SessionLike {
       deliverMessageToParent: (msg) => { this._deliverMessage(msg); },
       // 子会话私有访问的封装：在 Session 内同类私有访问是合法的，
       // 而经由实例路由能让测试桩（例如 mock 的 _saveChildSession）继续生效。
-      deliverToChild: (child, msg) => { child._deliverMessage(msg); },
+      deliverToChild: (child, msg) => child._deliverMessage(msg),
       childHasInbox: (child) => child._hasInboxMessages(),
       setChildInbox: (child, msgs) => { child._inbox = msgs; },
       recordChildEvent: (child, event) => child._recordSessionEvent(event),

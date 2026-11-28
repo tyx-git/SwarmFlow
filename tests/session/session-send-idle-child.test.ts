@@ -107,4 +107,42 @@ describe("send to child sessions", () => {
       h.dispose();
     }
   });
+
+  // #1: 压缩期投递被拒时，旧实现仍然返回 "Message sent"，父会话据此认为消息已送达。
+  it("send to a compacting child reports the rejection instead of success", async () => {
+    const { h, childProvider, handle } = makeParentWithChild();
+    try {
+      handle.lifecycle = "running";
+      (handle.session as { _compactInProgress: boolean })._compactInProgress = true;
+
+      const result = await h.internals._execSend({ to: "w1", content: "hello compacting child" });
+
+      expect(result.isError).toBe(true);
+      expect(String(result.content)).toContain("Message not delivered to 'w1'");
+      expect(String(result.content)).toContain("compacting its context");
+      expect(childProvider.sawUserText("hello compacting child")).toBe(false);
+    } finally {
+      h.dispose();
+    }
+  });
+
+  // 被拒的投递不能起 turn，也不能改写子会话的结算状态。
+  it("a rejected send leaves an idle child untouched", async () => {
+    const { h, childProvider, handle } = makeParentWithChild();
+    try {
+      handle.lifecycle = "idle";
+      handle.lastOutcome = "completed";
+      (handle.session as { _compactInProgress: boolean })._compactInProgress = true;
+
+      const result = await h.internals._execSend({ to: "w1", content: "hello idle compacting child" });
+
+      expect(result.isError).toBe(true);
+      expect(String(result.content)).toContain("Message not delivered to 'w1'");
+      expect(handle.lifecycle).toBe("idle");
+      expect(handle.lastOutcome).toBe("completed");
+      expect(childProvider.sawUserText("hello idle compacting child")).toBe(false);
+    } finally {
+      h.dispose();
+    }
+  });
 });

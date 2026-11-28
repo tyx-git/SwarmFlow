@@ -20,6 +20,7 @@ import {
   type ChildSessionPhase,
   type ChildSessionSnapshot,
   type ChildTaskHandoff,
+  type DeliverMessageResult,
   type MessageEnvelope,
 } from "../tree-types.js";
 
@@ -92,7 +93,7 @@ export interface ChildSessionManagerDeps {
   /** 标准传递到父 inbox（root._deliverMessage）。 */
   deliverMessageToParent(msg: MessageEnvelope): void;
   // 子会话私有访问（闭包在 Session 内部——同类私有访问）
-  deliverToChild(child: Session, msg: MessageEnvelope): void;
+  deliverToChild(child: Session, msg: MessageEnvelope): DeliverMessageResult;
   childHasInbox(child: Session): boolean;
   setChildInbox(child: Session, msgs: MessageEnvelope[]): void;
   recordChildEvent(child: Session, event: string): void;

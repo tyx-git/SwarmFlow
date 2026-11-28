@@ -187,8 +187,9 @@ export const SEND_TOOL: ToolDef = {
   description:
     "Hand a message to a persistent child agent by ID and return immediately. The child handles it on its next " +
     "activation: expect a confirmation from this call, not a reply. An idle child wakes up to process the " +
-    "message; a busy one receives it into its queue. Use it to steer an agent that is already running — " +
-    "spawn a new agent when there is no existing one to talk to.",
+    "message; a busy one receives it into its queue. A child that is compacting its context rejects the " +
+    "message with an error instead of a confirmation — retry once compaction finishes. Use it to steer an " +
+    "agent that is already running — spawn a new agent when there is no existing one to talk to.",
   parameters: {
     type: "object",
     properties: {

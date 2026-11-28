@@ -726,19 +726,6 @@ export class ChildSessionManager {
     if (!session) {
       return new ToolResult({ content: `Agent '${childId}' is no longer active.` });
     }
-    if (handle.lifecycle === "archived") {
-      // persistent archived 子会话仍在 live 表中——原地复活。
-      if (handle.mode === "persistent") {
-        handle.lastActivityAt = Date.now();
-        // 标准传递（从不是原始 inbox 推送）：填充子会话引流不变量所需的记账字段。
-        this.deps.deliverToChild(session, { ...msg, wake: false });
-        this._startChildTurn(handle, "", { skipUserInput: true });
-        return new ToolResult({ content: `Agent '${childId}' revived and message sent.` });
-      }
-      return new ToolResult({ content: `Agent '${childId}' is a one-shot agent and cannot receive messages.` });
-    }
-
-    handle.lastActivityAt = Date.now();
     if (handle.lifecycle === "blocked") {
       return new ToolResult({
         content:
@@ -746,15 +733,31 @@ export class ChildSessionManager {
           "Resolve the pending approval first.",
       });
     }
-    if (handle.lifecycle === "running") {
-      this.deps.deliverToChild(session, msg);
-      return new ToolResult({ content: `Message sent to '${childId}'.` });
+
+    // 单点投递：running 保持调用方的 wake 语义（消息搭车，由子会话自己排空）；
+    // archived / idle 需要显式启动 turn，故 wake:false，避免与 auto-resume 重复起 turn。
+    // 在起 turn 之前捕获：_startChildTurn 会把 lifecycle 改成 running。
+    const wasArchived = handle.lifecycle === "archived";
+    const startsTurn = wasArchived || handle.lifecycle === "idle";
+    const delivered = this.deps.deliverToChild(session, startsTurn ? { ...msg, wake: false } : msg);
+    if (!delivered.accepted) {
+      return ToolResult.error(
+        delivered.reason === "compact_in_progress"
+          ? `Message not delivered to '${childId}': the agent is compacting its context. ` +
+              "Retry after compaction finishes."
+          : `Message not delivered to '${childId}' (${delivered.reason}).`,
+      );
     }
 
-    // idle——排队消息并启动 turn。标准传递填充记账字段；wake:false 因显式启动 turn。
-    this.deps.deliverToChild(session, { ...msg, wake: false });
-    this._startChildTurn(handle, "", { skipUserInput: true });
-    return new ToolResult({ content: `Message sent to '${childId}'.` });
+    handle.lastActivityAt = Date.now();
+    if (startsTurn) {
+      this._startChildTurn(handle, "", { skipUserInput: true });
+    }
+    return new ToolResult({
+      content: wasArchived
+        ? `Agent '${childId}' revived and message sent.`
+        : `Message sent to '${childId}'.`,
+    });
   }
 
   /** 中断 blocked 子会话（abortController 可用时直接 abort，否则正规化）。 */
@@ -1202,7 +1205,14 @@ export class ChildSessionManager {
           return new ToolResult({ content: `Agent '${to}' is a one-shot agent and cannot be revived.` });
         }
         try {
-          await this._reviveArchivedChild(archived, content);
+          await this._reviveArchivedChild(archived);
+          const delivered = this.sendMessageToChild(to, {
+            type: "user_input",
+            sender: "queen",
+            content,
+            timestamp: Date.now(),
+          });
+          if (delivered.isError) return delivered;
           return new ToolResult({ content: `Agent '${to}' revived from archive and message sent.` });
         } catch (e) {
           const reason = e instanceof Error ? e.message : String(e);
@@ -1214,8 +1224,8 @@ export class ChildSessionManager {
     return this.sendMessageToChild(to, { type: "user_input", sender: "queen", content, timestamp: Date.now() });
   }
 
-  /** 复活 archived persistent 子会话：重建 Session、恢复日志、启动 turn。 */
-  private async _reviveArchivedChild(record: ArchivedChildRecord, messageContent: string): Promise<void> {
+  /** 复活 archived persistent 子会话：重建 Session、恢复日志、触发保存（投递与起 turn 由 sendMessageToChild 完成）。 */
+  private async _reviveArchivedChild(record: ArchivedChildRecord): Promise<void> {
     const loaded = loadLog(record.sessionDir);
     const repaired = validateAndRepairLog(loaded.entries);
     const persistedSelection = this._persistedChildModelSelection(loaded.meta);
@@ -1248,17 +1258,7 @@ export class ChildSessionManager {
     this._handles.set(record.id, handle);
     this._archived.delete(record.id);
 
-    // 传递消息并启动 turn（标准传递——见 sendMessageToChild）
-    this.deps.deliverToChild(session, {
-      type: "user_input",
-      sender: "queen",
-      content: messageContent,
-      timestamp: Date.now(),
-      wake: false,
-    });
-    this._startChildTurn(handle, "", { skipUserInput: true });
-
-    // 触发根会话保存（因子会话引用已变更）
+    // 触发根会话保存（因子会话引用已变更）；投递与起 turn 交给 sendMessageToChild（见 sendOrRevive）。
     this.deps.requestSave();
   }
 
