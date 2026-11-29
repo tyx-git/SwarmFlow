@@ -136,15 +136,14 @@
           "replace": "替换密钥",
           "set": "设置密钥",
           "remove": "删除密钥",
-          "import": "导入检测到的 {envVar}",
           "importDescription": "将 {from} 复制到 {to}",
-          "saveAs": "保存为 {envVar}",
-          "removeSaved": "删除 {envVar}",
+          "saveAs": "保存为 {keyName}",
+          "removeSaved": "删除 {keyName}",
           "paste": "粘贴 API 密钥",
           "pasteMessage": "{label}：粘贴 API 密钥",
           "keepCurrent": "保留当前密钥",
           "savedExists": "{label}：已有已保存的 API 密钥",
-          "currentDescription": "继续使用 {envVar}",
+          "currentDescription": "继续使用 {keyName}",
           "replaceDescription": "粘贴新的密钥",
           "replaceDetectedDescription": "导入检测到的密钥或粘贴新的密钥",
           "unchanged": "保持此供应商不变",
@@ -152,7 +151,6 @@
           "yesRemove": "是，删除",
           "cancelAction": "取消",
           "removed": "已删除 {label} 的密钥。",
-          "removedNote": "注意：{envVar} 可能仍在当前 shell 中导出，下次启动时会再次使用；如需彻底禁用，请在 shell 中取消设置。",
           "imported": "已导入 {label} 的 API 密钥。",
           "updated": "已更新 {label} 的 API 密钥。",
           "failed": "管理 API 密钥失败：{message}",
@@ -416,12 +414,12 @@
         "providerFallback": "  跳过供应商配置。"
       },
       "search": {
-        "detected": "  ✓ 联网搜索：{name}(已检测到 {env})",
+        "detected": "  ✓ 联网搜索：{name}(已检测到 {keyName})",
         "prompt": "联网搜索：粘贴 API key 可获得更好效果（强烈推荐）",
         "skipChoice": "跳过（使用内置免费搜索 — 质量有限）",
         "skipDone": "  已启用内置搜索（Exa → Parallel → DuckDuckGo）。\n",
         "signUp": "\n  请到 {url} 注册并复制 API key。\n",
-        "pasteKey": "粘贴你的 {env}",
+        "pasteKey": "粘贴你的 {keyName}",
         "saved": "  ✓ 已保存到 ~/.swarmflow/.env\n",
         "skipped": "  已跳过。稍后可在 ~/.swarmflow/.env 中配置。\n"
       },
@@ -588,15 +586,14 @@
           "replace": "Replace key",
           "set": "Set key",
           "remove": "Remove key",
-          "import": "Import detected {envVar}",
           "importDescription": "Copy {from} into {to}",
-          "saveAs": "Save it as {envVar}",
-          "removeSaved": "Delete {envVar}",
+          "saveAs": "Save it as {keyName}",
+          "removeSaved": "Delete {keyName}",
           "paste": "Paste an API key",
           "pasteMessage": "{label}: Paste API key",
           "keepCurrent": "Keep current key",
           "savedExists": "{label}: An API key is already saved",
-          "currentDescription": "Continue using {envVar}",
+          "currentDescription": "Continue using {keyName}",
           "replaceDescription": "Paste a new key",
           "replaceDetectedDescription": "Import a detected key or paste a new one",
           "unchanged": "Leave this provider unchanged",
@@ -604,7 +601,6 @@
           "yesRemove": "Yes, remove it",
           "cancelAction": "Cancel",
           "removed": "Removed the saved key for {label}.",
-          "removedNote": "Note: {envVar} may still be exported in your shell and will be used again on next launch. To fully disable it, unset it in your shell.",
           "imported": "Imported the API key for {label}.",
           "updated": "Updated the API key for {label}.",
           "failed": "Failed to manage API key: {message}",
@@ -868,12 +864,12 @@
         "providerFallback": "  Skipping provider setup."
       },
       "search": {
-        "detected": "  ✓ Web search: {name} ({env} detected)",
+        "detected": "  ✓ Web search: {name} ({keyName} detected)",
         "prompt": "Web search: Paste an API key for better results (strongly recommended)",
         "skipChoice": "Skip (use built-in free search — limited quality)",
         "skipDone": "  Using built-in search (Exa → Parallel → DuckDuckGo).\n",
         "signUp": "\n  Sign up at {url} and copy your API key.\n",
-        "pasteKey": "Paste your {env}",
+        "pasteKey": "Paste your {keyName}",
         "saved": "  ✓ Saved to ~/.swarmflow/.env\n",
         "skipped": "  Skipped. You can set it later in ~/.swarmflow/.env\n"
       },
@@ -905,3 +901,4 @@
     }
   }
 }
+

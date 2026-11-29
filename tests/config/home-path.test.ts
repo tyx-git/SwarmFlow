@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadDotenv } from "../../src/lifecycle/dotenv.js";
+import { getDotenvKey, loadDotenv } from "../../src/lifecycle/dotenv.js";
 import { getSwarmflowHomeDir } from "../../src/config/home-dir.js";
 
 describe("fixed SwarmFlow home directory", () => {
@@ -25,12 +25,13 @@ describe("fixed SwarmFlow home directory", () => {
     expect(home).toMatch(/\.swarmflow$/);
   });
 
-  it("loads .env from a specified home directory", () => {
+  it("loads .env from a specified home directory into the registry", () => {
     writeFileSync(join(tempSwarmflowHome, ".env"), "SWARMFLOW_TEST_KEY=from-home\n", "utf-8");
 
     loadDotenv(tempSwarmflowHome);
 
-    expect(process.env["SWARMFLOW_TEST_KEY"]).toBe("from-home");
+    expect(getDotenvKey("SWARMFLOW_TEST_KEY")).toBe("from-home");
+    expect(process.env["SWARMFLOW_TEST_KEY"]).toBeUndefined();
   });
 
 });

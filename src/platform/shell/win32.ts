@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Windows shell provider — 带自动回退的多 shell。
  *
  * 检测优先级：
@@ -91,11 +91,7 @@ function findOnPath(fileNames: readonly string[]): string | null {
 // ------------------------------------------------------------------
 
 function detectGitBash(): string | null {
-  // 1. 显式覆盖
-  const override = process.env["SWARMFLOW_GIT_BASH_PATH"];
-  if (override && existsSync(override)) return override;
-
-  // 2. PATH 上的 git.exe → 派生 <git-dir>/../../bin/bash.exe
+  // 1. PATH 上的 git.exe → 派生 <git-dir>/../../bin/bash.exe
   //    只从 git.exe 推导而不用裸的 bash.exe，是为了避免误认 WSL 的
   //    C:\Windows\System32\bash.exe —— 它的环境假设与 MSYS2 不同。
   const gitPath = findOnPath(["git.exe"]);

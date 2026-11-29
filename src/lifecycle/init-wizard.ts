@@ -14,7 +14,7 @@ import { join } from "node:path";
 import * as readline from "node:readline";
 import { select, input } from "@inquirer/prompts";
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
-import { setDotenvKey } from "../lifecycle/dotenv.js";
+import { getDotenvKey, setDotenvKey } from "../lifecycle/dotenv.js";
 import {
   DEFAULT_UI_LANGUAGE,
   createUiText,
@@ -23,7 +23,7 @@ import {
 } from "../ui/text.js";
 import type { SwarmflowSettings, ProviderEntry } from "../config/settings/types.js";
 import { saveSettings, globalSettingsPath, loadGlobalSettings } from "../config/settings/io.js";
-import { customProviderEnvVar } from "../providers/credential-flow.js";
+import { providerApiKeyName } from "../providers/provider-specs.js";
 import {
   normalizeEndpointUrl,
   resolveUniqueProviderId,
@@ -134,17 +134,17 @@ async function stageLanguage(): Promise<UiLanguage | Back> {
 // ------------------------------------------------------------------
 
 const SEARCH_API_OPTIONS = [
-  { env: "TAVILY_API_KEY", name: "Tavily", url: "https://tavily.com", free: "1000/month" },
-  { env: "FIRECRAWL_API_KEY", name: "Firecrawl", url: "https://firecrawl.dev", free: "500/month" },
-  { env: "EXA_API_KEY", name: "Exa", url: "https://exa.ai", free: "one-time credit" },
-  { env: "BRAVE_SEARCH_API_KEY", name: "Brave Search", url: "https://brave.com/search/api/", free: "$5 credit" },
+  { keyName: "SERPER_API_KEY", name: "Serper", url: "https://serper.dev", free: "2500/month" },
+  { keyName: "TAVILY_API_KEY", name: "Tavily", url: "https://tavily.com", free: "1000/month" },
+  { keyName: "EXA_API_KEY", name: "Exa", url: "https://exa.ai", free: "one-time credit" },
+  { keyName: "BRAVE_API_KEY", name: "Brave Search", url: "https://brave.com/search/api/", free: "$5 credit" },
 ] as const;
 
 async function stageWebSearch(homeDir: string, run: WizardRuntime): Promise<"next" | Back> {
   const { t } = run;
-  const configured = SEARCH_API_OPTIONS.find(({ env }) => process.env[env]?.trim());
+  const configured = SEARCH_API_OPTIONS.find(({ keyName }) => getDotenvKey(keyName)?.trim());
   if (configured) {
-    console.log(t.get(["Init", "search", "detected"], { name: configured.name, env: configured.env }) + "\n");
+    console.log(t.get(["Init", "search", "detected"], { name: configured.name, keyName: configured.keyName }) + "\n");
     return "next";
   }
 
@@ -153,7 +153,7 @@ async function stageWebSearch(homeDir: string, run: WizardRuntime): Promise<"nex
     choices: [
       ...SEARCH_API_OPTIONS.map((opt) => ({
         name: `${opt.name} — ${opt.free} free → ${opt.url}`,
-        value: opt.env,
+        value: opt.keyName,
       })),
       { name: t.get(["Init", "search", "skipChoice"]), value: "skip" },
     ],
@@ -165,14 +165,14 @@ async function stageWebSearch(homeDir: string, run: WizardRuntime): Promise<"nex
     return "next";
   }
 
-  const selected = SEARCH_API_OPTIONS.find(({ env }) => env === choice)!;
+  const selected = SEARCH_API_OPTIONS.find(({ keyName }) => keyName === choice)!;
   console.log(t.get(["Init", "search", "signUp"], { url: selected.url }));
 
-  const key = await inputStep(run, { message: t.get(["Init", "search", "pasteKey"], { env: selected.env }) });
+  const key = await inputStep(run, { message: t.get(["Init", "search", "pasteKey"], { env: selected.keyName }) });
   if (key === BACK) return BACK;
 
   if (key.trim()) {
-    setDotenvKey(selected.env, key.trim(), homeDir);
+    setDotenvKey(selected.keyName, key.trim(), homeDir);
     console.log(t.get(["Init", "search", "saved"]));
   } else {
     console.log(t.get(["Init", "search", "skipped"]));
@@ -293,9 +293,7 @@ async function stageCustomProvider(homeDir: string, run: WizardRuntime): Promise
   };
 
   if (apiKey.trim()) {
-    const envVar = customProviderEnvVar(providerId);
-    setDotenvKey(envVar, apiKey.trim(), homeDir);
-    entry.api_key = `\${${envVar}}`;
+    setDotenvKey(providerApiKeyName(providerId), apiKey.trim(), homeDir);
   }
 
   const providers = { ...(settings.providers ?? {}), [providerId]: entry };

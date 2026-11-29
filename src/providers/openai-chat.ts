@@ -33,13 +33,12 @@ type ToolArgsMode = "legacy" | "auto";
 export class OpenAIChatProvider extends BaseProvider {
   protected _config: ModelConfig;
   protected _client: OpenAI;
-  private _toolArgsMode: ToolArgsMode;
+  private _toolArgsMode: ToolArgsMode = "auto";
 
   constructor(config: ModelConfig) {
     super();
     this._config = config;
     this._client = this._buildClient(config);
-    this._toolArgsMode = this._resolveToolArgsMode();
   }
 
   protected _buildClient(config: ModelConfig): OpenAI {
@@ -90,14 +89,6 @@ export class OpenAIChatProvider extends BaseProvider {
     // 通用 chat 路径不知道密封负载遵循的线路格式 schema，
     // 因此省略 schema 标签 —— 与密封选择中省略的效果相同。
     return createThinkingArtifact(targetEncryption, replayText, sealedPayload, null);
-  }
-
-  private _resolveToolArgsMode(): ToolArgsMode {
-    const raw = process.env["SWARMFLOW_TOOL_ARGS_MODE"]?.trim().toLowerCase();
-    if (raw === "legacy" || raw === "auto") {
-      return raw;
-    }
-    return "auto";
   }
 
   private _mergeToolArgsChunk(previous: string, incoming: string): string {

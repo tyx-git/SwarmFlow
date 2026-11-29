@@ -6,7 +6,7 @@ import { PROVIDER_PRESETS, type ProviderPreset } from "../../providers/presets.j
 
 import { buildCredentialEndpointTree } from "../../models/picker/credential-tree.js";
 import { toCommandPickerOptions } from "../../models/picker/labels.js";
-import { hasEnvApiKey, readModelEntries } from "../../models/selection.js";
+import { hasProviderApiKey, readModelEntries } from "../../models/selection.js";
 
 import { hasOAuthTokens, readOAuthAccessToken } from "../../auth/openai/token-store.js";
 import { isTokenExpiring } from "../../auth/openai/jwt.js";
@@ -39,7 +39,7 @@ function configuredEntryProviders(ctx: CommandOptionsContext): Set<string> {
   if (!config) return new Set<string>();
   const ids = new Set<string>();
   for (const entry of readModelEntries(config)) {
-    if (entry.provider && entry.hasResolvedApiKey && entry.apiKeyRaw?.trim() !== "") ids.add(entry.provider);
+    if (entry.provider && entry.hasResolvedApiKey) ids.add(entry.provider);
   }
   return ids;
 }
@@ -97,7 +97,7 @@ function presetPickerOptions(t: UiText, ctx: CommandOptionsContext): CommandOpti
       const live = Boolean(liveProvider) && preset.id === liveProvider;
       const ready = live
         || (preset.id === "openai-codex" ? isCodexLoggedIn()
-          : hasEnvApiKey(preset.envVar) || configured.has(preset.id));
+          : hasProviderApiKey(preset.id) || configured.has(preset.id));
       options.push({
         label: preset.subLabel ?? preset.name,
         value: preset.id,

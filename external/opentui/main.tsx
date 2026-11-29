@@ -3,6 +3,7 @@ import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  configureOpenTuiDiagnostics,
   getOpenTuiDiagPath,
   isOpenTuiDiagEnabled,
   resetOpenTuiDiagLog,
@@ -28,16 +29,15 @@ interface ParsedArgs {
 
 const SESSION_CLOSE_TIMEOUT_MS = 4000;
 
-function resolveRendererThreadSetting(): boolean {
-  const override = process.env.OPENTUI_USE_THREAD?.trim().toLowerCase();
-  if (override === "1" || override === "true") return true;
-  if (override === "0" || override === "false") return false;
+export interface LaunchTuiOptions {
+  /** 由 `--resume` 解析出的会话目录；为空时正常启动。 */
+  resumeSessionDir?: string;
+  /** 由宿主按 settings.diagnostics 决定。 */
+  diagnostics?: { enabled: boolean; path?: string };
+}
 
-  // Native render threading has been unstable on macOS in 's
-  // high-frequency streaming UI, and the upstream native lib is known to
-  // crash with threading on Linux (the fork's renderer defaults it off
-  // there). Windows keeps the threaded renderer — the behavior every
-  // shipped Windows build has had.
+function resolveRendererThreadSetting(): boolean {
+  // Windows 保持线程渲染；macOS/Linux 上原生渲染线程在高频流式 UI 下不稳定。
   return process.platform === "win32";
 }
 
@@ -67,7 +67,7 @@ function parseArgs(argv: string[]): ParsedArgs {
   return parsed;
 }
 
-export async function launchTui(): Promise<void> {
+export async function launchTui(options: LaunchTuiOptions = {}): Promise<void> {
   const React = await import("react");
   const { createCliRenderer } = await import("@opentui/core");
   const { registerSwarmFlowTreeSitterParsers } = await import("./tree-sitter-parsers.js");
@@ -76,7 +76,10 @@ export async function launchTui(): Promise<void> {
   const { OpenTuiApp } = await import("./app.js");
   const { parseSettingsOverrides } = await import("../../src/config/settings/io.js");
 
-  process.env.OPENTUI_FORCE_EXPLICIT_WIDTH = "false";
+  if (options.diagnostics) {
+    configureOpenTuiDiagnostics(options.diagnostics);
+  }
+
   const args = parseArgs(process.argv.slice(2));
   await registerSwarmFlowTreeSitterParsers();
   // Validate -c overrides before bootstrap so a bad value fails with aconfig/
@@ -89,12 +92,8 @@ export async function launchTui(): Promise<void> {
   }
 
   // 检测是否为 resume 模式 — 动画已在 cli.ts 中启动，此处只负责清理
-  const resumeDir = process.env["SWARMFLOW_RESUME_SESSION_DIR"];
+  const resumeDir = options.resumeSessionDir;
   const resumeAnimCleanup: (() => void) | null = (process as any).__resumeAnimCleanup ?? null;
-
-  if (resumeDir) {
-    delete process.env["SWARMFLOW_RESUME_SESSION_DIR"];
-  }
 
   if (isOpenTuiDiagEnabled()) {
     resetOpenTuiDiagLog({
@@ -115,7 +114,6 @@ export async function launchTui(): Promise<void> {
 
   // 恢复会话日志
   if (resumeDir) {
-    delete process.env["SWARMFLOW_RESUME_SESSION_DIR"];
     const { applySessionRestore } = await import("../../src/session/resume.js");
     const result = await applySessionRestore(runtime.session, runtime.store, resumeDir);
 

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGlobalSettings } from "../../src/config/settings/io.js";
+import { setDotenvKey } from "../../src/lifecycle/dotenv.js";
 
 const prompts = vi.hoisted(() => ({ select: vi.fn(), input: vi.fn() }));
 vi.mock("@inquirer/prompts", () => prompts);
@@ -22,7 +23,7 @@ describe("init wizard custom provider endpoint", () => {
   it("selects a protocol before URL input and persists its normalized base URL", async () => {
     const home = mkdtempSync(join(tmpdir(), "swarmflow-init-provider-"));
     createdHomes.push(home);
-    vi.stubEnv("TAVILY_API_KEY", "test-search-key");
+    setDotenvKey("TAVILY_API_KEY", "test-search-key", home);
     vi.spyOn(console, "log").mockImplementation(() => {});
 
     prompts.select
@@ -51,7 +52,7 @@ describe("init wizard custom provider endpoint", () => {
   it("adds the /v1 root when the wizard receives a host-only Responses endpoint", async () => {
     const home = mkdtempSync(join(tmpdir(), "swarmflow-init-provider-"));
     createdHomes.push(home);
-    vi.stubEnv("TAVILY_API_KEY", "test-search-key");
+    setDotenvKey("TAVILY_API_KEY", "test-search-key", home);
     vi.spyOn(console, "log").mockImplementation(() => {});
 
     prompts.select

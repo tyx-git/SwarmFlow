@@ -5,15 +5,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDefaultRegistry } from "../../src/commands/registration.js";
 import type { CommandContext } from "../../src/commands/types.js";
 import { Config } from "../../src/config/loader.js";
+import { loadDotenv, setDotenvKey } from "../../src/lifecycle/dotenv.js";
 
 const MODEL_TEST_ENV_VARS = [
   "OPENAI_API_KEY",
   "ANTHROPIC_API_KEY",
   "DEEPSEEK_API_KEY",
-  "SWARMFLOW_DEEPSEEK_API_KEY",
 ];
 
 const savedModelTestEnv = new Map<string, string | undefined>();
+
+/** 清空 dotenv 注册表：指向一个不存在的 home。 */
+function clearDotenvRegistry(): void {
+  loadDotenv(join(tmpdir(), "swarmflow-model-no-home"));
+}
+
+/** 把密钥写入临时 home 的 .env 并加载到注册表。 */
+function seedEnv(homeDir: string, entries: Record<string, string>): void {
+  const lines = Object.entries(entries).map(([key, value]) => `${key}=${value}`).join("\n");
+  writeFileSync(join(homeDir, ".env"), `${lines}\n`);
+  loadDotenv(homeDir);
+}
 
 function makeContext(
   registry: ReturnType<typeof buildDefaultRegistry>,
@@ -40,6 +52,7 @@ describe("/model command", () => {
   });
 
   afterEach(() => {
+    clearDotenvRegistry();
     for (const [envVar, value] of savedModelTestEnv.entries()) {
       if (value === undefined) {
         delete process.env[envVar];
@@ -87,7 +100,6 @@ describe("/model command", () => {
             name: "my-openai",
             provider: "openai",
             model: "gpt-5.4",
-            apiKeyRaw: "sk-openai",
             hasResolvedApiKey: true,
           }]),
         },
@@ -142,7 +154,7 @@ describe("/model command", () => {
       config: {
         modelNames: ["my-openai"],
         getModel: () => ({ name: "my-openai", provider: "openai", model: "gpt-5.4", apiKey: "sk-openai" }),
-        listModelEntries: () => [{ name: "my-openai", provider: "openai", model: "gpt-5.4", apiKeyRaw: "sk-openai", hasResolvedApiKey: true }],
+        listModelEntries: () => [{ name: "my-openai", provider: "openai", model: "gpt-5.4", apiKeySource: "dotenv", apiKeyName: "OPENAI_API_KEY", hasResolvedApiKey: true }],
       },
       primaryAgent: { modelConfig: { provider: "anthropic", model: "claude" } },
       getSubagentSettings: () => undefined,
@@ -219,7 +231,7 @@ describe("/model command", () => {
       config: {
         modelNames: ["my-openai"],
         getModel: () => ({ name: "my-openai", provider: "openai", model: "gpt-5.4", apiKey: "sk-openai" }),
-        listModelEntries: () => [{ name: "my-openai", provider: "openai", model: "gpt-5.4", apiKeyRaw: "sk-openai", hasResolvedApiKey: true }],
+        listModelEntries: () => [{ name: "my-openai", provider: "openai", model: "gpt-5.4", apiKeySource: "dotenv", apiKeyName: "OPENAI_API_KEY", hasResolvedApiKey: true }],
       },
       primaryAgent: { modelConfig: { provider: "anthropic", model: "claude" } },
       getSubagentSettings: () => existing,
@@ -232,10 +244,10 @@ describe("/model command", () => {
   });
 
   it("persists Queen runtime model definitions with the /model provider settings path without switching the active session", async () => {
-    process.env["ANTHROPIC_API_KEY"] = "sk-anthropic";
     const registry = buildDefaultRegistry();
     const cmd = registry.lookup("/agents");
     const tempHome = mkdtempSync(join(tmpdir(), "swarmflow-agents-queen-"));
+    seedEnv(tempHome, { ANTHROPIC_API_KEY: "sk-anthropic" });
     const save = vi.fn();
     const switchModel = vi.fn();
     const setPersistedModelSelection = vi.fn();
@@ -310,7 +322,6 @@ describe("/model command", () => {
             name: "my-openai",
             provider: "openai",
             model: "gpt-5.4",
-            apiKeyRaw: "sk-openai",
             hasResolvedApiKey: true,
           },
         ]),
@@ -375,7 +386,6 @@ describe("/model command", () => {
             name: "my-openai",
             provider: "openai",
             model: "gpt-5.4",
-            apiKeyRaw: "sk-openai",
             hasResolvedApiKey: true,
           },
         ]),
@@ -440,7 +450,6 @@ describe("/model command", () => {
             name: "jucode:gpt-5",
             provider: "jucode",
             model: "gpt-5",
-            apiKeyRaw: "sk-jucode",
             hasResolvedApiKey: true,
           },
         ]),
@@ -490,7 +499,6 @@ describe("/model command", () => {
             name: "custom-model",
             provider: "custom",
             model: "model",
-            apiKeyRaw: "key",
             hasResolvedApiKey: true,
           }]),
         },
@@ -566,21 +574,18 @@ describe("/model command", () => {
             name: "my-claude",
             provider: "anthropic",
             model: "claude-sonnet-4-6",
-            apiKeyRaw: "sk-anthropic",
             hasResolvedApiKey: true,
           },
           {
             name: "my-openai",
             provider: "openai",
             model: "gpt-5.4",
-            apiKeyRaw: "",
             hasResolvedApiKey: false,
           },
           {
             name: "my-deepseek",
             provider: "deepseek",
             model: "deepseek-chat",
-            apiKeyRaw: "sk-deepseek",
             hasResolvedApiKey: true,
           },
         ]),
@@ -627,14 +632,12 @@ describe("/model command", () => {
             name: "my-claude",
             provider: "anthropic",
             model: "claude-sonnet-4-6",
-            apiKeyRaw: "${ANTHROPIC_API_KEY}",
             hasResolvedApiKey: true,
           },
           {
             name: "my-deepseek",
             provider: "deepseek",
             model: "deepseek-chat",
-            apiKeyRaw: "${SWARMFLOW_DEEPSEEK_API_KEY}",
             hasResolvedApiKey: false,
           },
         ]),
@@ -672,7 +675,6 @@ describe("/model command", () => {
             name: "my-claude",
             provider: "anthropic",
             model: "claude-sonnet-4-6",
-            apiKeyRaw: "sk-anthropic",
             hasResolvedApiKey: true,
           },
         ]),
@@ -696,8 +698,7 @@ describe("/model command", () => {
     expect(switchModel).not.toHaveBeenCalled();
   });
 
-  it("prompts for a managed provider key during /model and switches after importing a detected key", async () => {
-    process.env["DEEPSEEK_API_KEY"] = "deepseek-detected";
+  it("prompts for a provider key during /model and switches after pasting one", async () => {
     const tempHome = mkdtempSync(join(tmpdir(), "swarmflow-model-home-"));
     const swarmflowHome = join(tempHome, ".swarmflow");
     mkdirSync(swarmflowHome, { recursive: true });
@@ -710,8 +711,8 @@ describe("/model command", () => {
       const updateSettings = vi.fn();
       const switchModel = vi.fn();
       const resetForNewSession = vi.fn();
-      const promptSelect = vi.fn(async () => "import:DEEPSEEK_API_KEY");
-      const promptSecret = vi.fn();
+      const promptSelect = vi.fn(async () => "paste");
+      const promptSecret = vi.fn(async () => "deepseek-detected");
       const session = {
         config: {
           modelNames: [],
@@ -750,15 +751,13 @@ describe("/model command", () => {
       await cmd!.handler(ctx, "deepseek:deepseek-chat");
 
       expect(promptSelect).toHaveBeenCalledTimes(1);
-      expect(promptSecret).not.toHaveBeenCalled();
-      expect(process.env["SWARMFLOW_DEEPSEEK_API_KEY"]).toBe("deepseek-detected");
+      expect(promptSecret).toHaveBeenCalledTimes(1);
       expect(readFileSync(join(swarmflowHome, ".env"), "utf-8")).toContain(
-        "SWARMFLOW_DEEPSEEK_API_KEY=deepseek-detected",
+        "DEEPSEEK_API_KEY=deepseek-detected",
       );
       expect(updateSettings).toHaveBeenCalledWith({
         providers: {
           deepseek: {
-            api_key: "${SWARMFLOW_DEEPSEEK_API_KEY}",
             models: [{ id: "deepseek-chat", context_length: 128_000, web_search: false }],
           },
         },
@@ -822,13 +821,12 @@ describe("/model command", () => {
     const cmd = registry.lookup("/model");
     expect(cmd).toBeTruthy();
 
-    process.env["SWARMFLOW_DEEPSEEK_API_KEY"] = "deepseek-test-key";
     const tempHome = mkdtempSync(join(tmpdir(), "swarmflow-model-home-"));
     const swarmflowHome = join(tempHome, ".swarmflow");
     mkdirSync(join(swarmflowHome, "state"), { recursive: true });
     writeFileSync(join(swarmflowHome, "settings.json"), JSON.stringify({
       providers: {
-        anthropic: { api_key_env: "ANTHROPIC_API_KEY" },
+        anthropic: {},
         lmstudio: {
           base_url: "http://localhost:1234/v1",
           models: [{ id: "qwen/qwen3.5-9b", context_length: 260000 }],
@@ -836,6 +834,7 @@ describe("/model command", () => {
       },
       context_budget_percent: 75,
     }, null, 2));
+    seedEnv(swarmflowHome, { DEEPSEEK_API_KEY: "deepseek-test-key" });
 
     try {
       const switchModel = vi.fn();
@@ -891,9 +890,8 @@ describe("/model command", () => {
       const persistedSettings = JSON.parse(readFileSync(join(swarmflowHome, "settings.json"), "utf-8"));
       expect(persistedSettings).toEqual({
         providers: {
-          anthropic: { api_key_env: "ANTHROPIC_API_KEY" },
+          anthropic: {},
           deepseek: {
-            api_key_env: "SWARMFLOW_DEEPSEEK_API_KEY",
             currentModel: {
               configName: "deepseek:deepseek-chat",
               model: "deepseek-chat",
@@ -918,10 +916,11 @@ describe("/model command", () => {
   });
 
   it("switches a user supplied model id without packaged preset overrides", async () => {
-    process.env["ANTHROPIC_API_KEY"] = "sk-anthropic";
     const registry = buildDefaultRegistry();
     const cmd = registry.lookup("/model");
     expect(cmd).toBeTruthy();
+    const keyHome = mkdtempSync(join(tmpdir(), "swarmflow-model-keys-"));
+    seedEnv(keyHome, { ANTHROPIC_API_KEY: "sk-anthropic" });
 
     const updateSettings = vi.fn();
     const switchModel = vi.fn();
@@ -961,19 +960,21 @@ describe("/model command", () => {
     expect(updateSettings).toHaveBeenCalledWith({
       providers: {
         anthropic: {
-          api_key: "${ANTHROPIC_API_KEY}",
           models: [{ id: "claude-sonnet-4-6-1m", context_length: 128_000, web_search: false }],
         },
       },
     });
     expect(switchModel).toHaveBeenCalledWith("anthropic:claude-sonnet-4-6-1m");
     expect(resetForNewSession).not.toHaveBeenCalled();
+    rmSync(keyHome, { recursive: true, force: true });
   });
 
   it("reuses provider key from existing model when switching to another model in same provider", async () => {
     const registry = buildDefaultRegistry();
     const cmd = registry.lookup("/model");
     expect(cmd).toBeTruthy();
+    const keyHome = mkdtempSync(join(tmpdir(), "swarmflow-model-keys-"));
+    seedEnv(keyHome, { OPENAI_API_KEY: "sk-openai" });
 
     const updateSettings = vi.fn();
     const switchModel = vi.fn();
@@ -986,7 +987,8 @@ describe("/model command", () => {
             name: "my-openai",
             provider: "openai",
             model: "gpt-5.2",
-            apiKeyRaw: "${OPENAI_API_KEY}",
+            apiKeySource: "dotenv",
+            apiKeyName: "OPENAI_API_KEY",
             hasResolvedApiKey: true,
           },
         ]),
@@ -1021,13 +1023,13 @@ describe("/model command", () => {
     expect(updateSettings).toHaveBeenCalledWith({
       providers: {
         openai: {
-          api_key: "${OPENAI_API_KEY}",
           models: [{ id: "gpt-5.2-codex", context_length: 128_000, web_search: false }],
         },
       },
     });
     expect(switchModel).toHaveBeenCalledWith("openai:gpt-5.2-codex");
     expect(resetForNewSession).not.toHaveBeenCalled();
+    rmSync(keyHome, { recursive: true, force: true });
   });
 
 });

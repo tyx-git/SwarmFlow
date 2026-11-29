@@ -2,7 +2,7 @@
  * /provider 选择器选项的结构契约：常用供应商按品牌家族分节、节内用注册表短名、
  * 状态灯来自与 /model 同源的凭据判定，且提交值仍是裸 provider id。
  *
- * 环境变量在断言前清空，保证 tone 只由本用例决定的输入推出。
+ * 每个用例前清空 dotenv 注册表，保证 tone 只由本用例决定的输入推出。
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -13,9 +13,9 @@ import path from "node:path";
 import { PROVIDER_PRESETS } from "../../src/providers/presets.js";
 import { providerOptions } from "../../src/commands/provider/options.js";
 import type { CommandOption, CommandOptionsContext } from "../../src/commands/types.js";
+import { loadDotenv } from "../../src/lifecycle/dotenv.js";
 
 const HOME = mkdtempSync(path.join(os.tmpdir(), "swarmflow-provider-options-"));
-const SAVED_ENV: Record<string, string | undefined> = {};
 
 function contextWithProvider(provider: string): CommandOptionsContext {
   return {
@@ -30,18 +30,11 @@ function presetChildren(): CommandOption[] {
 }
 
 beforeEach(() => {
-  for (const preset of PROVIDER_PRESETS) {
-    if (!preset.envVar) continue;
-    SAVED_ENV[preset.envVar] ??= process.env[preset.envVar];
-    delete process.env[preset.envVar];
-  }
+  loadDotenv(HOME);
 });
 
 afterEach(() => {
-  for (const [name, value] of Object.entries(SAVED_ENV)) {
-    if (value === undefined) delete process.env[name];
-    else process.env[name] = value;
-  }
+  loadDotenv(HOME);
 });
 
 describe("/provider 选项结构", () => {

@@ -10,6 +10,9 @@ import type {
 
 // ------------------------------------------------------------------
 
+/** API 密钥来源：.env 注册表、OAuth 令牌、或本地无密钥端点。 */
+export type ModelApiKeySource = "dotenv" | "oauth" | "local";
+
 /** 完整的模型配置——包含 API 凭据、能力标志、传输协议等运行时所需全部信息 */
 export interface ModelConfig {
   /** 模型配置名称，格式为 "provider:modelKey" */
@@ -18,8 +21,12 @@ export interface ModelConfig {
   provider: string;
   /** 模型 ID（API 请求中的 model 参数） */
   model: string;
-  /** API 密钥（可能是明文、环境变量引用 ${ENV}、或 OAuth 标记） */
+  /** 已解析的 API 密钥（OAuth 为令牌，本地为 "local"） */
   apiKey: string;
+  /** API 密钥来源 */
+  apiKeySource: ModelApiKeySource;
+  /** 仅 dotenv 来源：`~/.swarmflow/.env` 中的 Key 名 */
+  apiKeyName?: string;
   /** 自定义 API 基础 URL（可选，为空则使用提供商默认值） */
   baseUrl?: string;
   /** 自定义 provider 标记：true 时，即使 ID 与内置提供商冲突也按协议分派 */
@@ -49,16 +56,14 @@ export interface ModelConfig {
   extra: Record<string, unknown>;
   /** 选择器中显示的名称（自定义提供商） */
   label?: string;
-  /** 原始 API 密钥值（可能包含 ${ENV} 引用） */
-  apiKeyRaw?: string;
 }
 
 /** 模型配置的简化条目——用于 UI 展示，不解析 API 密钥 */
 export type ModelConfigEntry = Pick<
   ModelConfig,
-  "name" | "provider" | "model" | "label" | "apiKeyRaw"
+  "name" | "provider" | "model" | "label" | "apiKeySource" | "apiKeyName"
 > & {
-  /** 该 API 密钥是否可以成功解析（环境变量已设置或 OAuth 令牌存在） */
+  /** 该 API 密钥是否可以成功解析（.env 中已设置或 OAuth 令牌存在） */
   hasResolvedApiKey: boolean;
 };
 

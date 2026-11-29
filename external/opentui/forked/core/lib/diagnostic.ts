@@ -2,24 +2,15 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { rotateLogFile } from "../../../../../src/logging/rotation.js"
-import { env, registerEnvVar } from "./env.js"
 
-registerEnvVar({
-  name: "OPENTUI_DIAG",
-  description: "Enable synchronous JSONL diagnostics for SwarmFlow's OpenTUI integration.",
-  type: "boolean",
-  default: false,
-})
+let diagEnabled = false
+let diagPath = join(homedir(), ".swarmflow", "opentui-diag.jsonl")
 
-registerEnvVar({
-  name: "OPENTUI_DIAG_PATH",
-  description: "Path for SwarmFlow OpenTUI diagnostic JSONL output.",
-  type: "string",
-  // 默认落在 ~/.swarmflow/ 下，和 stderr.log 放在一起 —— 排查问题时只需要
-  // 翻一个目录。历史上默认值是 POSIX 的 /tmp/opentui-diag.jsonl，在 Windows
-  // 上会落到当前盘的 \tmp\ 里，极难发现。
-  default: join(homedir(), ".swarmflow", "opentui-diag.jsonl"),
-})
+/** 由宿主进程按 `settings.diagnostics` 决定是否开启诊断。 */
+export function configureOpenTuiDiagnostics(opts: { enabled: boolean; path?: string }): void {
+  diagEnabled = opts.enabled
+  if (opts.path) diagPath = opts.path
+}
 
 const MAX_DIAG_BYTES = 8 * 1024 * 1024
 /** 同一次运行内允许写到单个日志文件的最大字节数，超出后丢弃后续记录。 */
@@ -75,10 +66,10 @@ function appendLine(line: string): void {
   currentBytes += Buffer.byteLength(line)
 }
 export function isOpenTuiDiagEnabled(): boolean {
-  return Boolean(env.OPENTUI_DIAG)
+  return diagEnabled
 }
 export function getOpenTuiDiagPath(): string {
-  return String(env.OPENTUI_DIAG_PATH)
+  return diagPath
 }
 export function resetOpenTuiDiagLog(context: Record<string, unknown> = {}): void {
   if (!isOpenTuiDiagEnabled()) return

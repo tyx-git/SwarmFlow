@@ -1,5 +1,6 @@
 /** 搜索后端的优先级解析与各引擎实现（API key / 免费 MCP / DuckDuckGo 抓取）。 */
 import { type SearchResult, normalizeResultTitle, parseSearchResultsText } from "./results.js";
+import { getDotenvKey } from "../../lifecycle/dotenv.js";
 
 // ------------------------------------------------------------------
 // 工具定义
@@ -23,19 +24,19 @@ export function resolveBackend(): { kind: BackendKind; key?: string } {
       : { kind: _resolvedBackend };
   }
 
-  const checks: Array<{ env: string; kind: ApiBackend["kind"] }> = [
-    { env: "SERPER_API_KEY", kind: "serper" },
-    { env: "TAVILY_API_KEY", kind: "tavily" },
-    { env: "EXA_API_KEY", kind: "exa_api" },
-    { env: "BRAVE_SEARCH_API_KEY", kind: "brave" },
+  const checks: Array<{ keyName: string; kind: ApiBackend["kind"] }> = [
+    { keyName: "SERPER_API_KEY", kind: "serper" },
+    { keyName: "TAVILY_API_KEY", kind: "tavily" },
+    { keyName: "EXA_API_KEY", kind: "exa_api" },
+    { keyName: "BRAVE_API_KEY", kind: "brave" },
   ];
 
-  for (const { env, kind } of checks) {
-    const key = process.env[env];
-    if (key && key.trim()) {
+  for (const { keyName, kind } of checks) {
+    const key = getDotenvKey(keyName)?.trim();
+    if (key) {
       _resolvedBackend = kind;
-      _resolvedApiKey = key.trim();
-      return { kind, key: _resolvedApiKey };
+      _resolvedApiKey = key;
+      return { kind, key };
     }
   }
 

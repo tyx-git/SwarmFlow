@@ -148,9 +148,9 @@ describe("/provider edit discards unsaved input", () => {
     await runEdit(makeHome(), ["", "sk-new"]);
 
     expect(setDotenvKey).toHaveBeenCalledTimes(1);
-    expect(setDotenvKey.mock.calls[0]![0]).toBe("SWARMFLOW_CUSTOM_TEST_RELAY_KEY");
+    expect(setDotenvKey.mock.calls[0]![0]).toBe("TEST_RELAY_API_KEY");
     const [patch] = persistSettingsPatch.mock.calls[0]!;
-    expect(patch.providers?.[PROVIDER_ID]?.api_key).toBe("${SWARMFLOW_CUSTOM_TEST_RELAY_KEY}");
+    expect(patch.providers?.[PROVIDER_ID]?.api_key).toBeUndefined();
     expect(patch.providers?.[PROVIDER_ID]?.base_url).toBe("https://old.example/v1");
   });
 });

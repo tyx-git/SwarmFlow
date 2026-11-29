@@ -44,7 +44,7 @@ export async function cmdModel(ctx: CommandContext, args: string): Promise<void>
     ctx.showMessage(
       `Current model: ${current}\n` +
       "Use /model to select a new model.\n" +
-      "For models marked 'key missing', run 'swarmflow init' or select the model to import/paste a key.",
+      "For models marked 'key missing', add the key to ~/.swarmflow/.env or run 'swarmflow init'.",
     );
     return;
   }

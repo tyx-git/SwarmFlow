@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ToolRuntime —— 三层工具执行管道。
  *
  * 分离了之前在 Session 中交错的三个关注点：
@@ -31,16 +31,6 @@ import { KILL_SHELL_TOOL } from "../tools/definitions.js";
 import type { AdoptShellFn } from "../tools/bash.js";
 import type { SessionCapabilities } from "../session/capabilities.js";
 import type { MCPClientManager } from "../clients/mcp/manager.js";
-import { setArgRepairSink } from "../tools/arg-repair.js";
-
-// 一次性连接工具输入修复遥测。通过环境变量控制，默认静默；
-// 启用后可观察各 (tool,key) 的修复形态——这是模型在特定工具契约上
-// 发生漂移的领先指标。
-if (process.env.SWARMFLOW_TOOL_REPAIR_DEBUG === "1") {
-  setArgRepairSink(({ tool, key, kind }) => {
-    console.error(`tool_input_repaired:${tool} key=${key} kind=${kind}`);
-  });
-}
 import type { Agent } from "../agents/agent.js";
 
 // ------------------------------------------------------------------

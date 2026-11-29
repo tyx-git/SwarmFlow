@@ -45,6 +45,7 @@ function identifyPrimaryAgent(
       provider: "__pending__",
       model: "",
       apiKey: "",
+      apiKeySource: "local",
       baseUrl: "https://placeholder.invalid",
       temperature: 0.7,
       maxTokens: 8192,

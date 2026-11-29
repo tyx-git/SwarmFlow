@@ -24,7 +24,7 @@ describe("CLI startup", () => {
         homeDir,
         loadDotenv: () => undefined,
         loadGlobalSettings: () => ({
-          providers: { openai: { api_key_env: "OPENAI_API_KEY", models: [] } },
+          providers: { openai: { models: [] } },
         }),
         runInitWizard: async (wizardHome) => events.push(`init:${wizardHome}`),
         launchTui: async () => events.push("launch"),

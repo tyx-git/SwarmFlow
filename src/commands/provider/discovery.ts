@@ -7,6 +7,8 @@ import { loadGlobalSettings } from "../../config/settings/io.js";
 import { fetchModelsFromServer } from "../../models/discovery.js";
 
 import { findProviderPreset } from "../../providers/presets.js";
+import { providerApiKeyName } from "../../providers/provider-specs.js";
+import { setDotenvKey } from "../../lifecycle/dotenv.js";
 
 import { persistModelSelection, promptThinkingLevel } from "../model/persistence.js";
 import { normalizeEndpointUrl } from "./endpoint.js";
@@ -123,7 +125,9 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
       { id: modelChoice, context_length: contextLength ?? 32_768, web_search: false },
     ],
   };
-  if (apiKey !== "local") providerEntry.api_key = apiKey;
+  if (apiKey !== "local") {
+    setDotenvKey(providerApiKeyName(providerId), apiKey, ctx.swarmflowHomeDir);
+  }
   const nextProviders = { ...(existing.providers ?? {}), [providerId]: providerEntry };
   persistSettingsPatch({ providers: nextProviders }, ctx.swarmflowHomeDir);
   config?.updateSettings?.({ providers: nextProviders });

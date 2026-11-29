@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 初始化向导的 RPC 方法绑定。
  *
  * 当 `swarmflow --server` 检测到没有提供者配置时，它会进入 init 模式
@@ -36,13 +36,6 @@ export function registerInitRpc(opts: InitRpcOptions): { dispose: () => void } {
     const providerId = expectString(p, "providerId", "init.configureApiKeyProvider");
     const apiKey = expectString(p, "apiKey", "init.configureApiKeyProvider");
     return service.configureApiKeyProvider(providerId, apiKey);
-  });
-
-  server.on("init.configureManagedProvider", (params) => {
-    const p = expectObject(params, "init.configureManagedProvider");
-    const providerId = expectString(p, "providerId", "init.configureManagedProvider");
-    const apiKey = expectString(p, "apiKey", "init.configureManagedProvider");
-    return service.configureManagedProvider(providerId, apiKey);
   });
 
   server.on("init.discoverLocalModels", async (params) => {
@@ -91,9 +84,9 @@ export function registerInitRpc(opts: InitRpcOptions): { dispose: () => void } {
 
   server.on("init.saveSearchApiKey", (params) => {
     const p = expectObject(params, "init.saveSearchApiKey");
-    const envVar = expectString(p, "envVar", "init.saveSearchApiKey");
+    const keyName = expectString(p, "keyName", "init.saveSearchApiKey");
     const apiKey = expectString(p, "apiKey", "init.saveSearchApiKey");
-    service.saveSearchApiKey(envVar, apiKey);
+    service.saveSearchApiKey(keyName, apiKey);
     return { ok: true };
   });
 

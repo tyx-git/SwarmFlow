@@ -6,6 +6,7 @@
  * provider 实现类型和协议默认值。
  */
 
+import { createHash } from "node:crypto";
 import factoryProvidersRaw from "../../assets/model-registry/providers.json" with { type: "json" };
 import {
   type SealedSchema,
@@ -26,12 +27,13 @@ const PROVIDER_CLASS_KINDS: ReadonlySet<string> = new Set<ProviderClassKind>([
   "anthropic", "openai-responses", "openai-chat", "deepseek-anthropic",
 ]);
 
-/** 提供者 API 凭据的来源方式。一个辨别答案，不是一堆可选值。 */
+/** 提供者 API 凭据的来源方式。 */
 export type CredentialSpec =
-  | { kind: "env"; envVar: string }
-  | { kind: "managed"; internalEnvVar: string; externalEnvVars: readonly string[] }
-  | { kind: "oauth"; flow: "openai-codex"; envVar: string }
-  | { kind: "local"; envVar: string };
+  | { kind: "api_key" }
+  | { kind: "oauth"; flow: "openai-codex" }
+  | { kind: "local" };
+
+const CREDENTIAL_KINDS: ReadonlySet<string> = new Set(["api_key", "oauth", "local"]);
 
 /**
  * 线轴默认值。具体值固定轴；null 表示该提供者不产生密封载荷。
@@ -70,14 +72,17 @@ export interface RawProviderRegistry {
   providers: ProviderSpec[];
 }
 
-/** 凭据从中获取密钥的环境变量（managed → 内部槽）。 */
-export function credentialEnvVar(c: CredentialSpec): string {
-  switch (c.kind) {
-    case "env": return c.envVar;
-    case "managed": return c.internalEnvVar;
-    case "oauth": return c.envVar;
-    case "local": return c.envVar;
+/** 由提供者 id 派生 `~/.swarmflow/.env` 中的 API Key 名称。 */
+export function providerApiKeyName(providerId: string): string {
+  const normalized = providerId
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  if (/^[A-Z0-9_-]+$/.test(normalized) && normalized !== "") {
+    return `${normalized}_API_KEY`;
   }
+  const suffix = createHash("sha256").update(providerId).digest("hex").slice(0, 8).toUpperCase();
+  return `${normalized || "PROVIDER"}_${suffix}_API_KEY`;
 }
 
 /**
@@ -112,6 +117,8 @@ export function loadProviderSpecs(raw: unknown): ProviderSpec[] {
     }
     if (!p.credential || typeof p.credential !== "object") {
       problems.push(`${where}: missing credential`);
+    } else if (!CREDENTIAL_KINDS.has((p.credential as CredentialSpec).kind)) {
+      problems.push(`${where}: unknown credential kind '${(p.credential as CredentialSpec).kind}'`);
     }
     if (!p.wire || typeof p.wire !== "object") problems.push(`${where}: missing wire`);
   }

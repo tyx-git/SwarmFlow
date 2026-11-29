@@ -3,14 +3,8 @@
  *
  * 设计原则：
  *   - 零运行时依赖，避免引入新的崩溃面。
- *   - 写入项目本地 `.logs/` 目录，便于人工复现后回溯。
+ *   - 由调用方通过 `configureLogging()` 决定开关与目录；不读取环境变量。
  *   - 进程崩溃时也能尽量 flush（每次 write 同步落盘）。
- *   - 通过环境变量精细控制，不污染生产输出：
- *       SWARMFLOW_LOG=0      关闭（默认）
- *       SWARMFLOW_LOG=1      写入 stderr + `.logs/`
- *       SWARMFLOW_LOG=file   仅写文件
- *       SWARMFLOW_LOG_DIR    自定义目录（默认 .logs/）
- *       SWARMFLOW_LOG_LEVEL  trace|debug|info|warn|error|fatal
  *
  * 注意：本模块不假设特定运行时行为，使用纯 `node:` API，崩溃路径
  * 仅做一次 `appendFileSync`，绝不再 throw。
@@ -47,28 +41,17 @@ export interface Logger {
 
 let currentSessionId = 0;
 let currentLogFile: string | null = null;
-let currentLevel: LogLevel = "info";
+let currentLevel: LogLevel = "debug";
 let currentMode: "off" | "stderr+file" | "file" = "off";
+let currentLogDir: string | null = null;
 let fileInitFailed = false;
-
-function detectMode(): "off" | "stderr+file" | "file" {
-  const raw = (process.env.SWARMFLOW_LOG ?? "").trim().toLowerCase();
-  if (raw === "1" || raw === "true" || raw === "yes") return "stderr+file";
-  if (raw === "file") return "file";
-  return "off";
-}
-
-function detectLevel(): LogLevel {
-  const raw = (process.env.SWARMFLOW_LOG_LEVEL ?? "debug").trim().toLowerCase();
-  if (raw in LEVEL_ORDER) return raw as LogLevel;
-  return "debug";
-}
 
 function initLogFile(): string | null {
   if (currentLogFile) return currentLogFile;
   if (fileInitFailed) return null;
+  if (!currentLogDir) return null;
   try {
-    const dir = resolve(process.env.SWARMFLOW_LOG_DIR ?? join(process.cwd(), ".logs"));
+    const dir = resolve(currentLogDir);
     mkdirSync(dir, { recursive: true });
     currentSessionId += 1;
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -154,36 +137,30 @@ let lastLogLine: string | null = null;
 let processHandlersInstalled = false;
 
 export function initLogger(): void {
-  currentMode = detectMode();
-  currentLevel = detectLevel();
-  if (currentMode !== "off") {
-    initLogFile();
-  }
-
   // 捕捉未被捕获的异常，避免 panic 时丢失信号。
   if (!processHandlersInstalled) {
     processHandlersInstalled = true;
     process.on("uncaughtException", (err) => {
-    try {
-      writeLine("fatal", formatLine("fatal", { kind: "uncaughtException" }, err.message, { stack: err.stack }));
-    } catch {
-      /* swallow */
-    }
-  });
-  process.on("unhandledRejection", (reason) => {
-    try {
-      const err = reason instanceof Error ? reason : new Error(String(reason));
-      writeLine("fatal", formatLine("fatal", { kind: "unhandledRejection" }, err.message, { stack: err.stack }));
-    } catch {
-      /* swallow */
-    }
-  });
-  process.on("beforeExit", (code) => {
-    writeLine("info", formatLine("info", { kind: "beforeExit" }, "process beforeExit", { code }));
-  });
+      try {
+        writeLine("fatal", formatLine("fatal", { kind: "uncaughtException" }, err.message, { stack: err.stack }));
+      } catch {
+        /* swallow */
+      }
+    });
+    process.on("unhandledRejection", (reason) => {
+      try {
+        const err = reason instanceof Error ? reason : new Error(String(reason));
+        writeLine("fatal", formatLine("fatal", { kind: "unhandledRejection" }, err.message, { stack: err.stack }));
+      } catch {
+        /* swallow */
+      }
+    });
+    process.on("beforeExit", (code) => {
+      writeLine("info", formatLine("info", { kind: "beforeExit" }, "process beforeExit", { code }));
+    });
   }
 
-  startHeartbeat();
+  if (currentMode !== "off") startHeartbeat();
 }
 
 /**
@@ -246,12 +223,15 @@ export function getCurrentLogFile(): string | null {
   return currentLogFile;
 }
 
-/** 诊断：测试或脚本需要强制开启并重定向到自定义目录时使用。 */
+/** 诊断：由调用方按配置开启/关闭日志。 */
 export function configureLogging(opts: { mode: "off" | "stderr+file" | "file"; level?: LogLevel; dir?: string }): void {
   currentMode = opts.mode;
   if (opts.level) currentLevel = opts.level;
-  if (opts.dir) process.env.SWARMFLOW_LOG_DIR = opts.dir;
+  currentLogDir = opts.dir ?? currentLogDir;
   currentLogFile = null;
   fileInitFailed = false;
-  if (currentMode !== "off") initLogFile();
+  if (currentMode !== "off") {
+    initLogFile();
+    startHeartbeat();
+  }
 }

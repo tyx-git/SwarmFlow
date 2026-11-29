@@ -4,7 +4,7 @@ import {
   PROVIDER_PRESETS,
 } from "../../providers/presets.js";
 import {
-  hasEnvApiKey,
+  hasProviderApiKey,
   readModelEntries,
 } from "../../models/selection.js";
 
@@ -37,7 +37,7 @@ export function buildModelPickerTree(ctx: ModelPickerTreeContext): ModelPickerTr
   }
   for (const preset of PROVIDER_PRESETS) {
     if (preset.localServer) continue;
-    if (hasEnvApiKey(preset.envVar)) {
+    if (hasProviderApiKey(preset.id)) {
       providerHasKey.set(preset.id, true);
     }
   }
@@ -45,9 +45,6 @@ export function buildModelPickerTree(ctx: ModelPickerTreeContext): ModelPickerTr
     if (hasOAuthTokens()) providerHasKey.set("openai-codex", true);
   } catch {
     // 此处忽略认证查询失败。
-  }
-  if (currentProvider && session.primaryAgent?.modelConfig?.apiKey) {
-    providerHasKey.set(currentProvider, true);
   }
 
   // 只填充当前配置中已注册的模型。provider 预设仅作为分组、标签和凭据的
@@ -250,7 +247,7 @@ export function buildModelPickerTree(ctx: ModelPickerTreeContext): ModelPickerTr
 // ------------------------------------------------------------------
 // 凭据端点树 — 叶节点是*端点*（密钥所在位置），不是模型。
 // 由 `/provider` 子流程和初始化向导共享。覆盖注册表提供者中的
-// `credential.kind: {env, managed}` 以及自定义提供者；
+// `credential.kind: "api_key"` 以及自定义提供者；
 // 不包括 OAuth 和本地。分组提供者
 // 向下展开到各自的子提供者，每个都是一个独立的密钥槽。
 // ------------------------------------------------------------------

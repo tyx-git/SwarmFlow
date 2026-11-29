@@ -6,10 +6,10 @@
  */
 
 import { hasOAuthTokens } from "../auth/openai/token-store.js";
-import {
-  findProviderPreset,
-} from "../providers/presets.js";
-import { isManagedProvider } from "../config/managed-provider-credentials.js";
+import { findProviderPreset } from "../providers/presets.js";
+import { providerApiKeyName } from "../providers/provider-specs.js";
+import { getDotenvKey } from "../lifecycle/dotenv.js";
+import type { ModelApiKeySource } from "../config/types.js";
 import type { ModelResolutionSession } from "../session/contract.js";
 import { describeModel } from "../models/presentation.js";
 
@@ -18,7 +18,8 @@ export type ModelEntryLike = {
   name: string;
   provider: string;
   model: string;
-  apiKeyRaw: string;
+  apiKeySource: ModelApiKeySource;
+  apiKeyName?: string;
   hasResolvedApiKey: boolean;
 };
 
@@ -62,7 +63,8 @@ export function readModelEntries(config: any): ModelEntryLike[] {
         name,
         provider: String(mc.provider ?? ""),
         model: String(mc.model ?? ""),
-        apiKeyRaw: String(mc.apiKey ?? ""),
+        apiKeySource: (mc.apiKeySource ?? "dotenv") as ModelApiKeySource,
+        apiKeyName: mc.apiKeyName,
         hasResolvedApiKey: Boolean(mc.apiKey),
       });
     } catch {
@@ -73,64 +75,20 @@ export function readModelEntries(config: any): ModelEntryLike[] {
 }
 
 /**
- * 检查环境变量中是否有 API 密钥。
+ * 检查 `~/.swarmflow/.env` 或 OAuth 是否提供该 provider 的凭据。
+ * 本地 provider 不需要密钥。
  */
-export function hasEnvApiKey(envVar: string | undefined): boolean {
-  if (!envVar) return false;
-  const raw = process.env[envVar];
-  return typeof raw === "string" && raw.trim() !== "";
-}
-
-/**
- * 获取提供者密钥来源。
- */
-function getProviderKeySource(
-  entries: ModelEntryLike[],
-  provider: string,
-): string | undefined {
-  // 本地服务器：使用现有配置条目中存储的密钥，或默认 "local"
-  const presetForKey = findProviderPreset(provider);
-  if (presetForKey?.localServer) {
-    const localEntry = entries.find((e) =>
-      e.provider === provider && e.hasResolvedApiKey && e.apiKeyRaw.trim() !== "",
-    );
-    return localEntry?.apiKeyRaw ?? "local";
-  }
-
-  if (isManagedProvider(provider)) {
-    const fromConfig = entries.find((entry) =>
-      entry.provider === provider
-        && entry.hasResolvedApiKey
-        && entry.apiKeyRaw.trim() !== "",
-    );
-    if (fromConfig) return fromConfig.apiKeyRaw;
-
-    const preset = findProviderPreset(provider);
-    if (preset && hasEnvApiKey(preset.envVar)) return `\${${preset.envVar}}`;
-    return undefined;
-  }
-
-  // 现有配置条目中的精确提供者匹配
-  const fromConfig = entries.find((entry) =>
-    entry.provider === provider
-      && entry.hasResolvedApiKey
-      && entry.apiKeyRaw.trim() !== "",
-  );
-  if (fromConfig) return fromConfig.apiKeyRaw;
-
-  // 提供者特定环境变量 — 无跨站回退
-  const preset = findProviderPreset(provider);
-  if (preset && hasEnvApiKey(preset.envVar)) return `\${${preset.envVar}}`;
-
-  if (provider === "openai-codex") {
+export function hasProviderApiKey(providerId: string): boolean {
+  const preset = findProviderPreset(providerId);
+  if (preset?.credentialKind === "local") return true;
+  if (preset?.credentialKind === "oauth") {
     try {
-      if (hasOAuthTokens()) return "oauth:openai-codex";
+      return hasOAuthTokens();
     } catch {
-      // 忽略此处的 auth 查找失败
+      return false;
     }
   }
-
-  return undefined;
+  return Boolean(getDotenvKey(providerApiKeyName(providerId))?.trim());
 }
 
 /**
@@ -193,13 +151,10 @@ export function resolveModelSelection(
   if (exactWithKey) {
     selectedConfigName = exactWithKey.name;
   } else {
-    const keySource = getProviderKeySource(entries, parsed.provider)
-      ?? (session.primaryAgent?.modelConfig?.provider === parsed.provider
-        && session.primaryAgent?.modelConfig?.apiKey
-        ? session.primaryAgent.modelConfig.apiKey
-        : undefined);
+    const providerEntry = (config as any)?.settings?.providers?.[parsed.provider];
+    const hasEndpoint = Boolean(providerEntry?.base_url);
 
-    if (!keySource) {
+    if (!hasProviderApiKey(parsed.provider) && !hasEndpoint) {
       if (parsed.provider === "openai-codex") {
         throw new Error(
           "Not logged in to OpenAI (ChatGPT).\n" +
@@ -207,13 +162,10 @@ export function resolveModelSelection(
         );
       }
       const preset = findProviderPreset(parsed.provider);
-      const envHint = preset
-        ? `\nSet the environment variable:\n\n  export ${preset.envVar}=YOUR_API_KEY\n`
-        : "";
+      const apiKeyName = providerApiKeyName(parsed.provider);
       throw new Error(
         `Missing API key for provider '${parsed.provider}'${preset ? ` (${preset.name})` : ""}.` +
-        envHint +
-        `\nOr run 'swarmflow init' to configure.` +
+        `\nSet ${apiKeyName} in ~/.swarmflow/.env (run 'swarmflow init').` +
         `\nTip: select ${parsed.provider}:${parsed.model} in /model to import or paste a key.`,
       );
     }
@@ -226,9 +178,6 @@ export function resolveModelSelection(
       models.push({ id: resolvedModel, context_length: 128_000, web_search: false });
     }
     entry.models = models;
-    if (!entry.base_url && !entry.api_key && !entry.api_key_env) {
-      entry.api_key = keySource;
-    }
     settingsProviders[parsed.provider] = entry;
     if (typeof (config as any)?.updateSettings !== "function") {
       throw new Error("Runtime model creation is not supported by this config object.");

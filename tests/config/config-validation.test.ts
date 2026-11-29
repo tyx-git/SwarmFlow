@@ -1,12 +1,30 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { Config } from "../../src/config/loader.js";
+import { setDotenvKey, unsetDotenvKey } from "../../src/lifecycle/dotenv.js";
+import { providerApiKeyName } from "../../src/providers/provider-specs.js";
+
+vi.mock("../../src/auth/openai/token-store.js", () => ({
+  hasOAuthTokens: () => true,
+  readOAuthAccessToken: () => "oauth-token",
+}));
+
+let homeDir: string;
+const registeredKeys: string[] = [];
+
+function registerKey(key: string, value: string): void {
+  setDotenvKey(key, value, homeDir);
+  registeredKeys.push(key);
+}
 
 function makeConfig(provider: string, model: string, baseUrl?: string): Config {
+  registerKey(providerApiKeyName(provider), "sk-test");
   return new Config({
     providers: {
       [provider]: {
-        api_key: "sk-test",
         ...(baseUrl ? { base_url: baseUrl } : {}),
         models: [{ id: model, context_length: 128_000 }],
       },
@@ -14,15 +32,24 @@ function makeConfig(provider: string, model: string, baseUrl?: string): Config {
   });
 }
 
+beforeEach(() => {
+  homeDir = mkdtempSync(join(tmpdir(), "sf-config-validation-"));
+});
+
+afterEach(() => {
+  for (const key of registeredKeys.splice(0)) unsetDotenvKey(key, homeDir);
+  rmSync(homeDir, { recursive: true, force: true });
+});
+
 describe("Config model projection", () => {
   it("preserves custom provider markers from settings through runtime model config", () => {
+    registerKey("DEEPSEEK_API_KEY", "test-key");
     const config = new Config({
       providers: {
         deepseek: {
           custom: true,
           base_url: "https://example/v1",
           protocol: "openai-responses",
-          api_key: "test-key",
           models: [{ id: "deepseek-chat", context_length: 128_000 }],
         },
       },
@@ -31,6 +58,7 @@ describe("Config model projection", () => {
     const model = config.getModel("deepseek:deepseek-chat");
     expect(model.custom).toBe(true);
     expect(model.transportProtocol).toBe("responses");
+    expect(model.apiKeySource).toBe("dotenv");
   });
 
   it("applies the registered Anthropic-compatible base URL for provider 'deepseek'", () => {
@@ -56,14 +84,15 @@ describe("Config model projection", () => {
     const model = makeConfig("openai-codex", "gpt-5.4").getModel("openai-codex:gpt-5.4");
     expect(model.transportProtocol).toBe("responses");
     expect(model.thinkingEncryption).toBe("openai");
+    expect(model.apiKeySource).toBe("oauth");
   });
 
   it("projects provider extra and per-model sampling fields", () => {
+    registerKey("DEEPSEEK_API_KEY", "sk-test");
     const config = new Config({
       providers: {
         deepseek: {
           base_url: "https://relay.example/v1",
-          api_key: "sk-test",
           extra: { reasoning_split: true },
           models: [{
             id: "deepseek-chat",
@@ -82,14 +111,14 @@ describe("Config model projection", () => {
     expect(model.extra).toEqual({ reasoning_split: true });
   });
 
-  it("prefers api_key_env over base_url and falls back to local for keyless local servers", () => {
-    vi.stubEnv("RELAY_KEY", "sk-relay");
+  it("reads keys only from the .env registry and treats keyless local servers as local", () => {
+    registerKey("DEEPSEEK_API_KEY", "sk-dotenv");
+    vi.stubEnv("DEEPSEEK_API_KEY", "sk-shell");
     try {
       const config = new Config({
         providers: {
           deepseek: {
             base_url: "https://relay.example/v1",
-            api_key_env: "RELAY_KEY",
             models: [{ id: "relay-model", context_length: 128_000 }],
           },
           lmstudio: {
@@ -99,9 +128,12 @@ describe("Config model projection", () => {
         },
       });
 
-      expect(config.getModel("deepseek:relay-model").apiKey).toBe("sk-relay");
-      expect(config.getModel("deepseek:relay-model").apiKeyRaw).toBe("${RELAY_KEY}");
+      const relay = config.getModel("deepseek:relay-model");
+      expect(relay.apiKey).toBe("sk-dotenv");
+      expect(relay.apiKeyName).toBe("DEEPSEEK_API_KEY");
+      expect(relay.apiKeySource).toBe("dotenv");
       expect(config.getModel("lmstudio:qwen3.5-9b").apiKey).toBe("local");
+      expect(config.getModel("lmstudio:qwen3.5-9b").apiKeySource).toBe("local");
     } finally {
       vi.unstubAllEnvs();
     }

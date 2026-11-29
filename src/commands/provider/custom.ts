@@ -4,10 +4,10 @@ import type { ProviderEntry, CustomModelEntry } from "../../config/settings/type
 
 import { loadGlobalSettings } from "../../config/settings/io.js";
 
-import { setDotenvKey } from "../../lifecycle/dotenv.js";
+import { getDotenvKey, setDotenvKey, unsetDotenvKey } from "../../lifecycle/dotenv.js";
 import { fetchModelsFromServer } from "../../models/discovery.js";
 
-import { customProviderEnvVar } from "../../providers/credential-flow.js";
+import { providerApiKeyName } from "../../providers/provider-specs.js";
 
 import { type UiText } from "../../ui/text.js";
 
@@ -178,9 +178,9 @@ export async function cmdAddCustomProvider(ctx: CommandContext, initialProtocol?
   const baseUrl = norm.baseUrl;
 
   // 4. API密钥（可留空表示不使用；Esc 取消则丢弃整份草稿）
-  const apiKeyRaw = await ctx.promptSecret({ message: t.get(["Commands", "/provider", "custom", "apiKey"], { label }), allowEmpty: true });
-  if (apiKeyRaw === undefined) return false;
-  const apiKey = apiKeyRaw.trim();
+  const apiKeyInput = await ctx.promptSecret({ message: t.get(["Commands", "/provider", "custom", "apiKey"], { label }), allowEmpty: true });
+  if (apiKeyInput === undefined) return false;
+  const apiKey = apiKeyInput.trim();
 
   // 5–6. 发现并添加模型（多模型循环，添加一个后不关闭）。
   const added = await addModelsInteractive(ctx, { label, baseUrl, protocol, apiKey });
@@ -189,9 +189,7 @@ export async function cmdAddCustomProvider(ctx: CommandContext, initialProtocol?
   // 7. 保留到设置。Json +注册在运行时配置
   const entry: ProviderEntry = { custom: true, label, base_url: baseUrl, protocol: protocol as ProviderEntry["protocol"], models: added };
   if (apiKey) {
-    const envVar = customProviderEnvVar(providerId);
-    setDotenvKey(envVar, apiKey, ctx.swarmflowHomeDir);
-    entry.api_key = `\${${envVar}}`;
+    setDotenvKey(providerApiKeyName(providerId), apiKey, ctx.swarmflowHomeDir);
   }
   const cur = loadGlobalSettings(ctx.swarmflowHomeDir);
   const nextProviders = { ...(cur.providers ?? {}), [providerId]: entry };
@@ -225,8 +223,8 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
   if (!action || action === "cancel") return;
 
   const protocol = entry.protocol ?? "openai-chat";
-  const apiKeyRef = entry.api_key ?? "local";
-  const apiKeyForDiscover = apiKeyRef.startsWith("${") ? process.env[apiKeyRef.slice(2, -1)] : apiKeyRef;
+  const apiKeyName = providerApiKeyName(providerId);
+  const apiKeyForDiscover = getDotenvKey(apiKeyName) ?? "local";
   const saveProviders = (next: Record<string, ProviderEntry>) => {
     persistSettingsPatch({ providers: next }, ctx.swarmflowHomeDir);
     config?.updateSettings?.({ providers: next });
@@ -259,15 +257,12 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
       return;
     }
     if (norm.changed) ctx.showMessage(t.get(["Commands", "/provider", "custom", "usingBaseUrl"], { baseUrl: newBaseUrl }));
-    let apiKeyField = entry.api_key;
     if (newKey) {
-      const envVar = customProviderEnvVar(providerId);
-      setDotenvKey(envVar, newKey, ctx.swarmflowHomeDir);
-      apiKeyField = `\${${envVar}}`;
+      setDotenvKey(apiKeyName, newKey, ctx.swarmflowHomeDir);
     }
-    const updated: ProviderEntry = { ...entry, base_url: newBaseUrl, ...(apiKeyField ? { api_key: apiKeyField } : {}) };
+    const updated: ProviderEntry = { ...entry, base_url: newBaseUrl };
     saveProviders({ ...settings.providers, [providerId]: updated });
-    const probeKey = newKey || (apiKeyField?.startsWith("${") ? process.env[apiKeyField.slice(2, -1)] : apiKeyField);
+    const probeKey = newKey || getDotenvKey(apiKeyName) || "local";
     const probe = await testEndpoint(newBaseUrl, probeKey, protocol, t);
     ctx.showMessage(t.get(["Commands", "/provider", "manage", "updated"], {
       label,
@@ -302,6 +297,7 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
     if (kept.length === 0) {
       // 删除最后一个模型将删除提供程序
       const next = { ...settings.providers }; delete next[providerId];
+      unsetDotenvKey(apiKeyName, ctx.swarmflowHomeDir);
       saveProviders(next);
     } else {
       saveProviders({ ...settings.providers, [providerId]: { ...entry, models: kept } });
@@ -323,6 +319,7 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
     });
     if (confirm !== "yes") return;
     const next = { ...settings.providers }; delete next[providerId];
+    unsetDotenvKey(apiKeyName, ctx.swarmflowHomeDir);
     saveProviders(next);
     ctx.showMessage(t.get(["Commands", "/provider", "manage", "deleted"]));
   }

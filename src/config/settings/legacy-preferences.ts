@@ -24,8 +24,6 @@ export interface GlobalTuiPreferences {
   accentColor?: string;
   /** 禁用的技能列表 */
   disabledSkills?: string[];
-  /** 提供商 → 环境变量名映射（例如 { "openai": "OPENAI_API_KEY_1" }） */
-  providerEnvVars?: Record<string, string>;
   /** 主会话上下文预算百分比（1-100）。默认 100 */
   contextBudgetPercent?: number;
   /** 是否在侧边栏显示 Codex 使用量卡片。默认 true */

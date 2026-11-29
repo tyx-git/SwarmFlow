@@ -17,7 +17,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { getLogger, initLogger } from "../logging/logger.js";
+import { configureLogging, getLogger, initLogger } from "../logging/logger.js";
 import { createRpcServer } from "./rpc-transport.js";
 import { registerSessionRpc } from "./session-rpc.js";
 import { buildMeta } from "./session-status-payloads.js";
@@ -62,6 +62,7 @@ function identifyPrimaryAgent(agents: Record<string, Agent>, name = "queen"): Ag
       provider: "__pending__",
       model: "",
       apiKey: "",
+      apiKeySource: "local",
       baseUrl: "https://placeholder.invalid",
       temperature: 0.7,
       maxTokens: 8192,
@@ -114,6 +115,9 @@ export async function runServerMode(opts: ServerModeOptions): Promise<void> {
   const localSettings = loadLocalSettings(projectPath, store.projectDir);
   let settings = mergeSettings(globalSettings, localSettings);
   settings = mergeSettings(settings, parseSettingsOverrides(opts.configOverrides ?? []));
+  if (settings.diagnostics !== false) {
+    configureLogging({ mode: "file", dir: join(homeDir, "logs") });
+  }
 
   const config = new Config(settings);
   const hasProviders = config.hasConfiguredProvider;
@@ -153,7 +157,7 @@ export async function runServerMode(opts: ServerModeOptions): Promise<void> {
   const templateFallbackModel = resolveTemplateFallbackModel(config, startupSelection);
 
   // OAuth token 刷新 — 尽力而为，失败时不让引导失败
-  const oauthEntries = config.listModelEntries().filter((e) => e.apiKeyRaw === "oauth:openai-codex");
+  const oauthEntries = config.listModelEntries().filter((e) => e.apiKeySource === "oauth");
   if (oauthEntries.length > 0) {
     try {
       const { ensureFreshToken } = await import("../auth/openai/refresh.js");

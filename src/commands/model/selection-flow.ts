@@ -3,8 +3,7 @@
 import type { CommandPickerPresentation } from "../../ui/picker.js";
 
 import { resolveModelSelection as resolveModelSelectionCore, type ResolvedModelSelection, parseProviderModelTarget } from "../../models/selection.js";
-import { isManagedProvider } from "../../config/managed-provider-credentials.js";
-import { ensureManagedProviderCredential } from "../../providers/credential-flow.js";
+import { ensureProviderCredential, resolveCredentialSlot } from "../../providers/credential-flow.js";
 
 import { hasOAuthTokens, readOAuthAccessToken } from "../../auth/openai/token-store.js";
 import { isTokenExpiring } from "../../auth/openai/jwt.js";
@@ -69,14 +68,17 @@ async function ensureModelSelectionReady(
   try {
     return resolveModelSelection(ctx.session, target);
   } catch (err) {
-      if (parsedTarget && isManagedProvider(parsedTarget.provider) && adapter) {
-      const result = await ensureManagedProviderCredential(
-        parsedTarget.provider,
-        adapter,
-        { mode: "model", allowReplaceExisting: false, homeDir: ctx.swarmflowHomeDir },
-      );
-      if (result.status === "skipped") return undefined;
-      return resolveModelSelection(ctx.session, target);
+    if (parsedTarget && adapter) {
+      const slot = resolveCredentialSlot(parsedTarget.provider);
+      if (slot) {
+        const result = await ensureProviderCredential(
+          parsedTarget.provider,
+          adapter,
+          { mode: "model", allowReplaceExisting: false, homeDir: ctx.swarmflowHomeDir },
+        );
+        if (result.status === "skipped") return undefined;
+        return resolveModelSelection(ctx.session, target);
+      }
     }
     throw err;
   }

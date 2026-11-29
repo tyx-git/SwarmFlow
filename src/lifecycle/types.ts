@@ -5,11 +5,10 @@
 export interface ProviderPresetInfo {
   id: string;
   name: string;
-  envVar: string;
+  apiKeyName?: string;
   configured: boolean;
   isOAuth: boolean;
   isLocal: boolean;
-  isManaged: boolean;
   models: Array<{ key: string; id: string; label: string }>;
 }
 
@@ -34,7 +33,7 @@ export interface ConfigStatus {
 }
 
 export interface SearchApiOption {
-  env: string;
+  keyName: string;
   name: string;
   url: string;
   free: string;

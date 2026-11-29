@@ -13,6 +13,8 @@ import { projectToApiMessages } from "../../src/context/projection/api.js";
 import { projectToTuiEntries } from "../../src/context/projection/tui.js";
 import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";
 import { createAssistantText, createReasoning, createSummary, createSystemPrompt, createToolResult, createTurnEnd, createTurnStart, createTokenUpdate, createToolCall, createUserMessage } from "../../src/context/entry/factories.js";
+import { setDotenvKey, unsetDotenvKey } from "../../src/lifecycle/dotenv.js";
+import { providerApiKeyName } from "../../src/providers/provider-specs.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -83,7 +85,8 @@ function makeSession(
         name: modelConfig.name,
         provider: modelConfig.provider,
         model: modelConfig.model,
-        apiKeyRaw: modelConfig.apiKey ?? "",
+        apiKeySource: "dotenv",
+        apiKeyName: providerApiKeyName(modelConfig.provider),
         hasResolvedApiKey: Boolean(modelConfig.apiKey),
       })),
     updateSettings: (patch: Record<string, any>) => {
@@ -563,6 +566,8 @@ describe("session storage lifecycle", () => {
   it("reconstructs runtime model configs from persisted model identity", () => {
     const baseDir = makeTempDir("swarmflow-lifecycle-base-");
     const projectRoot = makeTempDir("swarmflow-lifecycle-project-");
+    const keyHome = makeTempDir("swarmflow-lifecycle-keys-");
+    setDotenvKey("KIMI_CN_API_KEY", "sk-kimi", keyHome);
     try {
       const store = new SessionStore({ baseDir, projectPath: projectRoot });
       const session = makeSession(projectRoot, store, {
@@ -618,6 +623,8 @@ describe("session storage lifecycle", () => {
         modelId: "kimi-k2.5",
       });
     } finally {
+      unsetDotenvKey("KIMI_CN_API_KEY", keyHome);
+      rmSync(keyHome, { recursive: true, force: true });
       rmSync(baseDir, { recursive: true, force: true });
       rmSync(projectRoot, { recursive: true, force: true });
     }

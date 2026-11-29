@@ -4,7 +4,6 @@
 import {
   findProviderPreset,
 } from "../../providers/presets.js";
-import { isManagedProvider } from "../../config/managed-provider-credentials.js";
 
 import { type ModelCredentialState, type ModelPickerTreeNode } from "./types.js";
 
@@ -25,15 +24,9 @@ export function modelCredentialInfo(providerId: string, providerHasKey: Map<stri
       credentialHint: "not logged in: run swarmflow oauth",
     };
   }
-  if (isManagedProvider(providerId)) {
-    return {
-      credentialState: "missing",
-      credentialHint: "key missing: select to configure",
-    };
-  }
   return {
     credentialState: "missing",
-    credentialHint: "key missing: run swarmflow init",
+    credentialHint: "key missing: set it in ~/.swarmflow/.env",
   };
 }
 

@@ -16,7 +16,7 @@ function makeConfig(): Config {
   return new Config({
     providers: {
       openai: {
-        api_key: "dummy-key",
+        base_url: "http://localhost:1234/v1",
         models: [{ id: "gpt-5.2", context_length: 128_000 }],
       },
     },
@@ -297,11 +297,11 @@ describe("template type validation", () => {
       const cfg = new Config({
         providers: {
           openai: {
-            api_key: "dummy-key",
+            base_url: "http://localhost:1234/v1",
             models: [{ id: "gpt-5.2", context_length: 128_000 }],
           },
           deepseek: {
-            api_key: "fallback-key",
+            base_url: "http://localhost:1234/v1",
             models: [{ id: "deepseek-chat", context_length: 128_000 }],
           },
         },
@@ -333,11 +333,11 @@ describe("template type validation", () => {
       const cfg = new Config({
         providers: {
           openai: {
-            api_key: "dummy-key",
+            base_url: "http://localhost:1234/v1",
             models: [{ id: "gpt-5.2", context_length: 128_000 }],
           },
           deepseek: {
-            api_key: "fallback-key",
+            base_url: "http://localhost:1234/v1",
             models: [{ id: "deepseek-chat", context_length: 128_000 }],
           },
         },

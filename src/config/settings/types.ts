@@ -65,11 +65,10 @@ export interface SwarmflowSettings {
 
   // -- 诊断 --
   /**
-   * 详细诊断日志。默认：false。
-   * - true：把 OpenTUI 的 JSONL 诊断写到 ~/.swarmflow/opentui-diag.jsonl
-   *   （上次运行自动归档为 .1 ~ .5）
-   * - false：不写
-   * 环境变量 OPENTUI_DIAG=1 优先级更高，可临时覆盖。
+   * 详细诊断日志。默认：true。
+   * - true：把 OpenTUI 的 JSONL 诊断写到 ~/.swarmflow/opentui-diag.jsonl，
+   *   并启用 ~/.swarmflow/.logs 运行日志（上次运行自动归档）
+   * - false：全部关闭
    */
   diagnostics?: boolean;
 
@@ -77,16 +76,12 @@ export interface SwarmflowSettings {
 
 /**
  * settings.json 中的提供商条目。
- * 云提供商使用 `api_key_env` 加用户提供的 `models` 列表；
- * 本地/自定义提供商使用 `base_url` 加 `models`。
+ * API 密钥只存在于 `~/.swarmflow/.env`，条目本身不保存任何密钥。
+ * 自定义提供商使用 `base_url` 加 `models`。
  */
 export interface ProviderEntry {
-  /** 持有 API 密钥的环境变量名（云提供商） */
-  api_key_env?: string;
   /** 基础 URL（本地提供商/自定义端点） */
   base_url?: string;
-  /** 需要认证的本地服务器/自定义端点的可选 API 密钥 */
-  api_key?: string;
   /** 标记为用户定义的自定义提供商（任意名称 + 端点） */
   custom?: boolean;
   /** 选择器中显示的名称（自定义提供商） */

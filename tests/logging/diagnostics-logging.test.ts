@@ -36,12 +36,14 @@ describe("诊断日志保留策略", () => {
     expect(source).not.toContain('openSync(join(stderrLogDir, "stderr.log"), "w")');
   });
 
-  it("settings.diagnostics 可以在不设环境变量的情况下开启诊断", () => {
+  it("settings.diagnostics 默认开启，关闭时才停用诊断", () => {
     const settings = readFileSync("src/config/settings/types.ts", "utf8");
     expect(settings).toContain("diagnostics?: boolean;");
 
     const cli = readFileSync("src/cli.ts", "utf8");
-    expect(cli).toContain("globalSettings.diagnostics === true");
-    expect(cli).toContain('process.env.OPENTUI_DIAG = "1"');
+    expect(cli).toContain("globalSettings.diagnostics !== false");
+    expect(cli).toContain('configureLogging({ mode: "file"');
+    expect(cli).toContain("diagnostics: {");
+    expect(cli).not.toContain('process.env.OPENTUI_DIAG = "1"');
   });
 });

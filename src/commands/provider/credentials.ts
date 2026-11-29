@@ -67,15 +67,9 @@ export async function cmdKey(ctx: CommandContext, args: string): Promise<void> {
     applyCredentialChange(ctx, providerId);
 
     if (result.status === "removed") {
-      let msg = t.get(["Commands", "/provider", "credential", "removed"], { label: result.label });
-      if (result.shellMayResurface) {
-        msg += `\n${t.get(["Commands", "/provider", "credential", "removedNote"], { envVar: result.envVar })}`;
-      }
-      ctx.showMessage(msg);
+      ctx.showMessage(t.get(["Commands", "/provider", "credential", "removed"], { label: result.label }));
     } else {
-      ctx.showMessage(result.source === "imported"
-        ? t.get(["Commands", "/provider", "credential", "imported"], { label: result.label })
-        : t.get(["Commands", "/provider", "credential", "updated"], { label: result.label }));
+      ctx.showMessage(t.get(["Commands", "/provider", "credential", "updated"], { label: result.label }));
     }
   } catch (e) {
     ctx.showMessage(t.get(["Commands", "/provider", "credential", "failed"], { message: e instanceof Error ? e.message : String(e) }));

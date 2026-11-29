@@ -9,9 +9,9 @@ const distributionRoot = dirname(process.execPath);
 const runtimeRoot = join(distributionRoot, "runtime");
 const cliPath = join(runtimeRoot, "dist", "src", "cli.js");
 const runtimeRequire = createRequire(__filename);
-const FFI_RELAUNCH_MARKER = "SWARMFLOW_SEA_FFI_RELAUNCHED";
+const FFI_RELAUNCH_FLAG = "--swarmflow-sea-ffi-relaunch";
 // 控制台 UTF-8 已由本引导切好，cli.ts 不必再 chcp 一次。
-const CONSOLE_READY_MARKER = "SWARMFLOW_SEA_CONSOLE_READY";
+const CONSOLE_READY_FLAG = "--swarmflow-sea-console-ready";
 const NODE_FFI_EXEC_ARGS = [
   "--experimental-ffi",
   "--no-warnings",
@@ -52,7 +52,7 @@ function hasNodeFfi() {
 }
 
 function relaunchWithNodeFfi(userArgs) {
-  if (process.env[FFI_RELAUNCH_MARKER] === "1") {
+  if (userArgs.includes(FFI_RELAUNCH_FLAG)) {
     throw new Error(
       "Node.js FFI is still unavailable after relaunch. Use Node.js 26 or newer to run the TUI executable.",
     );
@@ -67,12 +67,11 @@ function relaunchWithNodeFfi(userArgs) {
   const nodeOptions = [process.env.NODE_OPTIONS, ...NODE_FFI_EXEC_ARGS]
     .filter(Boolean)
     .join(" ");
-  const child = spawnSync(process.execPath, userArgs, {
+  const child = spawnSync(process.execPath, [FFI_RELAUNCH_FLAG, ...userArgs], {
     stdio: "inherit",
     env: {
       ...process.env,
       NODE_OPTIONS: nodeOptions,
-      [FFI_RELAUNCH_MARKER]: "1",
     },
   });
 
@@ -85,7 +84,7 @@ function ensureWindowsUtf8Console() {
 
   // FFI 重启后的子进程与父进程共享同一个控制台（stdio: "inherit"），
   // 代码页已由父进程设置过，无需再派发一次 chcp。
-  if (process.env[FFI_RELAUNCH_MARKER] !== "1") {
+  if (!process.argv.includes(FFI_RELAUNCH_FLAG)) {
     // 直接调用 chcp.com，而不是 `cmd /d /s /c chcp 65001`：绕开 cmd.exe 的
     // 解释器启动，实测单次派生由约 296ms 降到约 181ms。
     const systemRoot = process.env.SYSTEMROOT || process.env.SystemRoot || "C:\\Windows";
@@ -140,14 +139,13 @@ function releaseStdin() {
 
 async function run() {
   ensureWindowsUtf8Console();
-  process.env[CONSOLE_READY_MARKER] = "1";
   enableCompileCache();
 
   if (!existsSync(cliPath)) {
     throw new Error(`SwarmFlow runtime is missing: ${runtimeRoot}`);
   }
 
-  const userArgs = getUserArguments();
+  const userArgs = getUserArguments().filter((arg) => arg !== FFI_RELAUNCH_FLAG);
   if (!hasNodeFfi()) {
     relaunchWithNodeFfi(userArgs);
     return;
@@ -158,7 +156,7 @@ async function run() {
   // this ESM entry and keeps it compatible with the permission-enabled SEA
   // process, whose embedder loader rejects dynamic file:// imports.
   const { main } = runtimeRequire(cliPath);
-  process.argv = [process.execPath, cliPath, ...userArgs];
+  process.argv = [process.execPath, cliPath, CONSOLE_READY_FLAG, ...userArgs];
   await main(process.argv);
   releaseStdin();
 }

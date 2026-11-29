@@ -19,7 +19,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Command } from "commander";
 
-import { initLogger, getLogger } from "./logging/logger.js";
+import { initLogger, getLogger, configureLogging } from "./logging/logger.js";
 
 import { fixStorage } from "./config/storage-repair.js";
 import { loadGlobalSettings, parseSettingsOverrides } from "./config/settings/io.js";
@@ -39,11 +39,11 @@ import { interactiveGlobalSessionManager, maybeHandleResumeFlag } from "./cli/se
  * 只切换交互式控制台；重定向输出本身就是字节流，
  * 必须保持 UTF-8 供调用方解码。
  */
-export function ensureWindowsUtf8Console(): void {
+export function ensureWindowsUtf8Console(argv: string[] = process.argv): void {
   if (process.platform !== "win32" || !process.stdout.isTTY) return;
-  // SEA 单文件版由 scripts/sea-bootstrap.cjs 提前切过代码页，这里跳过，
-  // 避免重复派生子进程（一次 chcp 实测约 100~180ms，纯浪费）。
-  if (process.env.SWARMFLOW_SEA_CONSOLE_READY === "1") {
+  // SEA 单文件版由 scripts/sea-bootstrap.cjs 提前切过代码页并传入标记参数，
+  // 这里跳过，避免重复派生子进程（一次 chcp 实测约 100~180ms，纯浪费）。
+  if (argv.includes("--swarmflow-sea-console-ready")) {
     process.stdout.setDefaultEncoding("utf8");
     process.stderr.setDefaultEncoding("utf8");
     return;
@@ -66,12 +66,17 @@ export function ensureWindowsUtf8Console(): void {
   }
 }
 
+export interface LaunchTuiOptions {
+  resumeSessionDir?: string;
+  diagnostics?: { enabled: boolean; path?: string };
+}
+
 /**
  * main() 的依赖注入表面。
  * 允许测试替换各环节实现（loadDotenv 等）。
  */
 export interface MainDeps {
-  launchTui?: () => Promise<void>;
+  launchTui?: (options?: LaunchTuiOptions) => Promise<void>;
   homeDir?: string;
   loadDotenv?: (homeDir?: string) => void;
   loadGlobalSettings?: typeof loadGlobalSettings;
@@ -173,7 +178,7 @@ export function resolveOpenTuiEntry(modulePath = fileURLToPath(import.meta.url))
   return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
-async function launchTuiFromDefaultEntry(): Promise<void> {
+async function launchTuiFromDefaultEntry(options: LaunchTuiOptions = {}): Promise<void> {
   const entry = resolveOpenTuiEntry();
   if (!entry) {
     throw new Error(
@@ -184,7 +189,7 @@ async function launchTuiFromDefaultEntry(): Promise<void> {
   const mod = entry.endsWith(".ts") || entry.endsWith(".tsx")
     ? await (await import("tsx/esm/api")).tsImport(entryUrl, import.meta.url)
     : await import(entryUrl);
-  await mod.launchTui();
+  await mod.launchTui(options);
 }
 
 // ------------------------------------------------------------------
@@ -205,10 +210,11 @@ async function launchTuiFromDefaultEntry(): Promise<void> {
  *   8. 启动 TUI
  */
 export async function main(argv: string[] = process.argv, deps: MainDeps = {}): Promise<void> {
-  ensureWindowsUtf8Console();
+  stripSeaFlags(argv);
+  ensureWindowsUtf8Console(argv);
 
   // 尽早初始化诊断日志，捕获后续每一帧的状态。
-  // 通过 SWARMFLOW_LOG=1 启用；进程 panic 时也会写一行。
+  // 文件日志由 settings.diagnostics 控制，解析配置后开启。
   initLogger();
   const log = getLogger("cli");
   log.info("main:enter", { argv: argv.slice(0, 8) });
@@ -219,7 +225,7 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
 
   // ─── --resume <id> 短路 ───
   // 在 Commander 解析前运行，以便会话解析的 cwd 对后续所有步骤生效。
-  await maybeHandleResumeFlag(argv, deps.findSessionById);
+  const resumeSessionDir = await maybeHandleResumeFlag(argv, deps.findSessionById);
 
   // --session：管理全局历史会话，完成后退出，不启动 TUI。
   if (argv.includes("--session")) {
@@ -512,15 +518,28 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
 
   const globalSettings = await ensureProvidersConfigured(homeDir, deps);
 
-  // 诊断日志：settings.diagnostics === true 时打开 OpenTUI 的 JSONL 诊断。
-  // 必须在 launchTui() 之前落好 —— main.tsx 靠 OPENTUI_DIAG 判断要不要
-  // resetOpenTuiDiagLog()，而 fork 里的 writeOpenTuiDiag 每次都读这个开关。
-  // 显式的 OPENTUI_DIAG 环境变量优先，方便临时打开/关闭而不改配置文件。
-  if (globalSettings.diagnostics === true && !process.env.OPENTUI_DIAG) {
-    process.env.OPENTUI_DIAG = "1";
+  // 诊断日志（文件日志 + OpenTUI JSONL）默认开启，只由 settings.diagnostics 关闭。
+  const diagnosticsEnabled = globalSettings.diagnostics !== false;
+  if (diagnosticsEnabled) {
+    configureLogging({ mode: "file", dir: join(homeDir, "logs") });
   }
 
-  await (deps.launchTui ?? launchTuiFromDefaultEntry)();
+  await (deps.launchTui ?? launchTuiFromDefaultEntry)({
+    resumeSessionDir,
+    diagnostics: {
+      enabled: diagnosticsEnabled,
+      path: join(homeDir, "opentui-diag.jsonl"),
+    },
+  });
+}
+
+/** 移除 SEA 引导层传给 cli 的内部标记，避免 Commander 把它当成用户参数。 */
+function stripSeaFlags(argv: string[]): void {
+  for (let index = argv.length - 1; index >= 2; index -= 1) {
+    if (argv[index] === "--swarmflow-sea-console-ready" || argv[index] === "--swarmflow-sea-ffi-relaunch") {
+      argv.splice(index, 1);
+    }
+  }
 }
 
 /** 规范化为真实路径（解析符号链接）。 */

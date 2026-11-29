@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { resolveUniqueProviderId, slugifyProviderId } from "../../src/commands/provider/endpoint.js";
-import { customProviderEnvVar } from "../../src/providers/credential-flow.js";
+import { providerApiKeyName } from "../../src/providers/provider-specs.js";
 
 describe("provider id derivation", () => {
   it("keeps Chinese names instead of collapsing to custom", () => {
@@ -36,16 +36,19 @@ describe("provider id derivation", () => {
   });
 });
 
-describe("custom provider env vars", () => {
-  it("keeps legacy ASCII names unchanged", () => {
-    expect(customProviderEnvVar("my-llm")).toBe("SWARMFLOW_CUSTOM_MY_LLM_KEY");
+describe("provider api key names", () => {
+  it("derives a stable key name for ASCII ids", () => {
+    expect(providerApiKeyName("my-llm")).toBe("MY_LLM_API_KEY");
+    expect(providerApiKeyName("test-relay")).toBe("TEST_RELAY_API_KEY");
   });
 
   it("does not collide for different Chinese provider ids", () => {
-    const a = customProviderEnvVar("我的供应商");
-    const b = customProviderEnvVar("另一个供应商");
+    const a = providerApiKeyName("我的供应商");
+    const b = providerApiKeyName("另一个供应商");
     expect(a).not.toBe(b);
     expect(a).toMatch(/^[A-Z0-9_]+$/);
     expect(b).toMatch(/^[A-Z0-9_]+$/);
+    expect(a.endsWith("_API_KEY")).toBe(true);
+    expect(b.endsWith("_API_KEY")).toBe(true);
   });
 });

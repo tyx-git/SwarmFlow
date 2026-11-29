@@ -16,8 +16,8 @@ export { getContextLength, getMultimodalSupport, getWebSearchSupport } from "./c
 export { SWARMFLOW_HOME_DIR } from "./config/home-dir.js";
 
 // -- Dotenv ---------------------------------------------------------------
-/** 加载 ~/.swarmflow/.env 到 process.env。 */
-export { loadDotenv, setDotenvKey } from "./lifecycle/dotenv.js";
+/** 加载 ~/.swarmflow/.env 到进程内注册表；密钥不写入 process.env。 */
+export { getDotenvKey, loadDotenv, resolveDotenvRef, setDotenvKey, unsetDotenvKey } from "./lifecycle/dotenv.js";
 
 // -- MCP 配置 -----------------------------------------------------------
 /** 从配置加载 MCP 服务器列表。 */

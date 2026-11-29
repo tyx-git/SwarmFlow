@@ -16,14 +16,11 @@ import {
 } from "../providers/presets.js";
 import { fetchModelsFromServer } from "../models/discovery.js";
 import { normalizeEndpointUrl } from "../commands/provider/endpoint.js";
-import { setDotenvKey } from "../lifecycle/dotenv.js";
+import { setDotenvKey, getDotenvKey } from "../lifecycle/dotenv.js";
+import { providerApiKeyName } from "../providers/provider-specs.js";
 import type { SwarmflowSettings, ProviderEntry } from "../config/settings/types.js";
 import { saveSettings, globalSettingsPath, loadGlobalSettings } from "../config/settings/io.js";
-import {
-  hasAnyManagedCredential,
-  hasManagedCredential,
-  isManagedProvider,
-} from "../config/managed-provider-credentials.js";
+import { hasOAuthTokens } from "../auth/openai/token-store.js";
 import { Config } from "../config/loader.js";
 import type { ModelPickerSessionView } from "../session/contract.js";
 import { getThinkingLevels, getSubAgentThinkingLevels } from "../config/model-capabilities.js";
@@ -42,10 +39,10 @@ import type {
 } from "./types.js";
 
 export const SEARCH_API_OPTIONS: readonly SearchApiOption[] = [
-  { env: "SERPER_API_KEY", name: "Serper", url: "https://serper.dev", free: "2,500 queries/month", configured: false },
-  { env: "TAVILY_API_KEY", name: "Tavily", url: "https://tavily.com", free: "1,000 queries/month", configured: false },
-  { env: "EXA_API_KEY", name: "Exa", url: "https://exa.ai", free: "one-time credit", configured: false },
-  { env: "BRAVE_SEARCH_API_KEY", name: "Brave Search", url: "https://brave.com/search/api/", free: "$5 credit", configured: false },
+  { keyName: "SERPER_API_KEY", name: "Serper", url: "https://serper.dev", free: "2,500 queries/month", configured: false },
+  { keyName: "TAVILY_API_KEY", name: "Tavily", url: "https://tavily.com", free: "1,000 queries/month", configured: false },
+  { keyName: "EXA_API_KEY", name: "Exa", url: "https://exa.ai", free: "one-time credit", configured: false },
+  { keyName: "BRAVE_API_KEY", name: "Brave Search", url: "https://brave.com/search/api/", free: "$5 credit", configured: false },
 ];
 
 // ------------------------------------------------------------------
@@ -67,7 +64,7 @@ export class InitService {
     const existingSettings = loadGlobalSettings(this.homeDir);
     const hasProviders =
       Boolean(existingSettings.providers && Object.keys(existingSettings.providers).length > 0) ||
-      hasAnyManagedCredential();
+      this.hasAnyProviderApiKey(existingSettings);
 
     return {
       configured: hasProviders,
@@ -82,11 +79,10 @@ export class InitService {
     return PROVIDER_PRESETS.map((preset) => ({
       id: preset.id,
       name: preset.name,
-      envVar: preset.envVar,
+      apiKeyName: preset.apiKeyName,
       configured: this.isProviderConfigured(preset),
       isOAuth: preset.id === "openai-codex",
       isLocal: Boolean(preset.localServer),
-      isManaged: isManagedProvider(preset.id),
       models: (this.configuredProviders.get(preset.id)?.models ?? []).map((model) => ({
         key: model.id,
         id: model.id,
@@ -97,20 +93,20 @@ export class InitService {
 
   // ── 提供商配置 ──
 
-  configureApiKeyProvider(providerId: string, apiKey: string): { ok: boolean; envVar: string } {
+  configureApiKeyProvider(providerId: string, apiKey: string): { ok: boolean; apiKeyName: string } {
     const preset = PROVIDER_PRESETS.find((p) => p.id === providerId);
     if (!preset) throw new Error(`Unknown provider: ${providerId}`);
     if (preset.localServer) throw new Error(`${providerId} is a local server, use configureLocalProvider`);
 
-    const envVar = preset.envVar;
+    const apiKeyName = preset.apiKeyName;
+    if (!apiKeyName) throw new Error(`${providerId} does not use an API key`);
     if (apiKey.trim()) {
-      setDotenvKey(envVar, apiKey.trim());
+      setDotenvKey(apiKeyName, apiKey.trim());
     }
     this.configuredProviders.set(providerId, {
       ...this.configuredProviders.get(providerId),
-      api_key_env: envVar,
     });
-    return { ok: true, envVar };
+    return { ok: true, apiKeyName };
   }
 
   async configureLocalProvider(
@@ -137,27 +133,14 @@ export class InitService {
     contextLength?: number,
     apiKey?: string,
   ): void {
+    if (apiKey && apiKey !== "local") {
+      setDotenvKey(providerApiKeyName(providerId), apiKey);
+    }
     const entry: ProviderEntry = {
       base_url: normalizeEndpointUrl(baseUrl, "openai-chat").baseUrl,
       models: [{ id: modelId, context_length: contextLength ?? 32_768 }],
     };
-    if (apiKey && apiKey !== "local") entry.api_key = apiKey;
     this.configuredProviders.set(providerId, entry);
-  }
-
-  configureManagedProvider(providerId: string, apiKey: string): { ok: boolean; envVar: string } {
-    const preset = PROVIDER_PRESETS.find((p) => p.id === providerId);
-    if (!preset) throw new Error(`Unknown provider: ${providerId}`);
-
-    const envVar = preset.envVar;
-    if (apiKey.trim()) {
-      setDotenvKey(envVar, apiKey.trim());
-    }
-    this.configuredProviders.set(providerId, {
-      ...this.configuredProviders.get(providerId),
-      api_key_env: envVar,
-    });
-    return { ok: true, envVar };
   }
 
   // ── 模型选择树 ──
@@ -209,13 +192,16 @@ export class InitService {
   getSearchApiOptions(): SearchApiOption[] {
     return SEARCH_API_OPTIONS.map((opt) => ({
       ...opt,
-      configured: Boolean(process.env[opt.env]?.trim()),
+      configured: Boolean(getDotenvKey(opt.keyName)?.trim()),
     }));
   }
 
-  saveSearchApiKey(envVar: string, apiKey: string): void {
+  saveSearchApiKey(keyName: string, apiKey: string): void {
+    if (!SEARCH_API_OPTIONS.some((opt) => opt.keyName === keyName)) {
+      throw new Error(`Unknown search API key name: ${keyName}`);
+    }
     if (apiKey.trim()) {
-      setDotenvKey(envVar, apiKey.trim());
+      setDotenvKey(keyName, apiKey.trim());
     }
   }
 
@@ -248,6 +234,12 @@ export class InitService {
       currentProvider = selectedProvider;
     }
 
+    for (const [id, entry] of Object.entries(providers)) {
+      if (id !== currentProvider && Object.keys(entry).length === 0) {
+        delete providers[id];
+      }
+    }
+
     const settings: SwarmflowSettings = {
       currentProvider,
       thinking_level:
@@ -274,25 +266,36 @@ export class InitService {
     for (const preset of PROVIDER_PRESETS) {
       const existing = existingProviders[preset.id];
       if (existing) providers.set(preset.id, existing);
-      if (preset.localServer) continue;
-      if (isManagedProvider(preset.id)) {
-        if (hasManagedCredential(preset.id)) {
-          providers.set(preset.id, { ...existing, api_key_env: existing?.api_key_env ?? preset.envVar });
+      if (preset.credentialKind === "api_key") {
+        if (preset.apiKeyName && getDotenvKey(preset.apiKeyName)?.trim()) {
+          providers.set(preset.id, { ...existing });
         }
         continue;
       }
-      if (process.env[preset.envVar]) {
-        providers.set(preset.id, { ...existing, api_key_env: existing?.api_key_env ?? preset.envVar });
+      if (preset.credentialKind === "oauth" && hasOAuthTokens()) {
+        providers.set(preset.id, { ...existing });
       }
     }
     return providers;
   }
 
+  private hasAnyProviderApiKey(settings: SwarmflowSettings): boolean {
+    for (const preset of PROVIDER_PRESETS) {
+      if (preset.credentialKind === "api_key" && preset.apiKeyName && getDotenvKey(preset.apiKeyName)?.trim()) {
+        return true;
+      }
+    }
+    for (const providerId of Object.keys(settings.providers ?? {})) {
+      if (getDotenvKey(providerApiKeyName(providerId))?.trim()) return true;
+    }
+    return false;
+  }
+
   private isProviderConfigured(preset: ProviderPreset): boolean {
     if (this.configuredProviders.has(preset.id)) return true;
     if (preset.localServer) return false;
-    if (isManagedProvider(preset.id)) return hasManagedCredential(preset.id);
-    return Boolean(process.env[preset.envVar]);
+    if (preset.credentialKind === "oauth") return hasOAuthTokens();
+    return Boolean(getDotenvKey(preset.apiKeyName ?? providerApiKeyName(preset.id))?.trim());
   }
 
   private createPickerSession(currentSelection?: ModelSelection): ModelPickerSessionView {

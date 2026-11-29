@@ -4,21 +4,20 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { bootstrapOpenTuiRuntime, type OpenTuiRuntime } from "../../external/opentui/bootstrap.js";
 
-const TEST_KEY_ENV = "SWARMFLOW_TEST_OPENAI_API_KEY";
+const TEST_KEY_ENV = "OPENAI_API_KEY";
 
-let previousApiKey: string | undefined;
 let tempHome: string;
 let swarmflowHome: string;
 let projectRoot: string;
 
 function writeRuntimeSettings(): void {
   mkdirSync(swarmflowHome, { recursive: true });
+  writeFileSync(join(swarmflowHome, ".env"), `${TEST_KEY_ENV}=test-key\n`, "utf-8");
   writeFileSync(
     join(swarmflowHome, "settings.json"),
     JSON.stringify({
       providers: {
         openai: {
-          api_key_env: TEST_KEY_ENV,
           models: [{ id: "gpt-5.4-mini", context_length: 400_000 }],
         },
       },
@@ -58,17 +57,13 @@ function semanticSnapshot(runtime: OpenTuiRuntime): Record<string, unknown> {
 
 describe("OpenTUI runtime bootstrap", () => {
   beforeEach(() => {
-    previousApiKey = process.env[TEST_KEY_ENV];
     tempHome = mkdtempSync(join(tmpdir(), "swarmflow-runtime-home-"));
     swarmflowHome = join(tempHome, ".swarmflow");
     projectRoot = mkdtempSync(join(tmpdir(), "swarmflow-runtime-project-"));
-    process.env[TEST_KEY_ENV] = "test-key";
     writeRuntimeSettings();
   });
 
   afterEach(() => {
-    if (previousApiKey === undefined) delete process.env[TEST_KEY_ENV];
-    else process.env[TEST_KEY_ENV] = previousApiKey;
     rmSync(tempHome, { recursive: true, force: true });
     rmSync(projectRoot, { recursive: true, force: true });
   });
@@ -115,7 +110,6 @@ describe("OpenTUI runtime bootstrap", () => {
       JSON.stringify({
         providers: {
           openai: {
-            api_key_env: TEST_KEY_ENV,
             models: [{ id: "gpt-5.4-mini", context_length: 400_000 }],
             currentModel: {
               model: "gpt-5.4-mini",

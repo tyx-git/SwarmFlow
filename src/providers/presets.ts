@@ -1,15 +1,18 @@
 /** 设置界面与运行时模型选择共享的 provider 元数据。 */
 
 import {
+  type CredentialSpec,
   type ProviderSpec,
-  credentialEnvVar,
+  providerApiKeyName,
   FACTORY_PROVIDER_SPECS,
 } from "./provider-specs.js";
 
 export interface ProviderPreset {
   id: string;
   name: string;
-  envVar: string;
+  credentialKind: CredentialSpec["kind"];
+  /** 仅 api_key 类提供者：`~/.swarmflow/.env` 中的 Key 名。 */
+  apiKeyName?: string;
   group?: string;
   groupLabel?: string;
   subLabel?: string;
@@ -22,8 +25,11 @@ export function deriveProviderPresets(specs: readonly ProviderSpec[]): ProviderP
     const preset: ProviderPreset = {
       id: spec.id,
       name: spec.name,
-      envVar: credentialEnvVar(spec.credential),
+      credentialKind: spec.credential.kind,
     };
+    if (spec.credential.kind === "api_key") {
+      preset.apiKeyName = providerApiKeyName(spec.id);
+    }
     if (spec.group) {
       preset.group = spec.group.id;
       preset.groupLabel = spec.group.label;

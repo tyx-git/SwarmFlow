@@ -61,53 +61,35 @@ function buildToolCallChunks(argChunks: string[]): Array<Record<string, unknown>
   });
 }
 
-async function runStreamToolCall(
-  argChunks: string[],
-  mode?: "legacy" | "auto",
-): Promise<ToolCall | null> {
-  const prev = process.env["SWARMFLOW_TOOL_ARGS_MODE"];
-  if (mode) {
-    process.env["SWARMFLOW_TOOL_ARGS_MODE"] = mode;
-  } else {
-    delete process.env["SWARMFLOW_TOOL_ARGS_MODE"];
-  }
-
-  try {
-    const provider = new OpenAIChatProvider(modelConfig());
-    const create = vi.fn(async (kwargs: Record<string, unknown>) => {
-      if (kwargs["stream"] === true) {
-        return streamFrom(buildToolCallChunks(argChunks));
-      }
-      return {
-        choices: [{ message: { content: "", tool_calls: [] } }],
-      };
-    });
-
-    (provider as unknown as { _client: unknown })._client = {
-      chat: { completions: { create } },
-    };
-
-    let closedCall: ToolCall | null = null;
-    const response = await provider.sendMessage(
-      [{ role: "user", content: "hello" }],
-      undefined,
-      {
-        onTextChunk: () => {},
-        onToolCallClosed: (call) => {
-          closedCall = call;
-        },
-      },
-    );
-
-    expect(response.toolCalls).toEqual([]);
-    return closedCall;
-  } finally {
-    if (prev === undefined) {
-      delete process.env["SWARMFLOW_TOOL_ARGS_MODE"];
-    } else {
-      process.env["SWARMFLOW_TOOL_ARGS_MODE"] = prev;
+async function runStreamToolCall(argChunks: string[]): Promise<ToolCall | null> {
+  const provider = new OpenAIChatProvider(modelConfig());
+  const create = vi.fn(async (kwargs: Record<string, unknown>) => {
+    if (kwargs["stream"] === true) {
+      return streamFrom(buildToolCallChunks(argChunks));
     }
-  }
+    return {
+      choices: [{ message: { content: "", tool_calls: [] } }],
+    };
+  });
+
+  (provider as unknown as { _client: unknown })._client = {
+    chat: { completions: { create } },
+  };
+
+  let closedCall: ToolCall | null = null;
+  const response = await provider.sendMessage(
+    [{ role: "user", content: "hello" }],
+    undefined,
+    {
+      onTextChunk: () => {},
+      onToolCallClosed: (call) => {
+        closedCall = call;
+      },
+    },
+  );
+
+  expect(response.toolCalls).toEqual([]);
+  return closedCall;
 }
 
 describe("OpenAIChatProvider streamed tool arguments", () => {
@@ -165,27 +147,11 @@ describe("OpenAIChatProvider streamed tool arguments", () => {
     expect(call?.arguments).toEqual({});
   });
 
-  it("returns _parseError in legacy mode when cumulative chunks are unparsable", async () => {
-    const call = await runStreamToolCall(
-      [
-        "{\"path\":\"report.md\"",
-        "{\"path\":\"report.md\",\"content\":\"hello\"}",
-      ],
-      "legacy",
-    );
-
-    expect(call?.parseError).toContain("Failed to parse");
-    expect(call?.arguments).toEqual({});
-  });
-
-  it("supports explicit auto mode for cumulative chunks", async () => {
-    const call = await runStreamToolCall(
-      [
-        "{\"path\":\"report.md\"",
-        "{\"path\":\"report.md\",\"content\":\"hello\"}",
-      ],
-      "auto",
-    );
+  it("parses cumulative chunks repeated from the start", async () => {
+    const call = await runStreamToolCall([
+      "{\"path\":\"report.md\"",
+      "{\"path\":\"report.md\",\"content\":\"hello\"}",
+    ]);
 
     expect(call?.arguments).toEqual({
       path: "report.md",

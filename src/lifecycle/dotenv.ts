@@ -1,9 +1,8 @@
-﻿/**
+/**
  * ~/.swarmflow/.env 的最小 .env 文件加载器。
  *
- * 将 KEY=VALUE 对加载到 process.env，具有覆盖语义——
- * .env 中的值优先于现有环境变量。
- * 这确保了在 `swarmflow init` 期间粘贴的密钥始终获胜。
+ * 解析结果保存在进程内注册表，不写入 process.env：
+ * 密钥只在本进程内可见，不会泄漏给 shell、MCP、hooks 等子进程。
  */
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -11,16 +10,20 @@ import { join } from "node:path";
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
 
 const ENV_FILE = ".env";
+const ENV_REF_PATTERN = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/;
+
+const registry = new Map<string, string>();
 
 function envFilePath(homeDir?: string): string {
   return join(homeDir ?? getSwarmflowHomeDir(), ENV_FILE);
 }
 
 /**
- * 将 ~/.swarmflow/.env 加载到 process.env（覆盖模式）。
- * 如果文件不存在或无法读取，则静默跳过。
+ * 将 ~/.swarmflow/.env 解析到进程内注册表（覆盖模式）。
+ * 如果文件不存在或无法读取，则清空注册表。
  */
 export function loadDotenv(homeDir?: string): void {
+  registry.clear();
   const path = envFilePath(homeDir);
   if (!existsSync(path)) return;
 
@@ -43,8 +46,20 @@ export function loadDotenv(homeDir?: string): void {
       || (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
     }
-    process.env[key] = value;
+    registry.set(key, value);
   }
+}
+
+/** 读取已加载的 .env 值。 */
+export function getDotenvKey(key: string): string | undefined {
+  return registry.get(key);
+}
+
+/** 解析 `${VAR}` 引用；不是引用或缺失时返回 undefined。 */
+export function resolveDotenvRef(value: string): string | undefined {
+  const match = ENV_REF_PATTERN.exec(value.trim());
+  if (!match) return undefined;
+  return registry.get(match[1]);
 }
 
 /**
@@ -92,17 +107,11 @@ export function setDotenvKey(key: string, value: string, homeDir?: string): void
   const content = lines.join("\n").trimEnd() + "\n";
   writeFileSync(path, content, { mode: 0o600 });
 
-  // 同步写入当前进程，后续向导步骤才能检测到
-  process.env[key] = value;
+  registry.set(key, value);
 }
 
 /**
- * 从 ~/.swarmflow/.env 和当前进程环境中移除密钥。
- *
- * 注意：这仅移除 swarmflow 控制的内容。如果相同变量也在
- * 用户的 shell 中导出，它将在下次启动时重新出现（loadDotenv
- * 不会重新添加它，但 shell 值已在环境中）。向用户
- * 展示移除的调用者应该对 shell 源密钥进行说明。
+ * 从 ~/.swarmflow/.env 中移除密钥。
  */
 export function unsetDotenvKey(key: string, homeDir?: string): void {
   const path = envFilePath(homeDir ?? getSwarmflowHomeDir());
@@ -124,6 +133,5 @@ export function unsetDotenvKey(key: string, homeDir?: string): void {
     }
   }
 
-  // 同时从当前进程移除，让正在运行的会话立即反映变更。
-  delete process.env[key];
+  registry.delete(key);
 }

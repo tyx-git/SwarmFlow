@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { FACTORY_PROVIDER_SPECS, providerApiKeyName } from "../../src/providers/provider-specs.js";
 import { PROVIDER_PRESETS } from "../../src/providers/presets.js";
-import { MANAGED_PROVIDER_CREDENTIAL_SPECS } from "../../src/config/managed-provider-credentials.js";
 
 describe("provider metadata", () => {
   it("contains connection metadata but no packaged model catalog", () => {
@@ -13,9 +13,12 @@ describe("provider metadata", () => {
     }
   });
 
-  it("keeps managed credential slots provider-specific", () => {
-    const ids = new Set(MANAGED_PROVIDER_CREDENTIAL_SPECS.map((spec) => spec.providerId));
-    expect(ids.has("deepseek")).toBe(true);
-    expect(ids.size).toBe(1);
+  it("models credentials as api_key / oauth / local without environment names", () => {
+    const byId = new Map(FACTORY_PROVIDER_SPECS.map((spec) => [spec.id, spec]));
+    expect(byId.get("deepseek")?.credential).toEqual({ kind: "api_key" });
+    expect(byId.get("openai-codex")?.credential).toEqual({ kind: "oauth", flow: "openai-codex" });
+    expect(byId.get("ollama")?.credential).toEqual({ kind: "local" });
+    expect(providerApiKeyName("deepseek")).toBe("DEEPSEEK_API_KEY");
+    expect(providerApiKeyName("openai")).toBe("OPENAI_API_KEY");
   });
 });

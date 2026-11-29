@@ -26,7 +26,7 @@ function makeConfig(): Config {
   return new Config({
     providers: {
       openai: {
-        api_key: "test-key",
+        base_url: "http://localhost:1234/v1",
         models: [{ id: "gpt-test", context_length: 128_000 }],
       },
     },

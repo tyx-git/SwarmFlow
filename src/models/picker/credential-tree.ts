@@ -8,7 +8,6 @@ import {
 import {
   readModelEntries,
 } from "../../models/selection.js";
-import { isManagedProvider, providerCredentialKind } from "../../config/managed-provider-credentials.js";
 import { describeModel } from "../../models/presentation.js";
 import {
   currentCredentialKey,
@@ -38,10 +37,9 @@ function credentialEndpointLeaf(providerId: string, label: string): ModelPickerT
   };
 }
 
-function isKeyedPreset(preset: { id: string; localServer?: boolean }): boolean {
+function isKeyedPreset(preset: { id: string; localServer?: boolean; credentialKind?: string }): boolean {
   if (preset.localServer) return false;
-  const kind = providerCredentialKind(preset.id);
-  return kind === "env" || kind === "managed";
+  return preset.credentialKind === "api_key";
 }
 
 function endpointLabel(providerId: string): string {
@@ -129,7 +127,7 @@ export function buildCredentialEndpointTree(
 
   if (opts?.includeOAuthAndLocal) {
     for (const preset of PROVIDER_PRESETS) {
-      if (providerCredentialKind(preset.id) === "oauth") nodes.push(oauthEndpointLeaf(preset.id));
+      if (preset.credentialKind === "oauth") nodes.push(oauthEndpointLeaf(preset.id));
     }
     for (const preset of PROVIDER_PRESETS) {
       if (preset.localServer) nodes.push(localEndpointLeaf(preset.id));
@@ -143,7 +141,7 @@ export function buildCredentialEndpointTree(
     for (const entry of readModelEntries(config)) {
       const id = entry.provider;
       if (!id || customLabels.has(id)) continue;
-      if (findProviderPreset(id) || isManagedProvider(id)) continue;
+      if (findProviderPreset(id)) continue;
       customLabels.set(id, settings.providers?.[id]?.label ?? id);
     }
   }

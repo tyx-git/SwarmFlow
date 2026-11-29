@@ -8,6 +8,7 @@ import { globalSettingsPath, loadGlobalSettings, saveSettings } from "../../src/
 import { Config } from "../../src/config/loader.js";
 import { createProvider } from "../../src/providers/registry.js";
 import { OpenAIResponsesProvider } from "../../src/providers/openai-responses.js";
+import { providerApiKeyName } from "../../src/providers/provider-specs.js";
 
 vi.mock("../../src/models/discovery.js", () => ({
   fetchModelsFromServer: vi.fn(async () => []),
@@ -143,10 +144,11 @@ describe("custom provider endpoint persistence", () => {
       apiKey: "sk-second",
     });
     const providers = loadGlobalSettings(first.home).providers ?? {};
-    expect(providers["我的供应商"]?.api_key).not.toBe(providers["另一个供应商"]?.api_key);
+    expect(providers["我的供应商"]?.api_key).toBeUndefined();
+    expect(providerApiKeyName("我的供应商")).not.toBe(providerApiKeyName("另一个供应商"));
     const env = readFileSync(join(first.home, ".env"), "utf-8");
-    expect(env).toContain("sk-first");
-    expect(env).toContain("sk-second");
+    expect(env).toContain(`${providerApiKeyName("我的供应商")}=sk-first`);
+    expect(env).toContain(`${providerApiKeyName("另一个供应商")}=sk-second`);
   });
 
   it("normalizes the retained historical full Responses URL when the new endpoint is left empty", async () => {

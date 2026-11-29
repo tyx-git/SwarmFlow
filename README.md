@@ -45,7 +45,7 @@ Queen 用根任务板（`task_create` / `task_update`）连依赖边并按需派
 
 DeepSeek 的 Anthropic 兼容端点会自动启用 prefix cache，无需手动标记 `cache_control`。
 
-另有 Gemini（Generate Content API）端点适配。所有 Provider 的 `base_url` 都可指向官方端点或中转站；OpenAI 支持 ChatGPT 账号 OAuth 登录，其余 Provider 用 API key（`api_key_env`）。
+另有 Gemini（Generate Content API）端点适配。所有 Provider 的 `base_url` 都可指向官方端点或中转站；OpenAI 支持 ChatGPT 账号 OAuth 登录，其余 Provider 用 API key（保存在 `~/.swarmflow/.env`）。
 
 ## 会话控制
 
@@ -114,7 +114,6 @@ SwarmFlow 不随程序打包模型目录。云端模型需要在 `~/.swarmflow/s
 {
   "providers": {
     "openai": {
-      "api_key_env": "OPENAI_API_KEY",
       "models": [
         { "id": "gpt-5.4", "context_length": 400000 }
       ]
@@ -122,6 +121,8 @@ SwarmFlow 不随程序打包模型目录。云端模型需要在 `~/.swarmflow/s
   }
 }
 ```
+
+Provider 的 API key 不写入 `settings.json`，只保存在 `~/.swarmflow/.env`，键名为 `<PROVIDER>_API_KEY`（例如 `OPENAI_API_KEY`、`DEEPSEEK_API_KEY`）；自定义 provider 使用同一规则。搜索密钥也放在该文件：`SERPER_API_KEY`、`TAVILY_API_KEY`、`EXA_API_KEY`、`BRAVE_API_KEY`。
 
 模型的思考深度不会由本地目录判断；供应商返回的请求错误是最终依据。
 
@@ -178,19 +179,16 @@ npm run typecheck      # 类型检查
 
 ## 诊断日志
 
-排查崩溃用的临时诊断工具，默认关闭：
+排查崩溃用的临时诊断工具，默认开启，只由 `~/.swarmflow/settings.json` 的 `diagnostics` 关闭：
 
-```bash
-SWARMFLOW_LOG=1 npm run dev                  # 写到 stderr + .logs/
-SWARMFLOW_LOG=file npm run dev               # 仅写文件
-SWARMFLOW_LOG_DIR=/tmp/sf-logs npm run dev   # 自定义目录
-SWARMFLOW_LOG_LEVEL=trace npm run dev        # trace|debug|info|warn|error
+```json
+{ "diagnostics": false }
 ```
 
 输出位置：
 
-- `.logs/swarmflow-<ISO 时间>-pid<PID>-<seq>.log`，单行 JSON，便于 grep/jq
-- `.logs/last-heartbeat.json`：每 5 秒覆盖一次，崩溃前最后 5 秒内的运行时状态
+- `~/.swarmflow/logs/swarmflow-<ISO 时间>-pid<PID>-<seq>.log`，单行 JSON，便于 grep/jq
+- `~/.swarmflow/logs/last-heartbeat.json`：每 5 秒覆盖一次，崩溃前最后 5 秒内的运行时状态
 - 进程 panic / 未捕获异常也会写入（`uncaughtException` / `unhandledRejection`）
 
 记录的关键节点：cli 入口与 `--server` 短路、`runServerMode` 入口、NDJSON 帧解析与连接关闭、`Session` 构造、`turn()` 进入/退出/异常、`asyncRunToolLoop` 入口。

@@ -11,14 +11,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MCPServerConfig } from "../../config/types.js";
+import { getDotenvKey } from "../../lifecycle/dotenv.js";
 
-/** 解析 ${ENV_VAR} 形式的环境变量占位符。 */
+/** 解析 ${ENV_VAR} 形式的环境变量占位符；密钥只从 ~/.swarmflow/.env 读取。 */
 function resolveEnv(value: string): string {
   if (typeof value === "string" && value.startsWith("${") && value.endsWith("}")) {
     const envName = value.slice(2, -1);
-    const resolved = process.env[envName];
+    const resolved = getDotenvKey(envName);
     if (resolved === undefined) {
-      throw new Error(`Environment variable '${envName}' is not set`);
+      throw new Error(`Environment variable '${envName}' is not set in ~/.swarmflow/.env`);
     }
     return resolved;
   }

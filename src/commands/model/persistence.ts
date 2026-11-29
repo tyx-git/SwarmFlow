@@ -72,9 +72,6 @@ export function persistRuntimeModelConfig(ctx: CommandContext, selection: Resolv
   if (!existing && !preset) return false;
 
   const provider: ProviderEntry = { ...(existing ?? {}) };
-  if (!provider.api_key_env && preset && providerId !== "openai-codex") {
-    provider.api_key_env = preset.envVar;
-  }
 
   const model = (() => {
     try {

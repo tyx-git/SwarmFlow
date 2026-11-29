@@ -103,11 +103,11 @@ export async function toolWebSearch(
 
     return (
       "Web search failed —no results from any backend.\n\n" +
-      "For more reliable search, set one of these environment variables:\n" +
+      "For more reliable search, add one of these keys to ~/.swarmflow/.env (run 'swarmflow init'):\n" +
       "  SERPER_API_KEY (serper.dev —2,500 free queries/month)\n" +
       "  TAVILY_API_KEY (tavily.com —1,000 free queries/month)\n" +
       "  EXA_API_KEY (exa.ai —2,000 free queries one-time)\n" +
-      "  BRAVE_SEARCH_API_KEY (brave.com/search/api)"
+      "  BRAVE_API_KEY (brave.com/search/api)"
     );
   } catch (e) {
     if (opts.signal?.aborted) return "ERROR: web_search was interrupted.";

@@ -105,15 +105,15 @@ function startResumeAnimation(): void {
  *   --resume <name>   按名称（title/summary）或 UUID 匹配会话
  *   --resume <uuid>   按 UUID 匹配（兼容原有行为）
  *
- * 成功后将会话目录存入环境变量，launchTui() 可在引导后调用 applySessionRestore。
+ * 成功后返回会话目录，launchTui() 可在引导后调用 applySessionRestore。
  * --resume 及其参数从 argv 中拼接，以免 Commander 看到它们。
  */
 export async function maybeHandleResumeFlag(
   argv: string[],
   findSession: typeof findSessionById = findSessionById,
-): Promise<void> {
+): Promise<string | undefined> {
   const idx = argv.indexOf("--resume");
-  if (idx < 0) return;
+  if (idx < 0) return undefined;
 
   const nextArg = argv[idx + 1];
   const hasArg = nextArg && !nextArg.startsWith("--");
@@ -126,7 +126,7 @@ export async function maybeHandleResumeFlag(
     if (sessions.length === 0) {
       console.error("No previous sessions in this project.");
       argv.splice(idx, 1);
-      return;
+      return undefined;
     }
 
     // 清空终端
@@ -137,17 +137,16 @@ export async function maybeHandleResumeFlag(
     if (selected < 0) {
       // 用户按了 Esc 或 Ctrl+C
       argv.splice(idx, 1);
-      return;
+      return undefined;
     }
 
     const chosen = sessions[selected];
-    process.env["SWARMFLOW_RESUME_SESSION_DIR"] = chosen.path;
 
     // 立即启动过渡动画 — 用户按下回车后第一件事
     startResumeAnimation();
 
     argv.splice(idx, 1);
-    return;
+    return chosen.path;
   }
 
   // --resume <argument>
@@ -193,12 +192,11 @@ export async function maybeHandleResumeFlag(
     }
   }
 
-  process.env["SWARMFLOW_RESUME_SESSION_DIR"] = found.sessionDir;
-
   // 立即启动过渡动画
   startResumeAnimation();
 
   argv.splice(idx, 2);
+  return found.sessionDir;
 }
 
 /** 获取当前项目的 projectDir 和 projectPath。 */
