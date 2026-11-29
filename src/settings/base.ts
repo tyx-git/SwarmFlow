@@ -1,12 +1,8 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { HOME_DIR } from "../env.js";
-import type { ThemeMode } from "../env.js";
-import type {
-  SealedSchema,
-  ThinkingEncryption,
-  TransportProtocol,
-} from "../providers/thinking/types.js";
+import type { SealedSchema, ThemeMode } from "../env.js";
+import type { ThinkingEncryption, TransportProtocol } from "../providers/thinking/types.js";
 
 // 获取 SwarmFlow 主目录（~/.sf）
 export function getSwarmflowHomeDir(): string {
