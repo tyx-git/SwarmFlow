@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addLineNumbers, formatNumberedLine } from "../../src/tools/linenum.js";
+import { addLineNumbers, formatNumberedLine } from "../../src/tools/share/linenum.js";
 
 describe("addLineNumbers", () => {
   it("numbers a short range with single-digit width", () => {

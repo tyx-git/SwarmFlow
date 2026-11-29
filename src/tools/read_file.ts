@@ -24,9 +24,9 @@ import {
   READ_MAX_LINE_CHARS,
 } from "../env.js";
 import { appError, err, ok, type AppError } from "../error/base.js";
-import type { ToolContext, ToolDefinition, ToolOutcome } from "./base.js";
-import { addLineNumbers } from "./linenum.js";
-import { resolveToolPath, toDisplayPath } from "./scoping.js";
+import type { ToolContext, ToolOutcome } from "./share/base.js";
+import { addLineNumbers } from "./share/linenum.js";
+import { resolveToolPath, toDisplayPath } from "./share/scoping.js";
 
 // 把一段文本切成展示行。
  
@@ -505,48 +505,4 @@ export async function executeReadFile(
   });
 }
 
-export const READ_FILE_TOOL: ToolDefinition<ReadFileInput> = {
-  name: "read_file",
-  description:
-    "Read a text file by line window (max 50 MB). Each call returns at most 2000 lines and " +
-    "160,000 characters; lines longer than 5000 chars are truncated unless max_line_chars is " +
-    "raised. Ranges are inclusive; end_line=-1 reads to EOF. Use tail_lines for the newest N " +
-    "lines. Every returned line is prefixed with its line number (e.g. `12| ...`); the first " +
-    "line shows the file path and line range. Image files " +
-    "(max 20 MB) are returned as image content blocks. PDF/DOCX/XLSX projection is not implemented " +
-    "yet.",
-  inputSchema: {
-    type: "object",
-    additionalProperties: false,
-    required: ["path"],
-    properties: {
-      path: { type: "string", description: "File path, absolute or relative to the workspace root." },
-      start_line: {
-        type: "integer",
-        minimum: 1,
-        description: "First line to read (1-based). Defaults to 1.",
-      },
-      end_line: {
-        type: "integer",
-        description: "Last line to read (inclusive). -1 reads to EOF. Prefer start_line + limit for paging.",
-      },
-      limit: {
-        type: "integer",
-        minimum: 1,
-        description: "Number of lines to read starting at start_line. Ignored when end_line is provided.",
-      },
-      max_line_chars: {
-        type: "integer",
-        minimum: 1,
-        description: "Per-line character cap; defaults to 5000 and is clamped to at least 80.",
-      },
-      tail_lines: {
-        type: "integer",
-        minimum: 1,
-        maximum: READ_MAX_LINES,
-        description: "Return the newest N lines; overrides start_line/end_line/limit.",
-      },
-    },
-  },
-  execute: executeReadFile,
-};
+

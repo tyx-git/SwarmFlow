@@ -2,7 +2,7 @@
 // 错误沿用 src/error 的 Result/AppError（错误作为值返回），
 // 模型可见的 "ERROR: ..." 文本由未来 dispatcher 统一渲染。
 
-import type { AppError, Result } from "../error/base.js";
+import type { AppError, Result } from "../../error/base.js";
 
 // 工具返回给模型的内容块；图片块由 provider 适配器映射成各自的原生格式。
 export type ToolContentBlock =
@@ -23,6 +23,9 @@ export interface ToolContext {
   workspaceRoot: string;
   // 当前模型是否支持图片输入；默认 true。
   supportsMultimodal?: boolean;
+  // 零参数工具的外部输入：edit 的补丁正文（运行时从 assistant 消息的
+  // "*** Begin Patch" … "*** End Patch" 之间抽取，不经过 JSON 参数）。
+  patchText?: string;
 }
 
 export interface ToolDefinition<I> {

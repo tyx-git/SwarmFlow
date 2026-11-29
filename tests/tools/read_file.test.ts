@@ -9,12 +9,12 @@ import {
   READ_MAX_CHARS,
   READ_MAX_IMAGE_SIZE,
 } from "../../src/env.js";
-import type { ToolOutcome } from "../../src/tools/base.js";
+import { READ_FILE_TOOL } from "../../src/tools/regtool.js";
 import {
   executeReadFile,
-  READ_FILE_TOOL,
   type ReadFileInput,
 } from "../../src/tools/read_file.js";
+import type { ToolOutcome } from "../../src/tools/share/base.js";
 
 const BASE_DIR = join(process.cwd(), ".tmp", "tests", "read-file");
 const createdDirs: string[] = [];

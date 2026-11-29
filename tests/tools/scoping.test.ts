@@ -2,7 +2,7 @@ import { join, relative, resolve, sep } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { normalizeSeparators, resolveToolPath, toDisplayPath } from "../../src/tools/scoping.js";
+import { normalizeSeparators, resolveToolPath, toDisplayPath } from "../../src/tools/share/scoping.js";
 
 const ROOT = resolve(".");
 const NATIVE_SEP = sep;
