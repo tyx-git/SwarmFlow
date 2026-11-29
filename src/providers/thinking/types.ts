@@ -22,24 +22,28 @@
  * ——共享需要新提供商选择加入现有字符串之一。
  */
 
+// 目标接口的线格式（决定请求体形状）
 export type TransportProtocol = "responses" | "messages" | "chat" | "gemini";
+// 思考载荷的信任域（谁签的名/加过密）
 export type ThinkingEncryption = "openai" | "anthropic" | "gemini" | "none";
 
 import { isSealedSchema, type SealedSchema } from "./schema.js";
 
 export type ThinkingArtifact =
+  // 无密封载荷：只有明文，可回放给任何接受明文的端点
   | {
     encryption: "none";
     plainReplayText: string;
   }
+  // 加密族：载荷带签名/密文，只能回到同族且同线格式的端点
   | {
-    // 标记厂商
-    encryption: "openai" | "anthropic" | "gemini"; 
+    encryption: "openai" | "anthropic" | "gemini";
     plainReplayText: string;
     sealedPayload: unknown | null;
     sealedSchema: SealedSchema | null;
   };
 
+// 发送决策：sealed=原样回传载荷；plain=回放明文；omit=不带推理
 export type ThinkingTransmission =
   | { kind: "sealed"; artifact: ThinkingArtifact; payload: unknown }
   | { kind: "plain"; artifact: ThinkingArtifact; plainReplayText: string }
@@ -52,6 +56,7 @@ export function createThinkingArtifact(
   sealedSchema?: SealedSchema | null,
 ): ThinkingArtifact {
   const trimmed = plainReplayText.trim();
+  // none 族不写密封字段；加密族把未提供的载荷/schema 统一归一为 null
   if (encryption === "none") {
     return {
       encryption,
@@ -66,6 +71,7 @@ export function createThinkingArtifact(
   };
 }
 
+// 仅加密族可能有载荷；payload 为 null 表示"有该族但没捕获到密封内容"
 function hasSealedPayload(
   artifact: ThinkingArtifact,
 ): artifact is Extract<ThinkingArtifact, { sealedPayload: unknown | null }> {
@@ -87,13 +93,14 @@ export function isThinkingArtifact(value: unknown): value is ThinkingArtifact {
     return false;
   }
   if (encryption === "none") {
+    // none 产物一旦出现 sealedPayload 键就视为脏数据
     return !("sealedPayload" in raw);
   }
-  // 加密产物要求 sealedPayload 存在（可为 null）。sealedSchema 也应有，
-  // 但兼容早于该字段的旧产物。
+  // 加密产物要求 sealedPayload 存在（可为 null）；sealedSchema 允许缺失（旧产物）
   return "sealedPayload" in raw;
 }
 
+/** 校验并归一化持久化/外部输入；无法修复的返回 null。 */
 export function normalizeThinkingArtifact(value: unknown): ThinkingArtifact | null {
   if (!isThinkingArtifact(value)) return null;
   const raw = value as unknown as Record<string, unknown>;
@@ -138,6 +145,7 @@ export function selectThinkingTransmission(
 
   const replayText = artifact.plainReplayText.trim();
 
+  // 四条件同时成立才回传：目标声明线格式、产物有载荷、线格式相等、信任域相等
   if (
     targetSealedSchema &&
     hasSealedPayload(artifact) &&
@@ -151,6 +159,7 @@ export function selectThinkingTransmission(
     };
   }
 
+  // 加密族目标会忽略明文，所以只有 none 族才走这里
   if (targetEncryption === "none" && replayText) {
     return {
       kind: "plain",
@@ -165,6 +174,7 @@ export function selectThinkingTransmission(
   };
 }
 
+/** 构造 Anthropic 明文 thinking 块（无 signature）；只应发给接受明文的目标。 */
 export function buildAnthropicPlainThinkingPayload(
   plainReplayText: string,
 ): Record<string, unknown>[] {

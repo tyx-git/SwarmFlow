@@ -1,8 +1,8 @@
 ## 共用工具
 ### 读取
 #### read_file
-`read_file(path, start_line?, end_line?, offset?, limit?, max_line_chars?, tail_lines?)`
-读取文本文件或有界范围（最大 50 MB；图片最大 20 MB）。每次调用最多返回 2000 行和 160,000 个字符；除非提高 `max_line_chars`，超过 5000 字符的行会被截断。范围是包含式的（`end_line: -1` 读取到文件末尾）。当不知道日志长度时，用 `tail_lines` 读取日志末尾（上限为最新的 2000 行；省略它则从第 1 行开始读；所有分页值必须 >= 1，只有 `end_line` 接受 -1）。只读取你要修改的确切区域及其直接调用方；不要清点无关文件。对于 packet 标记为 `create` 的路径，不要先读取它：`edit` 会创建它，然后再读回来。
+`read_file(path, start_line?, end_line?, limit?, max_line_chars?, tail_lines?)`
+读取文本文件或有界范围（最大 50 MB；图片最大 20 MB）。每次调用最多返回 2000 行和 160,000 个字符；除非提高 `max_line_chars`，超过 5000 字符的行会被截断；正文每行带行号（如 `12| …`），首行显示文件路径（工作区内为相对路径）。范围是包含式的（`end_line: -1` 读取到文件末尾）。当不知道日志长度时，用 `tail_lines` 读取日志末尾（上限为最新的 2000 行；省略它则从第 1 行开始读；所有分页值必须 >= 1，只有 `end_line` 接受 -1）。只读取你要修改的确切区域及其直接调用方；不要清点无关文件。对于 packet 标记为 `create` 的路径，不要先读取它：`edit` 会创建它，然后再读回来。
 
 #### find_symbol
 `find_symbol(query, path?, language?, kind?, include?, max_results?)`

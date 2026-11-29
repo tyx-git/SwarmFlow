@@ -1,0 +1,33 @@
+// 工具的公共契约：统一的成功结果、上下文与执行返回值。
+// 错误沿用 src/error 的 Result/AppError（错误作为值返回），
+// 模型可见的 "ERROR: ..." 文本由未来 dispatcher 统一渲染。
+
+import type { AppError, Result } from "../error/base.js";
+
+// 工具返回给模型的内容块；图片块由 provider 适配器映射成各自的原生格式。
+export type ToolContentBlock =
+  | { type: "text"; text: string }
+  | { type: "image"; mediaType: string; data: string };
+
+// 成功的工具结果：模型内容 + 给日志/UI 的元数据（meta 不发给模型）。
+export interface ToolResult {
+  content: ToolContentBlock[];
+  meta?: Record<string, unknown>;
+}
+
+// 工具执行结果：错误沿用 src/error 的 Result/AppError。
+export type ToolOutcome = Result<ToolResult, AppError>;
+
+export interface ToolContext {
+  // 工作区根：工具相对路径一律以它为基准解析。
+  workspaceRoot: string;
+  // 当前模型是否支持图片输入；默认 true。
+  supportsMultimodal?: boolean;
+}
+
+export interface ToolDefinition<I> {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  execute(input: I, ctx: ToolContext): Promise<ToolOutcome>;
+}

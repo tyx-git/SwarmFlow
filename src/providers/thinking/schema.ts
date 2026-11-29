@@ -11,10 +11,10 @@ export const SEALED_SCHEMAS = {
   gemini: "gemini",
 } as const;
 
-/** 密封载荷的线格式：`sealedPayload` 按哪种协议格式封装。 */
+// 密封载荷的线格式：sealedPayload按哪种协议格式封装。 
 export type SealedSchema = (typeof SEALED_SCHEMAS)[keyof typeof SEALED_SCHEMAS];
 
-/** 运行时校验：只接受已登记的线格式，未知字符串按未声明处理。 */
+// 运行时校验：只接受已登记的线格式，未知字符串按未声明处理。 
 export function isSealedSchema(value: unknown): value is SealedSchema {
   return (
     typeof value === "string" &&
