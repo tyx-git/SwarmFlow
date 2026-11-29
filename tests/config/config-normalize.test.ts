@@ -6,7 +6,7 @@ import { getContextLength, getMultimodalSupport, getWebSearchSupport, getThinkin
 describe("model identifiers and user supplied capabilities", () => {
   it("normalizes and formats provider scoped identifiers", () => {
     expect(normalizeModelId("anthropic/claude-sonnet-4.6")).toBe("claude-sonnet-4.6");
-    expect(formatDisplayModelName("openrouter", "moonshotai/kimi-k2.5")).toBe("openrouter/kimi-k2.5");
+    expect(formatDisplayModelName("anthropic", "claude-sonnet-4.6")).toBe("claude-sonnet-4.6");
     expect(formatScopedModelName("openai", "gpt-5.4")).toBe("openai/gpt-5.4");
   });
 
@@ -29,8 +29,8 @@ describe("model identifiers and user supplied capabilities", () => {
     ]);
   });
 
-  it("keeps OpenRouter web search opt-in", () => {
-    expect(getWebSearchSupport("any/model", undefined, "openrouter")).toBe(false);
-    expect(getWebSearchSupport("any/model", true, "openrouter")).toBe(true);
+  it("keeps web search opt-in when explicitly requested", () => {
+    expect(getWebSearchSupport("any/model", true)).toBe(true);
+    expect(getWebSearchSupport("any/model", undefined)).toBe(true);
   });
 });

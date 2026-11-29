@@ -84,7 +84,7 @@ export class InitService {
       name: preset.name,
       envVar: preset.envVar,
       configured: this.isProviderConfigured(preset),
-      isOAuth: preset.id === "openai-codex" || preset.id === "copilot",
+      isOAuth: preset.id === "openai-codex",
       isLocal: Boolean(preset.localServer),
       isManaged: isManagedProvider(preset.id),
       models: (this.configuredProviders.get(preset.id)?.models ?? []).map((model) => ({

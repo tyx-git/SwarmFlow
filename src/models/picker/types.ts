@@ -6,7 +6,6 @@ import type { ModelPickerSessionView } from "../../session/contract.js";
 export type ModelPickerNodeKind =
   | "group"
   | "provider"
-  | "vendor"
   | "model"
   | "action";
 

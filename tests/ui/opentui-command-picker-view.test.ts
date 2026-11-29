@@ -30,7 +30,7 @@ import type { DisplayTheme } from "../../external/opentui/display/theme/index.js
 
 const HOME = mkdtempSync(path.join(os.tmpdir(), "swarmflow-picker-view-"));
 const WIDTH = 110;
-const LIVE_PROVIDER = "glm-code";
+const LIVE_PROVIDER = "deepseek";
 
 const cleanups: Array<() => void> = [];
 
@@ -40,7 +40,7 @@ afterEach(() => {
 
 function pickerContext(): never {
   return {
-    session: { primaryAgent: { modelConfig: { provider: LIVE_PROVIDER, model: "glm-coding" } } } as never,
+    session: { primaryAgent: { modelConfig: { provider: LIVE_PROVIDER, model: "deepseek-chat" } } } as never,
   } as never;
 }
 
@@ -104,7 +104,7 @@ describe("线路牌选择器渲染", () => {
     expect(head).not.toContain("/provider");
     expect(text).not.toContain("Providers");
     // 计数只统计可提交行，节标题不算。
-    expect(head).toMatch(/5 项\s+1\/5/);
+    expect(head).toMatch(/4 项\s+1\/4/);
     expect(text).toContain("↑↓");
   });
 
@@ -132,9 +132,10 @@ describe("线路牌选择器渲染", () => {
     expect(distinct.size, "色标必须真的分厂商变色，而不是一律 accent").toBeGreaterThan(1);
     for (const color of distinct) expect(colors, color).toContain(color);
     expect(colors).toContain(hex(theme.colors.accent));
-    // 未登记的厂商（qwen 等）落到 muted，不借用邻家颜色。
-    expect(theme.presentation.modelProviderColors.qwen).toBeUndefined();
-    expect(resolveSpineColor(theme, "qwen")).toBe(theme.colors.muted);
+    // 已注册但没有品牌色的 provider 落到 muted，不借用邻家颜色。
+    expect(theme.presentation.modelProviderColors.deepseek).toBeUndefined();
+    expect(resolveSpineColor(theme, "deepseek")).toBe(theme.colors.muted);
+    expect(resolveSpineColor(theme, "custom-relay")).toBe(theme.colors.muted);
   });
 
   it("当前 provider 行显示使用中，状态灯落在行右侧", async () => {
@@ -150,7 +151,7 @@ describe("线路牌选择器渲染", () => {
     expect(line, "使用中应随窗口滚动出现").toBeDefined();
     expect(frame(setup).match(/使用中/g)).toHaveLength(1);
     // 状态灯在名称右侧，不占标题左侧空间。
-    expect(line!.indexOf("使用中")).toBeGreaterThan(line!.indexOf("GLM"));
+    expect(line!.indexOf("使用中")).toBeGreaterThan(line!.indexOf("DeepSeek"));
     expect(line).toContain("●");
     expect(frame(setup)).toMatch(/—|✓/);
   });

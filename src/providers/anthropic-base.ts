@@ -13,7 +13,7 @@
  *   - _supportsBetas()               — 从 config.extra 转发 `betas`
  *   - _convertWebSearchTool()        — 服务端网页搜索工具形状
  *
- * 默认值面向开源供应商（Kimi / DeepSeek / MiniMax / Xiaomi）调优：
+ * 默认值面向开源兼容供应商调优：
  * 无 signature、无 cache_control、无 betas、无原生服务端网页搜索。
  */
 
@@ -55,7 +55,7 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
       apiKey: config.apiKey,
       // 关闭 SDK 内置重试：流式请求 SDK 本来就不重试，非流式则会用 0.5s/1s 的
       // 隐藏退避先跑几轮，用户看不到进度、也享受不到 5/10/20/40/80 的可观测
-      // 退避。重试统一由 tool-loop 的 network/retry 层负责（与 copilot.ts 同取舍）。
+      // 退避。重试统一由 tool-loop 的 network/retry 层负责。
       maxRetries: 0,
     };
     const baseUrl = config.baseUrl || this._defaultBaseUrl();
@@ -91,20 +91,6 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
 
   /** 是否保留/转发 thinking 块上的 `signature`。仅 Anthropic。 */
   protected _emitSignature(): boolean {
-    return false;
-  }
-
-  /**
-   * 此供应商是否会预置不应显示给用户的合成“搜索前言”文本块
-   *（一个紧接 server_tool_use 网页搜索的前导文本块）。
-   * Kimi 在每个网页搜索回合都会这样做（例如“Search results for query: ...”）。
-   * 为 true 时，`_callStream` 会缓冲前导文本块，并在后续是 server_tool_use 时丢弃它。
-   *
-   * 注意：非流式 `_parseResponse` 和流式 finalText 重新派生已经通过
-   * server_tool_use 前瞻从存储文本中丢弃此块；此钩子只控制*实时*流，
-   * 确保前言永远不会到达 `onTextChunk`。
-   */
-  protected _dropsLeadingSearchPreamble(): boolean {
     return false;
   }
 
@@ -396,14 +382,6 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
     for (let i = 0; i < blocks.length; i++) {
       const block = blocks[i];
       if (block.type === "text") {
-        // 丢弃 server-tool-use 前言文本。一些供应商（尤其是通过 /anthropic
-        // 使用 web_search_20250305 的 Kimi）会在 server_tool_use 块前立即发出
-        // 内部的 "Search results for query: ..." 文本块。原生 Anthropic 不会这样做。
-        // 过滤这些噪声，让 agent 的 text 字段保持干净。
-        const next = blocks[i + 1];
-        if (next && (next as unknown as Record<string, unknown>)["type"] === "server_tool_use") {
-          continue;
-        }
         textParts.push(block.text);
         const blockAny = block as unknown as Record<string, unknown>;
         if (blockAny["citations"] && Array.isArray(blockAny["citations"])) {
@@ -581,21 +559,6 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
     const blockNameById = new Map<string, string>();
     const toolJsonById = new Map<string, string>();
 
-    // 抑制前导搜索前言（例如 Kimi）。我们缓冲一个前导文本块，
-    // 只有看到后续块后才释放：如果后续块是 server_tool_use 网页搜索，
-    // 该文本就是合成前言并会被丢弃；否则刷新它。只有第一个块会被缓冲，
-    // 因此真正答案（跟在 thinking/search 之后）始终实时流式输出。
-    const dropLeadingPreamble = this._dropsLeadingSearchPreamble();
-    let forwardedFirstBlock = false;
-    let pendingLeading: { index: number; text: string } | null = null;
-    const flushPendingLeading = () => {
-      if (pendingLeading && pendingLeading.text) {
-        textParts.push(pendingLeading.text);
-        if (onTextChunk) onTextChunk(pendingLeading.text);
-      }
-      pendingLeading = null;
-    };
-
     const stream = this._client.messages.stream(
       kwargs as unknown as Anthropic.MessageCreateParamsStreaming,
       signal ? { signal } : undefined,
@@ -610,25 +573,6 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
           "content_block"
         ] as Record<string, unknown> | undefined;
         const blockType = block?.["type"] as string | undefined;
-
-        // 既然知道后续内容，就解析已缓冲的前导文本块。
-        if (pendingLeading !== null) {
-          if (blockType === "server_tool_use") {
-            // 前导文本紧跟服务端网页搜索 → 它是合成前言。
-            // 丢弃它（永远不会到达 onTextChunk）。
-            pendingLeading = null;
-          } else {
-            flushPendingLeading();
-          }
-          forwardedFirstBlock = true;
-        }
-
-        // 开始缓冲一个全新的前导文本块（候选前言）。
-        if (dropLeadingPreamble && !forwardedFirstBlock && blockType === "text") {
-          pendingLeading = { index: index ?? -1, text: "" };
-        } else if (blockType !== undefined) {
-          forwardedFirstBlock = true;
-        }
 
         if (block?.["type"] === "thinking") {
           currentThinking = emitSignature
@@ -670,13 +614,8 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
         } else if (deltaType === "text_delta") {
           const text = (delta["text"] as string) || "";
           if (text) {
-            if (pendingLeading !== null && index === pendingLeading.index) {
-              // 先缓冲而不发出——可能是搜索前言。
-              pendingLeading.text += text;
-            } else {
-              textParts.push(text);
-              if (onTextChunk) onTextChunk(text);
-            }
+            textParts.push(text);
+            if (onTextChunk) onTextChunk(text);
           }
         } else if (deltaType === "signature_delta") {
           if (emitSignature) {
@@ -718,25 +657,14 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
       }
     }
 
-    // 始终没有等到后续块的前导文本块（即它就是整条消息，并非前言）仍在缓冲区，
-    // 现在释放它。
-    flushPendingLeading();
-
     const response = await stream.finalMessage();
 
-    // 从解析后的消息重新推导最终文本，让前言过滤（丢弃紧跟 server_tool_use 的
-    // 文本块）对流式与非流式路径一致生效。流式 `textParts` 由原始增量拼成、
-    // 没有前瞻，否则会把厂商前言（如 Kimi 的 "Search results for query: ..."）也算进去。
     let finalText = "";
     {
       const respBlocks = response.content;
       for (let i = 0; i < respBlocks.length; i++) {
         const block = respBlocks[i];
         if (block.type === "text") {
-          const next = respBlocks[i + 1];
-          if (next && (next as unknown as Record<string, unknown>)["type"] === "server_tool_use") {
-            continue;
-          }
           finalText += block.text;
           const blockAny = block as unknown as Record<string, unknown>;
           if (blockAny["citations"] && Array.isArray(blockAny["citations"])) {

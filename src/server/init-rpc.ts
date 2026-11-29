@@ -128,16 +128,6 @@ const { saveOAuthTokens, hasOAuthTokens } = await import("../auth/openai/token-s
       return { status: "authenticated", providerId };
     }
 
-    if (providerId === "copilot") {
-      const { deviceCodeLoginCLI, saveGitHubTokens, hasGitHubTokens } = await import("../auth/github-copilot-oauth.js");
-      if (hasGitHubTokens()) {
-        return { status: "already_authenticated", providerId };
-      }
-      const tokens = await deviceCodeLoginCLI();
-      saveGitHubTokens(tokens);
-      return { status: "authenticated", providerId };
-    }
-
     throw new Error(`init.startOAuthFlow: unknown OAuth provider: ${providerId}`);
   });
 

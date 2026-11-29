@@ -7,7 +7,6 @@
 
 import { normalizeEndpointUrl } from "../commands/provider/endpoint.js";
 import { readOAuthAccessToken, hasOAuthTokens } from "../auth/openai/token-store.js";
-import { loadGitHubTokens, hasGitHubTokens } from "../auth/github-copilot-oauth.js";
 import { getProviderDefaultBaseUrl } from "../providers/defaults.js";
 import { findProviderPreset } from "../providers/presets.js";
 import {
@@ -45,7 +44,6 @@ function parseEnvRef(value: string): string | null {
 function hasResolvableApiKey(value: unknown): boolean {
   if (typeof value !== "string" || value.trim() === "") return false;
   if (value === "oauth:openai-codex") return hasOAuthTokens();
-  if (value === "oauth:copilot") return hasGitHubTokens();
   if (value.startsWith("${") && value.endsWith("}")) {
     const envName = value.slice(2, -1);
     const resolved = process.env[envName];
@@ -156,7 +154,6 @@ export class Config {
     if (entry.api_key) return entry.api_key;
     if (entry.base_url) return "local";
     if (providerId === "openai-codex") return "oauth:openai-codex";
-    if (providerId === "copilot") return "oauth:copilot";
     const preset = findProviderPreset(providerId);
     if (preset && process.env[preset.envVar]?.trim()) {
       return `\${${preset.envVar}}`;
@@ -193,17 +190,6 @@ export class Config {
         }
         return token;
       }
-      if (apiKeyRaw === "oauth:copilot") {
-        const gh = loadGitHubTokens();
-        if (!gh) {
-          throw new Error(
-            `Missing OAuth token for model config '${name}' (${provider}/${modelName}): ` +
-            "no GitHub Copilot credentials stored.\n" +
-            "Run 'swarmflow oauth' to log in with your GitHub account.",
-          );
-        }
-        return gh.access_token;
-      }
       if (!apiKeyEnv) return apiKeyRaw;
       const fromEnv = process.env[apiKeyEnv];
       if (typeof fromEnv === "string" && fromEnv.trim() !== "") {
@@ -217,8 +203,8 @@ export class Config {
     })();
 
     const transportProtocol = entry.protocol
-      ? runtimeTransportProtocol(entry.protocol) ?? resolveTransportProtocol(provider, modelName)
-      : resolveTransportProtocol(provider, modelName);
+      ? runtimeTransportProtocol(entry.protocol) ?? resolveTransportProtocol(provider)
+      : resolveTransportProtocol(provider);
 
     // 端点只在这里归一化：provider 拿到的永远是所选协议需要的 base URL。
     const baseUrl = entry.base_url
@@ -247,8 +233,8 @@ export class Config {
       thinkingBudget: model.thinking_budget ?? 0,
       supportsWebSearch: getWebSearchSupport(modelName, model.web_search, provider),
       transportProtocol,
-      thinkingEncryption: resolveThinkingEncryption(provider, modelName),
-      sealedSchema: resolveSealedSchema(provider, modelName),
+      thinkingEncryption: resolveThinkingEncryption(provider),
+      sealedSchema: resolveSealedSchema(provider),
       extra: entry.extra ?? {},
     };
   }

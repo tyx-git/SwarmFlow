@@ -3,14 +3,13 @@ import type { InputRenderable } from "@opentui/core";
 import type { PendingAskUi } from "../../../src/ask.js";
 import type { PromptChoice } from "../../../src/providers/credential-flow.js";
 import type { OAuthTokens } from "../../../src/auth/openai/token-store.js";
-import type { GitHubOAuthTokens } from "../../../src/auth/github-copilot-oauth.js";
 import type { InputAreaPickerConfig } from "../../../src/ui/picker.js";
 import type { UiText } from "../../../src/ui/text.js";
 
-export type OAuthProviderId = "codex" | "copilot";
+export type OAuthProviderId = "codex";
 
 /** Union of token types the overlay can deliver on success. */
-export type AnyOAuthTokens = OAuthTokens | GitHubOAuthTokens;
+export type AnyOAuthTokens = OAuthTokens;
 
 export type ActivityPhase =
   | "idle"

@@ -1,8 +1,7 @@
 /**
  * OpenAI Chat Completions API 提供者。
  *
- * 也作为使用 OpenAI 兼容端点的 Kimi、GLM、MiniMax
- * 和 OpenRouter 提供者的基类。
+ * 也作为使用 OpenAI 兼容端点的自定义提供者的基类。
  */
 
 import OpenAI from "openai";
@@ -49,7 +48,7 @@ export class OpenAIChatProvider extends BaseProvider {
       // 关闭 SDK 内置重试：流式请求 SDK 本来就不重试，非流式则会用
       // 0.5s/1s 的隐藏退避先跑几轮，用户看不到进度、也享受不到
       // 5/10/20/40/80 的可观测退避。重试统一由 tool-loop 的 network/retry
-      // 层负责（与 copilot.ts 同样的取舍：避免静默重复计费/放大用量）。
+      // 层负责（避免静默重复计费/放大用量）。
       maxRetries: 0,
     };
     if (config.baseUrl) {
@@ -88,18 +87,9 @@ export class OpenAIChatProvider extends BaseProvider {
       reasoningState !== replayText
         ? reasoningState
         : undefined;
-    // Base OpenAIChatProvider 不知道其密封负载遵循的线路格式 schema —
-    // 发出密封负载的子类（例如 OpenRouter 包装其 reasoning_details 数组）
-    // 会覆盖 _buildThinkingArtifact 或在自己路径中设置 schema。
-    // 没有已知 schema 我们无法安全地往返密封数据，所以
-    // 我们在这里省略 schema 标签 — 与密封选择中省略的效果相同。
-    const sealedSchema = this._sealedSchemaForChatProvider();
-    return createThinkingArtifact(targetEncryption, replayText, sealedPayload, sealedSchema);
-  }
-
-  /** 在子类中覆盖（例如 OpenRouter）以声明密封 schema。 */
-  protected _sealedSchemaForChatProvider(): string | null {
-    return null;
+    // 通用 chat 路径不知道密封负载遵循的线路格式 schema，
+    // 因此省略 schema 标签 —— 与密封选择中省略的效果相同。
+    return createThinkingArtifact(targetEncryption, replayText, sealedPayload, null);
   }
 
   private _resolveToolArgsMode(): ToolArgsMode {

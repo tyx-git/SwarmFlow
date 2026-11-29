@@ -73,7 +73,7 @@ export class OpenAIResponsesProvider extends BaseProvider {
       apiKey,
       // 关闭 SDK 内置重试：流式请求 SDK 本来就不重试，非流式则会用 0.5s/1s 的
       // 隐藏退避先跑几轮，用户看不到进度、也享受不到 5/10/20/40/80 的可观测
-      // 退避。重试统一由 tool-loop 的 network/retry 层负责（与 copilot.ts 同取舍）。
+      // 退避。重试统一由 tool-loop 的 network/retry 层负责。
       maxRetries: 0,
     };
     if (this._config.baseUrl) {
@@ -85,7 +85,7 @@ export class OpenAIResponsesProvider extends BaseProvider {
   /**
    * openai-codex 的 access token 是 ChatGPT OAuth 签发的短命 JWT，长会话里
    * 上游会在本地判定"还没过期"时把它拒掉。这里强制刷新换令牌并重建客户端，
-   * `asyncSendMessage` 随即重发一次。其他后端（含 copilot——它自己管理 token）
+   * `asyncSendMessage` 随即重发一次。其他后端
    * 返回 false，让原始 401 直接抛给用户。
    */
   protected override async _reauthenticate(): Promise<boolean> {
@@ -111,15 +111,13 @@ export class OpenAIResponsesProvider extends BaseProvider {
    *     从不通过 previous_response_id 链接，所以服务器端 store=true 永远不会被读回；
    *     保留思维链（以及从中获益的缓存）的唯一方法是请求加密推理并自己回显。
    *   - openai-codex (chatgpt.com/backend-api/codex) — 拒绝 store=true
-   *   - copilot (api.individual.githubcopilot.com/responses) — 拒绝 store=true
    *
    * 没有 encrypted_content，这些后端会丢弃回显的推理项目，丢失思维链
-   *（在 codex/copilot 上产生 400 invalid_request_body）在后续轮次中。
-   * 经 `experiments/copilot-probe/` 下的实验验证。
+   *（在 codex 上产生 400 invalid_request_body）在后续轮次中。
    */
   private _isStatelessResponsesBackend(): boolean {
     const p = this._config.provider;
-    return p === "openai" || p === "openai-codex" || p === "copilot";
+    return p === "openai" || p === "openai-codex";
   }
 
   private _buildRequestOptions(
@@ -651,7 +649,7 @@ export class OpenAIResponsesProvider extends BaseProvider {
 
     // 客户端管理的对话（无 previous_response_id）：强制无状态，
     // 让后端依赖我们重放的加密 reasoning 项，而不是服务器状态。
-    // openai 默认 store=true；codex/copilot 会直接拒绝 store=true。
+    // openai 默认 store=true；codex 会直接拒绝 store=true。
     if (this._isStatelessResponsesBackend()) {
       kwargs["store"] = false;
     }
@@ -660,7 +658,7 @@ export class OpenAIResponsesProvider extends BaseProvider {
     if (this._supportsPromptCacheKey() && options?.promptCacheKey) {
       kwargs["prompt_cache_key"] = options.promptCacheKey;
     }
-    // prompt_cache_retention：无状态后端（Codex、Copilot）会拒绝它 —
+    // prompt_cache_retention：无状态后端（Codex）会拒绝它 —
     // 它们本来就从不持久化响应。其他模型由能力表门控。
     if (!this._isStatelessResponsesBackend() && getExtendedCacheSupport(this._config.model)) {
       kwargs["prompt_cache_retention"] = "24h";

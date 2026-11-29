@@ -25,12 +25,6 @@ export function modelCredentialInfo(providerId: string, providerHasKey: Map<stri
       credentialHint: "not logged in: run swarmflow oauth",
     };
   }
-  if (providerId === "copilot") {
-    return {
-      credentialState: "oauth_missing",
-      credentialHint: "not logged in: run swarmflow oauth",
-    };
-  }
   if (isManagedProvider(providerId)) {
     return {
       credentialState: "missing",

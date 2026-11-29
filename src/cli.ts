@@ -86,7 +86,6 @@ export interface MainDeps {
     configOverrides?: readonly string[];
   }) => Promise<void>;
   findSessionById?: typeof findSessionById;
-  hasGitHubTokens?: () => boolean;
 }
 
 /** 需要取值的命令行标志（用于别名处理）。 */
@@ -154,20 +153,6 @@ async function ensureProvidersConfigured(
   }
 
   return loadSettings(homeDir);
-}
-
-/** 若配置了 Copilot 但未登录，显示警告。 */
-async function warnIfCopilotCredentialsMissing(
-  settings: ReturnType<typeof loadGlobalSettings>,
-  hasGitHubTokensOverride?: () => boolean,
-): Promise<void> {
-  if (!settings.providers?.copilot?.api_key_env) return;
-  const hasGitHubTokens = hasGitHubTokensOverride
-    ?? (await import("./auth/github-copilot-oauth.js")).hasGitHubTokens;
-  if (!hasGitHubTokens()) {
-    console.warn("Warning: GitHub Copilot credentials missing.");
-    console.warn("Run 'swarmflow oauth' to log in.\n");
-  }
 }
 
 /**
@@ -303,10 +288,10 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
       await runInitWizard(homeDir);
     });
 
-  // oauth：OAuth 登录管理（Codex / Copilot）
+  // oauth：OAuth 登录管理（Codex）
   program
     .command("oauth [action] [service]")
-    .description("Manage OAuth login for Codex or Copilot (login/status/logout)")
+    .description("Manage OAuth login for Codex (login/status/logout)")
     .action(async (action?: string, service?: string) => {
       ranSubcommand = true;
       const { oauthCommand } = await import("./auth/oauth-command.js");
@@ -526,7 +511,6 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
   }
 
   const globalSettings = await ensureProvidersConfigured(homeDir, deps);
-  await warnIfCopilotCredentialsMissing(globalSettings, deps.hasGitHubTokens);
 
   // 诊断日志：settings.diagnostics === true 时打开 OpenTUI 的 JSONL 诊断。
   // 必须在 launchTui() 之前落好 —— main.tsx 靠 OPENTUI_DIAG 判断要不要

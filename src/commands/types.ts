@@ -100,7 +100,7 @@ export interface CommandContext {
    * 返回的 token 类型随 provider 而异；调用方通常只关心它非 null。
    */
   requestOAuthLogin?: (
-    provider: "codex" | "copilot",
+    provider: "codex",
   ) => Promise<unknown | null>;
 }
 

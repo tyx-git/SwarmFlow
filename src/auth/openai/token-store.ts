@@ -22,11 +22,6 @@ export interface AuthStoreData {
     refresh_token: string;
     last_refresh: string;
   };
-  github_copilot?: {
-    access_token: string;
-    /** 令牌获取时间的 ISO 时间戳（仅用于显示）。 */
-    obtained_at: string;
-  };
 }
 
 // =============================================================================
@@ -56,7 +51,7 @@ export function loadAuthStore(): AuthStoreData {
 
 /**
  * 同步保存 oauth.json。
- * mode 0o600 将此令牌文件（OpenAI Codex + GitHub Copilot 访问/刷新令牌）
+ * mode 0o600 将此令牌文件（OpenAI Codex 访问/刷新令牌）
  * 限制为 POSIX 下仅所有者可读写。
  * 在 Windows 上 mode 只切换只读属性——0o600 位不映射到 NTFS ACL，
  * 保密性依赖从 %USERPROFILE% 继承的默认 ACL

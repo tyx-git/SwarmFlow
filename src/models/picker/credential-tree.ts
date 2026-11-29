@@ -1,6 +1,5 @@
 /** /provider 的凭据（API key / OAuth / 本地端点）选择树构建。 */
 ﻿import { hasOAuthTokens } from "../../auth/openai/token-store.js";
-import { hasGitHubTokens } from "../../auth/github-copilot-oauth.js";
 
 import {
   PROVIDER_PRESETS,
@@ -54,9 +53,7 @@ function endpointLabel(providerId: string): string {
 function oauthEndpointLeaf(providerId: string): ModelPickerTreeNode {
   let loggedIn = false;
   try {
-    loggedIn = providerId === "openai-codex" ? hasOAuthTokens()
-      : providerId === "copilot" ? hasGitHubTokens()
-      : false;
+    loggedIn = providerId === "openai-codex" ? hasOAuthTokens() : false;
   } catch {
     loggedIn = false;
   }

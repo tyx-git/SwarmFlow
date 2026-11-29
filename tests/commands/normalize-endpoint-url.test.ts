@@ -3,8 +3,8 @@ import { normalizeEndpointUrl } from "../../src/commands/provider/endpoint.js";
 
 describe("normalizeEndpointUrl", () => {
   it("strips /chat/completions and infers openai-chat, keeping /v1", () => {
-    expect(normalizeEndpointUrl("https://openrouter.ai/api/v1/chat/completions")).toEqual({
-      baseUrl: "https://openrouter.ai/api/v1",
+    expect(normalizeEndpointUrl("https://router.example.com/api/v1/chat/completions")).toEqual({
+      baseUrl: "https://router.example.com/api/v1",
       protocol: "openai-chat",
       changed: true,
     });
@@ -27,8 +27,8 @@ describe("normalizeEndpointUrl", () => {
   });
 
   it("leaves a clean /v1 base untouched and does not guess the protocol", () => {
-    expect(normalizeEndpointUrl("https://openrouter.ai/api/v1")).toEqual({
-      baseUrl: "https://openrouter.ai/api/v1",
+    expect(normalizeEndpointUrl("https://router.example.com/api/v1")).toEqual({
+      baseUrl: "https://router.example.com/api/v1",
       protocol: null,
       changed: false,
     });

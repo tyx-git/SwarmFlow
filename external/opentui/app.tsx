@@ -84,12 +84,6 @@ import { browserLoginHeadless } from "../../src/auth/openai/pkce-flow.js";
 import { deviceCodeLoginHeadless } from "../../src/auth/openai/device-code-flow.js";
 import type { OAuthProgress } from "../../src/auth/openai/types.js";
 import {
-  deviceCodeLoginHeadless as copilotDeviceCodeLoginHeadless,
-  saveGitHubTokens,
-  hasGitHubTokens,
-  type GitHubOAuthTokens,
-} from "../../src/auth/github-copilot-oauth.js";
-import {
   buildFileReferenceLabel,
   createComposerTokenVisuals,
   displayWidthWithNewlines,
@@ -435,8 +429,8 @@ export function OpenTuiApp({
     );
     setCacheReadTokens(cacheTokens ?? 0);
   }, []);
-  // Usage snapshot for Codex or Copilot — only one is active at a time, based
-  // on the current model provider. Hidden for all other providers.
+  // Usage snapshot for Codex — based on the current model provider.
+  // Hidden for all other providers.
   const [usageSnapshot, setUsageSnapshot] = useState<UsageSnapshot | null>(null);
   const usagePollerRef = useRef<UsagePoller | null>(null);
   const usagePollerProviderRef = useRef<string | null>(null);
@@ -684,10 +678,8 @@ export function OpenTuiApp({
     return () => clearInterval(timer);
   }, [session, getActiveScrollBox]);
 
-  // -- Usage poller lifecycle (Codex + Copilot) --
-  // Start/stop based on current provider. The poller survives model switches
-  // within the same session, but must be torn down and rebuilt when the user
-  // switches between Codex and Copilot (different fetch fn + different token).
+  // -- Usage poller lifecycle (Codex) --
+  // Start/stop based on current provider.
   useEffect(() => {
     const provider = session.primaryAgent?.modelConfig?.provider;
     const teardown = () => {
@@ -698,13 +690,11 @@ export function OpenTuiApp({
       usagePollerProviderRef.current = null;
       setUsageSnapshot(null);
     };
-    // Copilot moved to usage-based billing (AI Credits) with no per-account
-    // quota endpoint, so there's no usage indicator for it — only Codex.
     if (provider !== "openai-codex") {
       teardown();
       return;
     }
-    // If the provider changed (e.g. codex → copilot), tear down the old poller
+    // If the provider changed, tear down the old poller
     // because it has the wrong fetchFn baked in. If it's the same provider,
     // just refresh the token and reuse.
     if (
@@ -1249,38 +1239,20 @@ export function OpenTuiApp({
       }
     };
     // Route to the correct headless login function.
-    // - codex:   browser PKCE or device code (user chose in "choose" step)
-    // - copilot: device flow only (no browser option)
+    // - browser PKCE or device code (user chose in "choose" step)
     const loginFn: (
       opts: { onProgress: (e: OAuthProgress) => void; signal: AbortSignal },
     ) => Promise<AnyOAuthTokens> =
-      provider === "codex"
-        ? (method === "browser" ? browserLoginHeadless : deviceCodeLoginHeadless)
-        : copilotDeviceCodeLoginHeadless;
+      method === "browser" ? browserLoginHeadless : deviceCodeLoginHeadless;
     loginFn({ onProgress, signal: controller.signal })
       .then(async (tokens) => {
-        if (provider === "codex") {
-          saveOAuthTokens(tokens as OAuthTokens);
-          session.config?.invalidateModelsByProvider?.("openai-codex");
-          if (session.primaryAgent?.modelConfig?.provider === "openai-codex") {
-            session.reloadCurrentModelConfig?.();
-          }
-          const token = readOAuthAccessToken();
-          if (token) usagePollerRef.current?.updateToken(token);
-        } else {
-          saveGitHubTokens(tokens as GitHubOAuthTokens);
-          // Prime the Copilot models cache so picker visibility is accurate
-          // on first open. Best-effort — failures just leave the picker
-          // optimistic until the next refresh cycle.
-          try {
-            const { refreshCopilotModelsCache } = await import(
-              "../../src/providers/copilot-models-cache.js"
-            );
-            await refreshCopilotModelsCache();
-          } catch {
-            // ignore
-          }
+        saveOAuthTokens(tokens as OAuthTokens);
+        session.config?.invalidateModelsByProvider?.("openai-codex");
+        if (session.primaryAgent?.modelConfig?.provider === "openai-codex") {
+          session.reloadCurrentModelConfig?.();
         }
+        const token = readOAuthAccessToken();
+        if (token) usagePollerRef.current?.updateToken(token);
         oauthAbortRef.current = null;
         // Show "Login successful!" briefly before closing
         await new Promise((r) => setTimeout(r, 800));
@@ -1313,32 +1285,19 @@ export function OpenTuiApp({
    * with tokens on success, or null on cancel/error.
    *
    * For `codex`: opens the "choose" step first (browser vs device code).
-   * For `copilot`: skips the choose step and kicks off device flow
-   * immediately (Copilot only supports device flow).
    */
   const requestOAuthLogin = useCallback((
     provider: OAuthProviderId,
   ): Promise<AnyOAuthTokens | null> => {
     return new Promise<AnyOAuthTokens | null>((resolve) => {
-      if (provider === "codex") {
-        setOauthOverlay({
-          provider,
-          phase: { step: "choose" },
-          selected: 0,
-          resolve,
-        });
-      } else {
-        // copilot: jump straight into the device flow.
-        setOauthOverlay({
-          provider,
-          phase: { step: "polling" },
-          selected: 0,
-          resolve,
-        });
-        queueMicrotask(() => startOAuthFlow("copilot", "device"));
-      }
+      setOauthOverlay({
+        provider,
+        phase: { step: "choose" },
+        selected: 0,
+        resolve,
+      });
     });
-  }, [startOAuthFlow]);
+  }, []);
   // -- Startup OAuth check: prompt login if default model's token is missing/expired --
   const startupOAuthCheckedRef = useRef(false);
   useEffect(() => {
@@ -1350,11 +1309,6 @@ export function OpenTuiApp({
       if (!needsLogin) return;
       startupOAuthCheckedRef.current = true;
       queueMicrotask(() => { requestOAuthLogin("codex"); });
-    } else if (provider === "copilot") {
-      // GitHub App user token is non-expiring — only check presence.
-      if (hasGitHubTokens()) return;
-      startupOAuthCheckedRef.current = true;
-      queueMicrotask(() => { requestOAuthLogin("copilot"); });
     }
   }, [session.primaryAgent?.modelConfig?.provider, requestOAuthLogin]);
   const showHint = useCallback((message: string, durationMs = 2500) => {

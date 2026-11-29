@@ -11,11 +11,6 @@ import {
   type SealedSchema,
   type ThinkingEncryption,
   type TransportProtocol,
-  SEALED_SCHEMA_ANTHROPIC_MESSAGES,
-  SEALED_SCHEMA_OPENAI_RESPONSES,
-  SEALED_SCHEMA_OPENROUTER_CHAT,
-  isAnthropicFamilyModel,
-  isOpenAIFamilyModel,
 } from "../thinking/artifact.js";
 
 export const PROVIDER_REGISTRY_SCHEMA_VERSION = 1;
@@ -25,38 +20,26 @@ export type ProviderClassKind =
   | "anthropic"
   | "openai-responses"
   | "openai-chat"
-  | "qwen-responses"
-  | "glm"
-  | "openrouter"
-  | "copilot"
-  | "kimi-anthropic"
-  | "deepseek-anthropic"
-  | "minimax-anthropic"
-  | "xiaomi-anthropic";
+  | "deepseek-anthropic";
 
 const PROVIDER_CLASS_KINDS: ReadonlySet<string> = new Set<ProviderClassKind>([
-  "anthropic", "openai-responses", "openai-chat", "qwen-responses", "glm",
-  "openrouter", "copilot", "kimi-anthropic", "deepseek-anthropic",
-  "minimax-anthropic", "xiaomi-anthropic",
+  "anthropic", "openai-responses", "openai-chat", "deepseek-anthropic",
 ]);
 
 /** 提供者 API 凭据的来源方式。一个辨别答案，不是一堆可选值。 */
 export type CredentialSpec =
   | { kind: "env"; envVar: string }
   | { kind: "managed"; internalEnvVar: string; externalEnvVars: readonly string[] }
-  | { kind: "oauth"; flow: "openai-codex" | "copilot"; envVar: string }
+  | { kind: "oauth"; flow: "openai-codex"; envVar: string }
   | { kind: "local"; envVar: string };
 
 /**
- * 线轴默认值。具体值固定轴；"by-family" 哨兵
- * 延迟到模型族（Copilot 对 Claude vs GPT 的路由不同），而
- * "openrouter" 固定 OpenRouter Fernet 信封。解析规则是
- * 数据 — 每个模型的结果由 resolveProviderWireAxes 计算。
+ * 线轴默认值。具体值固定轴；null 表示该提供者不产生密封载荷。
  */
 export interface WireDefaults {
-  transportProtocol: TransportProtocol | "by-family";
-  thinkingEncryption: ThinkingEncryption | "by-family";
-  sealedSchema: SealedSchema | null | "by-family" | "openrouter";
+  transportProtocol: TransportProtocol;
+  thinkingEncryption: ThinkingEncryption;
+  sealedSchema: SealedSchema | null;
 }
 
 /** 三级 picker 分组（区域/计划族） */
@@ -95,61 +78,6 @@ export function credentialEnvVar(c: CredentialSpec): string {
     case "oauth": return c.envVar;
     case "local": return c.envVar;
   }
-}
-
-/**
- * OpenRouter 的供应商前缀 → 我们的品牌标签。不可约简：OpenRouter 名称
- * 与我们不同（moonshotai → Kimi，z-ai → GLM），
- * 该映射无法从其他任何东西派生 — 但它位于此处，集中在
- * 一个地方，而不是分散的。
- */
-export const OPENROUTER_VENDOR_BRAND: Record<string, string> = {
-  "anthropic": "Anthropic",
-  "openai": "OpenAI",
-  "qwen": "Qwen",
-  "moonshotai": "Kimi",
-  "minimax": "MiniMax",
-  "z-ai": "GLM / Zhipu",
-  "deepseek": "DeepSeek",
-  "xiaomi": "MiMo",
-};
-
-/**
- * 为具体的（提供者-线轴，模型）对解析三个线轴，
- * 展开 "by-family" / "openrouter" 哨兵。精确镜像旧的
- * resolveTransportProtocol / resolveThinkingEncryption / resolveSealedSchema
- * 开关 — 现在由 ProviderSpec.wire 数据驱动。
- */
-export function resolveProviderWireAxes(
-  wire: WireDefaults,
-  model: string,
-): { transport: TransportProtocol; encryption: ThinkingEncryption; sealedSchema: SealedSchema | null } {
-  const transport: TransportProtocol =
-    wire.transportProtocol === "by-family"
-      ? (isAnthropicFamilyModel(model) ? "anthropic" : "responses")
-      : wire.transportProtocol;
-
-  const encryption: ThinkingEncryption =
-    wire.thinkingEncryption === "by-family"
-      ? (isOpenAIFamilyModel(model)
-          ? "openai"
-          : isAnthropicFamilyModel(model)
-            ? "anthropic"
-            : "none")
-      : wire.thinkingEncryption;
-
-  let sealedSchema: SealedSchema | null;
-  if (wire.sealedSchema === "by-family") {
-    sealedSchema = isAnthropicFamilyModel(model)
-      ? SEALED_SCHEMA_ANTHROPIC_MESSAGES
-      : SEALED_SCHEMA_OPENAI_RESPONSES;
-  } else if (wire.sealedSchema === "openrouter") {
-    sealedSchema = SEALED_SCHEMA_OPENROUTER_CHAT;
-  } else {
-    sealedSchema = wire.sealedSchema;
-  }
-
-  return { transport, encryption, sealedSchema };
 }
 
 /**

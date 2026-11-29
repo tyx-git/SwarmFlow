@@ -15,8 +15,7 @@ describe("provider metadata", () => {
 
   it("keeps managed credential slots provider-specific", () => {
     const ids = new Set(MANAGED_PROVIDER_CREDENTIAL_SPECS.map((spec) => spec.providerId));
-    expect(ids.has("glm")).toBe(true);
-    expect(ids.has("glm-code")).toBe(true);
-    expect(ids.has("qwen-us")).toBe(true);
+    expect(ids.has("deepseek")).toBe(true);
+    expect(ids.size).toBe(1);
   });
 });

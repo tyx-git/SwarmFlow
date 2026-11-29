@@ -9,35 +9,8 @@ import { Config } from "../../src/config/loader.js";
 const MODEL_TEST_ENV_VARS = [
   "OPENAI_API_KEY",
   "ANTHROPIC_API_KEY",
-  "OPENROUTER_API_KEY",
-  "QWEN_API_KEY",
-  "QWEN_INTL_API_KEY",
-  "QWEN_US_API_KEY",
-  "DASHSCOPE_API_KEY",
-  "DASHSCOPE_INTL_API_KEY",
-  "DASHSCOPE_US_API_KEY",
-  "MOONSHOT_API_KEY",
-  "KIMI_API_KEY",
-  "KIMI_CN_API_KEY",
-  "KIMI_CODE_API_KEY",
-  "GLM_API_KEY",
-  "GLM_CODE_API_KEY",
-  "GLM_INTL_API_KEY",
-  "GLM_INTL_CODE_API_KEY",
-  "MINIMAX_API_KEY",
-  "MINIMAX_CN_API_KEY",
-  "SWARMFLOW_KIMI_API_KEY",
-  "SWARMFLOW_KIMI_CN_API_KEY",
-  "SWARMFLOW_KIMI_CODE_API_KEY",
-  "SWARMFLOW_QWEN_API_KEY",
-  "SWARMFLOW_QWEN_INTL_API_KEY",
-  "SWARMFLOW_QWEN_US_API_KEY",
-  "SWARMFLOW_GLM_API_KEY",
-  "SWARMFLOW_GLM_INTL_API_KEY",
-  "SWARMFLOW_GLM_CODE_API_KEY",
-  "SWARMFLOW_GLM_INTL_CODE_API_KEY",
-  "SWARMFLOW_MINIMAX_API_KEY",
-  "SWARMFLOW_MINIMAX_CN_API_KEY",
+  "DEEPSEEK_API_KEY",
+  "SWARMFLOW_DEEPSEEK_API_KEY",
 ];
 
 const savedModelTestEnv = new Map<string, string | undefined>();
@@ -580,14 +553,14 @@ describe("/model command", () => {
     expect(cmd!.options!({ session })).toEqual([]);
   });
 
-  it("shows only registered models and preserves provider grouping", () => {
+  it("shows only registered models and groups them by provider", () => {
     const registry = buildDefaultRegistry();
     const cmd = registry.lookup("/model");
     expect(cmd?.options).toBeTruthy();
 
     const session = {
       config: {
-        modelNames: ["my-claude"],
+        modelNames: ["my-claude", "my-deepseek"],
         listModelEntries: () => ([
           {
             name: "my-claude",
@@ -604,17 +577,10 @@ describe("/model command", () => {
             hasResolvedApiKey: false,
           },
           {
-            name: "my-qwen",
-            provider: "qwen",
-            model: "qwen3.6-plus",
-            apiKeyRaw: "sk-qwen",
-            hasResolvedApiKey: true,
-          },
-          {
-            name: "my-qwen-intl",
-            provider: "qwen-intl",
-            model: "qwen3.7-max",
-            apiKeyRaw: "sk-qwen-intl",
+            name: "my-deepseek",
+            provider: "deepseek",
+            model: "deepseek-chat",
+            apiKeyRaw: "sk-deepseek",
             hasResolvedApiKey: true,
           },
         ]),
@@ -630,55 +596,45 @@ describe("/model command", () => {
 
     const opts = cmd!.options!({ session });
     const anthropic = opts.find((o) => o.value === "anthropic");
-    const qwenGroup = opts.find((o) => o.value === "qwen");
     const openai = opts.find((o) => o.value === "openai");
+    const deepseek = opts.find((o) => o.value === "deepseek");
 
     expect(anthropic).toBeTruthy();
-    expect(qwenGroup).toBeTruthy();
     expect(openai).toBeTruthy();
-    expect(opts.find((o) => o.value === "kimi")).toBeUndefined();
+    expect(deepseek).toBeTruthy();
+    expect(opts.find((o) => o.value === "qwen")).toBeUndefined();
     expect(anthropic!.children).toHaveLength(1);
     expect(anthropic!.children?.some((c) => c.value === "anthropic:claude-sonnet-4-6")).toBe(true);
     expect(anthropic!.children?.some((c) => c.value === "anthropic:claude-haiku-4-5")).toBe(false);
     expect(openai!.children).toHaveLength(1);
     expect(openai!.children?.some((c) => c.value === "openai:gpt-5.4")).toBe(true);
     expect(openai!.children?.some((c) => c.value === "openai:gpt-5.2")).toBe(false);
-    const qwenChina = qwenGroup!.children?.find((o) => o.value === "qwen");
-    const qwenIntl = qwenGroup!.children?.find((o) => o.value === "qwen-intl");
-    const qwenUs = qwenGroup!.children?.find((o) => o.value === "qwen-us");
-    expect(qwenChina?.label).toBe("Qwen China");
-    expect(qwenIntl?.label).toBe("Qwen Intl");
-    expect(qwenUs).toBeUndefined();
-    expect(qwenChina!.children).toHaveLength(1);
-    expect(qwenIntl!.children).toHaveLength(1);
-    expect(qwenChina!.children?.some((c) => c.value === "qwen:qwen3.6-plus")).toBe(true);
-    expect(qwenChina!.children?.some((c) => c.value === "qwen:qwen3.7-max")).toBe(false);
-    expect(qwenIntl!.children?.some((c) => c.value === "qwen-intl:qwen3.7-max")).toBe(true);
+    expect(deepseek!.children).toHaveLength(1);
+    expect(deepseek!.children?.some((c) => c.value === "deepseek:deepseek-chat")).toBe(true);
+    expect(deepseek!.children?.some((c) => c.value === "deepseek:deepseek-reasoner")).toBe(false);
   });
 
-  it("tracks managed provider keys per exact endpoint instead of sharing them across a group", () => {
-    process.env["SWARMFLOW_GLM_API_KEY"] = "glm-cn";
-
+  it("marks models whose managed credential slot is unresolved as key missing", () => {
     const registry = buildDefaultRegistry();
     const cmd = registry.lookup("/model");
     expect(cmd?.options).toBeTruthy();
 
     const session = {
       config: {
-        modelNames: ["glm:glm-5", "glm-code:glm-5"],
+        modelNames: ["my-claude", "my-deepseek"],
         listModelEntries: () => ([
           {
-            name: "glm:glm-5",
-            provider: "glm",
-            model: "glm-5",
-            apiKeyRaw: "${GLM_API_KEY}",
-            hasResolvedApiKey: false,
+            name: "my-claude",
+            provider: "anthropic",
+            model: "claude-sonnet-4-6",
+            apiKeyRaw: "${ANTHROPIC_API_KEY}",
+            hasResolvedApiKey: true,
           },
           {
-            name: "glm-code:glm-5",
-            provider: "glm-code",
-            model: "glm-5",
-            apiKeyRaw: "",
+            name: "my-deepseek",
+            provider: "deepseek",
+            model: "deepseek-chat",
+            apiKeyRaw: "${SWARMFLOW_DEEPSEEK_API_KEY}",
             hasResolvedApiKey: false,
           },
         ]),
@@ -693,98 +649,13 @@ describe("/model command", () => {
     };
 
     const opts = cmd!.options!({ session });
-    const glmGroup = opts.find((o) => o.value === "glm");
-    const glmChina = glmGroup?.children?.find((o) => o.value === "glm");
-    const glmChinaCode = glmGroup?.children?.find((o) => o.value === "glm-code");
+    const anthropic = opts.find((o) => o.value === "anthropic");
+    const deepseek = opts.find((o) => o.value === "deepseek");
 
-    expect(glmChina).toBeTruthy();
-    expect(glmChinaCode).toBeTruthy();
-    expect(glmChina!.children?.some((c) => c.label.includes("key missing"))).toBe(false);
-    expect(glmChinaCode!.children?.every((c) => c.label.includes("key missing"))).toBe(true);
-  });
-
-  it("groups registered OpenRouter models by vendor prefix into three-level hierarchy", () => {
-    const registry = buildDefaultRegistry();
-    const cmd = registry.lookup("/model");
-    expect(cmd?.options).toBeTruthy();
-
-    const session = {
-      config: {
-        modelNames: [
-          "openrouter:anthropic/claude-haiku-4.5",
-          "openrouter:anthropic/claude-sonnet-4.6",
-          "openrouter:openai/gpt-5.4",
-          "openrouter:openai/gpt-5.3-codex",
-          "openrouter:qwen/qwen3.6-plus",
-          "openrouter:qwen/qwen3.7-max",
-          "openrouter:moonshotai/kimi-k2.5",
-          "openrouter:minimax/minimax-m2.5",
-          "openrouter:z-ai/glm-5",
-        ],
-        listModelEntries: () => ([
-          "anthropic/claude-haiku-4.5",
-          "anthropic/claude-sonnet-4.6",
-          "openai/gpt-5.4",
-          "openai/gpt-5.3-codex",
-          "qwen/qwen3.6-plus",
-          "qwen/qwen3.7-max",
-          "moonshotai/kimi-k2.5",
-          "minimax/minimax-m2.5",
-          "z-ai/glm-5",
-        ].map((model) => ({
-          name: `openrouter:${model}`,
-          provider: "openrouter",
-          model,
-          apiKeyRaw: "",
-          hasResolvedApiKey: false,
-        }))),
-      },
-      primaryAgent: {
-        modelConfig: {
-          provider: "anthropic",
-          model: "claude-sonnet-4-6",
-          apiKey: "sk-anthropic",
-        },
-      },
-    };
-
-    const opts = cmd!.options!({ session });
-    const openrouter = opts.find((o) => o.value === "openrouter");
-    expect(openrouter).toBeTruthy();
-
-    // OpenRouter children are now vendor sub-groups.
-    const vendorAnthro = openrouter!.children?.find((c) => c.value === "openrouter-anthropic");
-    const vendorOpenAI = openrouter!.children?.find((c) => c.value === "openrouter-openai");
-    const vendorQwen = openrouter!.children?.find((c) => c.value === "openrouter-qwen");
-    const vendorKimi = openrouter!.children?.find((c) => c.value === "openrouter-moonshotai");
-    const vendorMiniMax = openrouter!.children?.find((c) => c.value === "openrouter-minimax");
-    const vendorGLM = openrouter!.children?.find((c) => c.value === "openrouter-z-ai");
-
-    expect(vendorAnthro).toBeTruthy();
-    expect(vendorAnthro!.label).toBe("Anthropic");
-    expect(vendorAnthro!.children?.some((c) => c.value === "openrouter:anthropic/claude-haiku-4.5")).toBe(true);
-    expect(vendorAnthro!.children?.some((c) => c.value === "openrouter:anthropic/claude-sonnet-4.6")).toBe(true);
-
-    expect(vendorOpenAI).toBeTruthy();
-    expect(vendorOpenAI!.label).toBe("OpenAI");
-    expect(vendorOpenAI!.children?.some((c) => c.value === "openrouter:openai/gpt-5.4")).toBe(true);
-    expect(vendorOpenAI!.children?.some((c) => c.value === "openrouter:openai/gpt-5.3-codex")).toBe(true);
-
-    expect(vendorQwen).toBeTruthy();
-    expect(vendorQwen!.label).toBe("Qwen");
-    expect(vendorQwen!.children?.some((c) => c.value === "openrouter:qwen/qwen3.6-plus")).toBe(true);
-    expect(vendorQwen!.children?.some((c) => c.value === "openrouter:qwen/qwen3.7-max")).toBe(true);
-
-    expect(vendorKimi).toBeTruthy();
-    expect(vendorKimi!.label).toBe("Kimi");
-    expect(vendorKimi!.children?.some((c) => c.value === "openrouter:moonshotai/kimi-k2.5")).toBe(true);
-
-    expect(vendorMiniMax).toBeTruthy();
-    expect(vendorMiniMax!.label).toBe("MiniMax");
-    expect(vendorMiniMax!.children?.some((c) => c.value === "openrouter:minimax/minimax-m2.5")).toBe(true);
-
-    expect(vendorGLM).toBeTruthy();
-    expect(vendorGLM!.label).toBe("GLM / Zhipu");
+    expect(anthropic).toBeTruthy();
+    expect(deepseek).toBeTruthy();
+    expect(anthropic!.children?.some((c) => c.label.includes("key missing"))).toBe(false);
+    expect(deepseek!.children?.every((c) => c.label.includes("key missing"))).toBe(true);
   });
 
   it("blocks switching to provider:model when provider API key is missing", async () => {
@@ -826,7 +697,7 @@ describe("/model command", () => {
   });
 
   it("prompts for a managed provider key during /model and switches after importing a detected key", async () => {
-    process.env["GLM_CODE_API_KEY"] = "glm-code-detected";
+    process.env["DEEPSEEK_API_KEY"] = "deepseek-detected";
     const tempHome = mkdtempSync(join(tmpdir(), "swarmflow-model-home-"));
     const swarmflowHome = join(tempHome, ".swarmflow");
     mkdirSync(swarmflowHome, { recursive: true });
@@ -839,7 +710,7 @@ describe("/model command", () => {
       const updateSettings = vi.fn();
       const switchModel = vi.fn();
       const resetForNewSession = vi.fn();
-      const promptSelect = vi.fn(async () => "import:GLM_CODE_API_KEY");
+      const promptSelect = vi.fn(async () => "import:DEEPSEEK_API_KEY");
       const promptSecret = vi.fn();
       const session = {
         config: {
@@ -852,10 +723,10 @@ describe("/model command", () => {
           switchModel(name);
           (session.primaryAgent as any).modelConfig = {
             name,
-            provider: "glm-code",
-            model: "glm-5",
-            contextLength: 200000,
-            apiKey: "glm-code-detected",
+            provider: "deepseek",
+            model: "deepseek-chat",
+            contextLength: 128000,
+            apiKey: "deepseek-detected",
           };
         },
         resetForNewSession,
@@ -876,23 +747,23 @@ describe("/model command", () => {
         promptSecret,
       };
 
-      await cmd!.handler(ctx, "glm-code:glm-5");
+      await cmd!.handler(ctx, "deepseek:deepseek-chat");
 
       expect(promptSelect).toHaveBeenCalledTimes(1);
       expect(promptSecret).not.toHaveBeenCalled();
-      expect(process.env["SWARMFLOW_GLM_CODE_API_KEY"]).toBe("glm-code-detected");
+      expect(process.env["SWARMFLOW_DEEPSEEK_API_KEY"]).toBe("deepseek-detected");
       expect(readFileSync(join(swarmflowHome, ".env"), "utf-8")).toContain(
-        "SWARMFLOW_GLM_CODE_API_KEY=glm-code-detected",
+        "SWARMFLOW_DEEPSEEK_API_KEY=deepseek-detected",
       );
       expect(updateSettings).toHaveBeenCalledWith({
         providers: {
-          "glm-code": {
-            api_key: "${SWARMFLOW_GLM_CODE_API_KEY}",
-            models: [{ id: "glm-5", context_length: 128_000, web_search: false }],
+          deepseek: {
+            api_key: "${SWARMFLOW_DEEPSEEK_API_KEY}",
+            models: [{ id: "deepseek-chat", context_length: 128_000, web_search: false }],
           },
         },
       });
-      expect(switchModel).toHaveBeenCalledWith("glm-code:glm-5");
+      expect(switchModel).toHaveBeenCalledWith("deepseek:deepseek-chat");
       expect(resetForNewSession).not.toHaveBeenCalled();
     } finally {
       rmSync(tempHome, { recursive: true, force: true });
@@ -951,13 +822,13 @@ describe("/model command", () => {
     const cmd = registry.lookup("/model");
     expect(cmd).toBeTruthy();
 
-    process.env["SWARMFLOW_GLM_CODE_API_KEY"] = "glm-test-key";
+    process.env["SWARMFLOW_DEEPSEEK_API_KEY"] = "deepseek-test-key";
     const tempHome = mkdtempSync(join(tmpdir(), "swarmflow-model-home-"));
     const swarmflowHome = join(tempHome, ".swarmflow");
     mkdirSync(join(swarmflowHome, "state"), { recursive: true });
     writeFileSync(join(swarmflowHome, "settings.json"), JSON.stringify({
       providers: {
-        glm: { api_key_env: "GLM_API_KEY" },
+        anthropic: { api_key_env: "ANTHROPIC_API_KEY" },
         lmstudio: {
           base_url: "http://localhost:1234/v1",
           models: [{ id: "qwen/qwen3.5-9b", context_length: 260000 }],
@@ -981,19 +852,19 @@ describe("/model command", () => {
           switchModel(name);
           (session.primaryAgent as any).modelConfig = {
             name,
-            provider: "glm-code",
-            model: "glm-5",
-            contextLength: 200000,
-            apiKey: "glm-test-key",
+            provider: "deepseek",
+            model: "deepseek-chat",
+            contextLength: 128000,
+            apiKey: "deepseek-test-key",
           };
         },
         setPersistedModelSelection: vi.fn(),
         getGlobalPreferences: () => ({
           version: 1,
-          modelConfigName: "glm-code:glm-5",
-          modelProvider: "glm-code",
-          modelSelectionKey: "glm-5",
-          modelId: "glm-5",
+          modelConfigName: "deepseek:deepseek-chat",
+          modelProvider: "deepseek",
+          modelSelectionKey: "deepseek-chat",
+          modelId: "deepseek-chat",
           thinkingLevel: "default",
         }),
         resetForNewSession,
@@ -1015,20 +886,20 @@ describe("/model command", () => {
         },
       };
 
-      await cmd!.handler(ctx, "glm-code:glm-5");
+      await cmd!.handler(ctx, "deepseek:deepseek-chat");
 
       const persistedSettings = JSON.parse(readFileSync(join(swarmflowHome, "settings.json"), "utf-8"));
       expect(persistedSettings).toEqual({
         providers: {
-          glm: { api_key_env: "GLM_API_KEY" },
-          "glm-code": {
-            api_key_env: "SWARMFLOW_GLM_CODE_API_KEY",
+          anthropic: { api_key_env: "ANTHROPIC_API_KEY" },
+          deepseek: {
+            api_key_env: "SWARMFLOW_DEEPSEEK_API_KEY",
             currentModel: {
-              configName: "glm-code:glm-5",
-              model: "glm-5",
+              configName: "deepseek:deepseek-chat",
+              model: "deepseek-chat",
               thinkingDepth: "default",
             },
-            models: [{ id: "glm-5", context_length: 128000 }],
+            models: [{ id: "deepseek-chat", context_length: 128000 }],
           },
           lmstudio: {
             base_url: "http://localhost:1234/v1",
@@ -1036,7 +907,7 @@ describe("/model command", () => {
           },
         },
         context_budget_percent: 75,
-        currentProvider: "glm-code",
+        currentProvider: "deepseek",
       });
 
       // 模型选择只落 settings.json；旧的 state/model-selection.json 不再生成。
@@ -1159,58 +1030,6 @@ describe("/model command", () => {
     expect(resetForNewSession).not.toHaveBeenCalled();
   });
 
-  it("keeps user supplied OpenRouter model ids unchanged", async () => {
-    process.env["OPENROUTER_API_KEY"] = "sk-openrouter";
-    const registry = buildDefaultRegistry();
-    const cmd = registry.lookup("/model");
-    expect(cmd).toBeTruthy();
-
-    const updateSettings = vi.fn();
-    const switchModel = vi.fn();
-    const resetForNewSession = vi.fn();
-    const session = {
-      config: {
-        modelNames: [],
-        listModelEntries: () => [],
-        settings: { providers: {} },
-        updateSettings,
-      },
-      switchModel: (name: string) => {
-        switchModel(name);
-        (session.primaryAgent as any).modelConfig = {
-          name,
-          provider: "openrouter",
-          model: "anthropic/claude-sonnet-4.6",
-          contextLength: 1_000_000,
-          apiKey: "sk-inline",
-        };
-      },
-      resetForNewSession,
-      primaryAgent: {
-        modelConfig: {
-          name: "my-openai",
-          provider: "openai",
-          model: "gpt-5.2",
-          contextLength: 400000,
-          apiKey: "sk-openai",
-        },
-      },
-    };
-
-    const ctx = makeContext(registry, session);
-    await cmd!.handler(ctx, "openrouter:anthropic/claude-sonnet-4-6");
-
-    expect(updateSettings).toHaveBeenCalledWith({
-      providers: {
-        openrouter: {
-          api_key: "${OPENROUTER_API_KEY}",
-          models: [{ id: "anthropic/claude-sonnet-4-6", context_length: 128_000, web_search: false }],
-        },
-      },
-    });
-    expect(switchModel).toHaveBeenCalledWith("openrouter:anthropic/claude-sonnet-4-6");
-    expect(resetForNewSession).not.toHaveBeenCalled();
-  });
 });
 
 describe("/provider command", () => {

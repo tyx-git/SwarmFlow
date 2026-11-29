@@ -9,7 +9,7 @@
 - **按角色配模型，成本自己定**：Queen 与 Reviewer 这类需要判断力的角色用强模型，Scout/Worker 的执行类工作派给便宜的弱模型；每个角色独立设置模型与思考深度（`/agents`），未设置的角色自动回落到 Queen 当前模型。大头 token 花在便宜模型上，强模型只花在决策与把关上。
 - **工程规则内置，不靠模型自觉**：四角色互锁（独立复核兼安全面检查、结构化 JSON 交接）；压缩失败保留原历史重试、审批挂起在压缩期被降级、回合级 `/rewind` 连文件副作用一起回退。
 - **进程内多智能体**：Queen 在同一个 Node 进程里派生子代理会话，用根任务板维护依赖边与阻塞关系，`await_event` 等结果，不拉起多个独立 CLI 会话，也没有外部编排器。
-- **端点与账号自由**：Anthropic / OpenAI / Gemini 三类端点形态，另有 DeepSeek、Kimi、GLM、Qwen、MiniMax、小米、OpenRouter、GitHub Copilot 适配；`base_url` 官方端点或中转站任配；OpenAI（ChatGPT 账号）与 GitHub Copilot 支持 OAuth 登录，其余用 API key。
+- **端点与账号自由**：Anthropic / OpenAI / Gemini 三类端点形态，另有 DeepSeek 的 Anthropic 兼容适配；`base_url` 官方端点或中转站任配；OpenAI（ChatGPT 账号）支持 OAuth 登录，其余用 API key。
 
 单代理场景下它也是一个普通 CLI：MCP、skills（兼容 Codex / Claude Code）、后台 shell、中途结构化提问都有。
 
@@ -41,11 +41,11 @@ Queen 用根任务板（`task_create` / `task_update`）连依赖边并按需派
 | OpenAI | Chat Completions | `reasoning_effort` | `prompt_cache_key` 路由 |
 | OpenAI | Responses | reasoning | 每次请求 |
 | DeepSeek（Anthropic） | Messages 兼容 | `output_config.effort` | 服务端自动 prefix cache |
-| DeepSeek / Kimi / GLM / Qwen / MiniMax / 小米 / OpenRouter | OpenAI 兼容 | 各异 | 各异 |
+| DeepSeek / 其他开源模型 | OpenAI 兼容 | 各异 | 各异 |
 
 DeepSeek 的 Anthropic 兼容端点会自动启用 prefix cache，无需手动标记 `cache_control`。
 
-另有 Gemini（Generate Content API）与 GitHub Copilot 端点适配。所有 Provider 的 `base_url` 都可指向官方端点或中转站；OpenAI 支持 ChatGPT 账号 OAuth 登录，GitHub Copilot 支持 GitHub OAuth 设备码登录，其余 Provider 用 API key（`api_key_env`）。
+另有 Gemini（Generate Content API）端点适配。所有 Provider 的 `base_url` 都可指向官方端点或中转站；OpenAI 支持 ChatGPT 账号 OAuth 登录，其余 Provider 用 API key（`api_key_env`）。
 
 ## 会话控制
 
@@ -175,7 +175,6 @@ npm run typecheck      # 类型检查
 - CLI/TUI 运行与开发需要 Node.js ≥ 22.13.0；macOS（Apple Silicon）、Linux（x86_64、arm64）、Windows（x64、arm64）
 - `npm run build:exe` 使用 Node.js SEA 与 `node:ffi`，需要 Node.js ≥ 26
 - 无沙箱：shell 与文件工具以当前用户权限运行，用 `/permission` 管控破坏性操作
-- 第三方编程套餐（Kimi-Code、GLM-Code）走服务商侧白名单，可能拒绝部分请求
 
 ## 诊断日志
 

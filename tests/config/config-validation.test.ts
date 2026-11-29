@@ -33,65 +33,27 @@ describe("Config model projection", () => {
     expect(model.transportProtocol).toBe("responses");
   });
 
-  it("applies the global Moonshot Anthropic base URL for provider 'kimi'", () => {
-    expect(makeConfig("kimi", "kimi-k2.5").getModel("kimi:kimi-k2.5").baseUrl)
-      .toBe("https://api.moonshot.ai/anthropic");
+  it("applies the registered Anthropic-compatible base URL for provider 'deepseek'", () => {
+    expect(makeConfig("deepseek", "deepseek-chat").getModel("deepseek:deepseek-chat").baseUrl)
+      .toBe("https://api.deepseek.com/anthropic");
   });
 
-  it("applies the shared coding endpoint base URL for provider 'kimi-code'", () => {
-    expect(makeConfig("kimi-code", "kimi-k2.5").getModel("kimi-code:kimi-k2.5").baseUrl)
-      .toBe("https://api.kimi.com/coding");
-  });
-
-  it("applies the documented DashScope Responses base URLs for direct Qwen providers", () => {
-    const cases = [
-      ["qwen", "https://dashscope.aliyuncs.com/api/v2/apps/protocols/compatible-mode/v1"],
-      ["qwen-intl", "https://dashscope-intl.aliyuncs.com/api/v2/apps/protocols/compatible-mode/v1"],
-      ["qwen-us", "https://dashscope-us.aliyuncs.com/api/v2/apps/protocols/compatible-mode/v1"],
-    ] as const;
-
-    for (const [provider, baseUrl] of cases) {
-      expect(makeConfig(provider, "qwen3.7-max").getModel(`${provider}:qwen3.7-max`).baseUrl)
-        .toBe(baseUrl);
-    }
-  });
-
-  it("treats Kimi as Anthropic transport with non-encrypted thinking", () => {
-    const model = makeConfig("kimi", "kimi-k2.5").getModel("kimi:kimi-k2.5");
+  it("treats DeepSeek as Anthropic transport with non-encrypted thinking", () => {
+    const model = makeConfig("deepseek", "deepseek-chat").getModel("deepseek:deepseek-chat");
     expect(model.transportProtocol).toBe("anthropic");
     expect(model.thinkingEncryption).toBe("none");
+    expect(model.sealedSchema).toBeNull();
   });
 
-  it("treats Qwen as Responses transport with non-encrypted thinking", () => {
-    const model = makeConfig("qwen-intl", "qwen3.6-plus").getModel("qwen-intl:qwen3.6-plus");
-    expect(model.transportProtocol).toBe("responses");
-    expect(model.thinkingEncryption).toBe("none");
-  });
-
-  it("treats OpenRouter Claude models as chat transport with Anthropic-encrypted thinking", () => {
-    const model = makeConfig("openrouter", "anthropic/claude-sonnet-4.6")
-      .getModel("openrouter:anthropic/claude-sonnet-4.6");
-    expect(model.transportProtocol).toBe("chat");
-    expect(model.thinkingEncryption).toBe("anthropic");
-  });
-
-  it("treats OpenRouter GPT models as chat transport with OpenAI-encrypted thinking", () => {
-    const model = makeConfig("openrouter", "openai/gpt-5.4")
-      .getModel("openrouter:openai/gpt-5.4");
-    expect(model.transportProtocol).toBe("chat");
-    expect(model.thinkingEncryption).toBe("openai");
-  });
-
-  it("routes Copilot Claude models through Anthropic transport and encryption", () => {
-    const model = makeConfig("copilot", "claude-sonnet-4.6", "https://api.githubcopilot.com")
-      .getModel("copilot:claude-sonnet-4.6");
+  it("routes Anthropic models through Anthropic transport, encryption and sealed schema", () => {
+    const model = makeConfig("anthropic", "claude-sonnet-4-5").getModel("anthropic:claude-sonnet-4-5");
     expect(model.transportProtocol).toBe("anthropic");
     expect(model.thinkingEncryption).toBe("anthropic");
+    expect(model.sealedSchema).toBe("anthropic-messages");
   });
 
-  it("routes Copilot GPT models through Responses transport and OpenAI encryption", () => {
-    const model = makeConfig("copilot", "gpt-5.4", "https://api.githubcopilot.com")
-      .getModel("copilot:gpt-5.4");
+  it("routes OpenAI Codex models through Responses transport and OpenAI encryption", () => {
+    const model = makeConfig("openai-codex", "gpt-5.4").getModel("openai-codex:gpt-5.4");
     expect(model.transportProtocol).toBe("responses");
     expect(model.thinkingEncryption).toBe("openai");
   });

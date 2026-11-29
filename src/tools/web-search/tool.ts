@@ -32,7 +32,7 @@ export const WEB_SEARCH: ToolDef = {
 };
 
 // ------------------------------------------------------------------
-// Kimi $web_search 的直通车
+// 原生 web_search 直通车（供应商在服务端执行时透传参数）
 // ------------------------------------------------------------------
 
 export function toolBuiltinWebSearchPassthrough(

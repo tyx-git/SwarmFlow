@@ -8,7 +8,7 @@
 // ------------------------------------------------------------------
 
 /**
- * 去除 OpenRouter 风格模型 ID 的供应商前缀。
+ * 去除模型 ID 的供应商前缀。
  * 例如 "anthropic/claude-sonnet-4-6" → "claude-sonnet-4-6"
  * 如果模型 ID 不包含 "/"，则原样返回。
  */
@@ -22,9 +22,6 @@ export function formatDisplayModelName(provider: string | undefined, model: stri
   const safeProvider = String(provider ?? "").trim();
   const safeModel = String(model ?? "").trim();
   if (!safeModel) return safeProvider;
-  if (safeProvider === "openrouter") {
-    return `openrouter/${normalizeModelId(safeModel)}`;
-  }
   return safeModel;
 }
 
@@ -34,9 +31,6 @@ export function formatScopedModelName(provider: string | undefined, model: strin
   const safeModel = String(model ?? "").trim();
   if (!safeProvider) return formatDisplayModelName(undefined, safeModel);
   if (!safeModel) return safeProvider;
-  if (safeProvider === "openrouter") {
-    return `openrouter/${normalizeModelId(safeModel)}`;
-  }
   return `${safeProvider}/${safeModel}`;
 }
 

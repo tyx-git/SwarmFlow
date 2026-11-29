@@ -1,7 +1,5 @@
-/** /model 的模型选择树构建（两级/分组/厂商前缀）。 */
+/** /model 的模型选择树构建（两级/分组）。 */
 ﻿import { hasOAuthTokens } from "../../auth/openai/token-store.js";
-import { hasGitHubTokens } from "../../auth/github-copilot-oauth.js";
-import { isModelVisibleForCurrentPlan } from "../../providers/copilot-models-cache.js";
 import {
   PROVIDER_PRESETS,
 } from "../../providers/presets.js";
@@ -14,8 +12,6 @@ import { describeModel } from "../../models/presentation.js";
 
 import { isCurrentSelection, modelCredentialInfo } from "./labels.js";
 import { type ModelPickerTreeContext, type ModelPickerTreeNode } from "./types.js";
-
-const OPENROUTER_VENDOR_ORDER = ["anthropic", "openai", "qwen", "moonshotai", "minimax", "z-ai"];
 
 export function buildModelPickerTree(ctx: ModelPickerTreeContext): ModelPickerTreeNode[] {
   const session = ctx.session;
@@ -47,11 +43,6 @@ export function buildModelPickerTree(ctx: ModelPickerTreeContext): ModelPickerTr
   }
   try {
     if (hasOAuthTokens()) providerHasKey.set("openai-codex", true);
-  } catch {
-    // 此处忽略认证查询失败。
-  }
-  try {
-    if (hasGitHubTokens()) providerHasKey.set("copilot", true);
   } catch {
     // 此处忽略认证查询失败。
   }
@@ -89,13 +80,7 @@ export function buildModelPickerTree(ctx: ModelPickerTreeContext): ModelPickerTr
 
   const buildModelChildren = (providerId: string): ModelPickerTreeNode[] => {
     const providerMap = byProvider.get(providerId) ?? new Map();
-    const filteredEntries =
-      providerId === "copilot"
-        ? Array.from(providerMap.entries()).filter(([, item]) =>
-            isModelVisibleForCurrentPlan(item.modelId),
-          )
-        : Array.from(providerMap.entries());
-    const items = filteredEntries
+    const items = Array.from(providerMap.entries())
       .map(([selectionKey, item]) => {
         const descriptor = describeModel({
           providerId,
@@ -199,74 +184,6 @@ export function buildModelPickerTree(ctx: ModelPickerTreeContext): ModelPickerTr
       continue;
     }
 
-    if (providerId === "openrouter") {
-      const providerDescriptor = describeModel({
-        providerId,
-        selectionKey: currentModel || providerId,
-        modelId: currentModel || providerId,
-      });
-      const children = buildModelChildren(providerId);
-      const vendorBuckets = new Map<string, ModelPickerTreeNode[]>();
-
-      for (const child of children) {
-        const vendorId = describeModel({
-          providerId,
-          selectionKey: child.selectionKey,
-          modelId: child.modelId,
-        }).vendorId ?? "other";
-        if (!vendorBuckets.has(vendorId)) {
-          vendorBuckets.set(vendorId, []);
-        }
-        vendorBuckets.get(vendorId)!.push(child);
-      }
-
-      const vendorOrder = [
-        ...OPENROUTER_VENDOR_ORDER.filter((vendorId) => vendorBuckets.has(vendorId)),
-        ...Array.from(vendorBuckets.keys()).filter((vendorId) => !OPENROUTER_VENDOR_ORDER.includes(vendorId)),
-      ];
-
-      const vendors = vendorOrder.map((vendorId) => {
-        const vendorChildren = vendorBuckets.get(vendorId)!;
-        const descriptor = describeModel({
-          providerId,
-          selectionKey: `${vendorId}/${vendorChildren[0]?.modelId ?? vendorId}`,
-          modelId: `${vendorId}/${vendorChildren[0]?.modelId ?? vendorId}`,
-        });
-        return {
-          kind: "vendor" as const,
-          id: `openrouter-${vendorId}`,
-          value: `openrouter-${vendorId}`,
-          label: descriptor.vendorLabel ?? vendorId,
-          isCurrent: vendorChildren.some((child) => child.isCurrent),
-          credentialState: modelCredentialInfo(providerId, providerHasKey).credentialState,
-          credentialHint: modelCredentialInfo(providerId, providerHasKey).credentialHint,
-          keyMissing: vendorChildren.some((child) => child.keyMissing),
-          keyHint: modelCredentialInfo(providerId, providerHasKey).credentialHint,
-          brandKey: descriptor.brandKey,
-          brandLabel: descriptor.brandLabel,
-          providerId,
-          children: vendorChildren,
-        };
-      });
-
-      nodes.push({
-        kind: "provider",
-        id: providerId,
-        value: providerId,
-        label: providerDescriptor.providerLabel,
-        isCurrent: vendors.some((node) => node.isCurrent),
-        credentialState: modelCredentialInfo(providerId, providerHasKey).credentialState,
-        credentialHint: modelCredentialInfo(providerId, providerHasKey).credentialHint,
-        keyMissing: vendors.some((node) => node.keyMissing),
-        keyHint: modelCredentialInfo(providerId, providerHasKey).credentialHint,
-        brandKey: providerDescriptor.brandKey,
-        brandLabel: providerDescriptor.brandLabel,
-        providerId,
-        children: vendors,
-      });
-      continue;
-    }
-
     if (preset?.localServer) {
       const descriptor = describeModel({
         providerId,
@@ -334,6 +251,6 @@ export function buildModelPickerTree(ctx: ModelPickerTreeContext): ModelPickerTr
 // 凭据端点树 — 叶节点是*端点*（密钥所在位置），不是模型。
 // 由 `/provider` 子流程和初始化向导共享。覆盖注册表提供者中的
 // `credential.kind: {env, managed}` 以及自定义提供者；
-// 不包括 OAuth 和本地。分组提供者（Kimi/GLM/Qwen/MiniMax）向下
-// 展开到各自的子提供者，每个都是一个独立的密钥槽。
+// 不包括 OAuth 和本地。分组提供者
+// 向下展开到各自的子提供者，每个都是一个独立的密钥槽。
 // ------------------------------------------------------------------

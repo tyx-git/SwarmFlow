@@ -2,7 +2,7 @@
 
 import { cmdKey } from "./credentials.js";
 import { cmdAddCustomProvider, cmdManageCustomProvider } from "./custom.js";
-import { cmdCodex, cmdCopilot } from "./oauth.js";
+import { cmdCodex } from "./oauth.js";
 import { providerOptions } from "./options.js";
 import { providerText } from "./presentation.js";
 import { type ProviderWireProtocol } from "./protocol.js";
@@ -55,18 +55,8 @@ export async function cmdProvider(ctx: CommandContext, args: string): Promise<vo
     return;
   }
 
-  if (action === "__copilot__") {
-    await cmdCopilot(ctx, "");
-    return;
-  }
-
   if (action.startsWith("codex:")) {
     await cmdCodex(ctx, action.slice("codex:".length));
-    return;
-  }
-
-  if (action.startsWith("copilot:")) {
-    await cmdCopilot(ctx, action.slice("copilot:".length));
     return;
   }
 

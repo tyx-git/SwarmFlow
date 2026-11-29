@@ -9,10 +9,9 @@ import { type CommandOption, type CommandOptionsContext } from "../types.js";
 /**
  * 构建 /model 选择器的选项。
  *
- * 支持三种结构：
+ * 支持两种结构：
  * - 两级：provider → model（适用于 anthropic、openai 这类未分组的 provider）
- * - 借助 group 字段的三级：group → 子 provider → model（kimi、glm、minimax）
- * - 借助厂商前缀的三级：openrouter → 厂商 → model
+ * - 借助 group 字段的三级：group → 子 provider → model
  */
 export function modelOptions(ctx: CommandOptionsContext): CommandOption[] {
   return modelOptionsWithTree(ctx);

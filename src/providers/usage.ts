@@ -18,10 +18,6 @@ export interface UsageWindow {
   remainPercent: number;
   /** 绝对重置时间（epoch 后毫秒），如果可用。 */
   resetAt?: number;
-  /** 当提供者暴露离散整数配额时的绝对剩余数量（Copilot）。 */
-  absoluteRemaining?: number;
-  /** 绝对总权益，与 absoluteRemaining 配对（Copilot）。 */
-  absoluteTotal?: number;
 }
 
 export interface UsageSnapshot {
@@ -209,7 +205,7 @@ export interface UsagePollerOptions {
  * 定期轮询配额/用量端点并发出 "update" 事件。
  *
  * 用法：
- *   const poller = new UsagePoller({ fetchFn: fetchCopilotUsage });
+ *   const poller = new UsagePoller({ fetchFn: fetchCodexUsage });
  *   poller.on("update", (snapshot) => { ... });
  *   poller.start(token);
  *   // 之后：
@@ -276,105 +272,6 @@ export class UsagePoller extends EventEmitter {
 }
 
 // ------------------------------------------------------------------
-// Copilot 用量获取（遗留 premium-request 配额 — 仅年度套餐）
-// ------------------------------------------------------------------
-
-type CopilotQuotaDetail = {
-  entitlement?: number;
-  remaining?: number;
-  percent_remaining?: number;
-  unlimited?: boolean;
-  overage_permitted?: boolean;
-};
-
-type CopilotUserResponse = {
-  copilot_plan?: string;
-  access_type_sku?: string;
-  quota_reset_date_utc?: string;
-  quota_snapshots?: {
-    premium_interactions?: CopilotQuotaDetail;
-  };
-};
-
-/**
- * 从 api.github.com/copilot_internal/user 获取 GitHub Copilot 用量。
- * 使用长生命周期 GitHub OAuth token 调用，而不是短生命周期 Copilot API token —
- * 此端点位于 api.github.com，而非 api.githubcopilot.com。
- */
-export async function fetchCopilotUsage(
-  githubToken: string,
-): Promise<UsageSnapshot> {
-  const now = Date.now();
-
-  let res: Response;
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10_000);
-    res = await fetch("https://api.github.com/copilot_internal/user", {
-      method: "GET",
-      headers: {
-        authorization: `token ${githubToken}`,
-        accept: "application/json",
-      },
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-  } catch (err) {
-    return {
-      windows: [],
-      error: `fetch failed: ${err instanceof Error ? err.message : String(err)}`,
-      fetchedAt: now,
-    };
-  }
-
-  if (res.status === 401 || res.status === 403) {
-    return { windows: [], error: "token_expired", fetchedAt: now };
-  }
-  if (!res.ok) {
-    return { windows: [], error: `HTTP ${res.status}`, fetchedAt: now };
-  }
-
-  let data: CopilotUserResponse;
-  try {
-    data = (await res.json()) as CopilotUserResponse;
-  } catch {
-    return { windows: [], error: "invalid JSON", fetchedAt: now };
-  }
-
-  const premium = data.quota_snapshots?.premium_interactions;
-  const windows: UsageWindow[] = [];
-
-  if (premium) {
-    const entitlement = typeof premium.entitlement === "number" ? premium.entitlement : 0;
-    const remaining = typeof premium.remaining === "number" ? premium.remaining : 0;
-    const pctRemaining =
-      typeof premium.percent_remaining === "number"
-        ? clamp(premium.percent_remaining, 0, 100)
-        : entitlement > 0
-          ? clamp((remaining / entitlement) * 100, 0, 100)
-          : 100;
-
-    const resetMs = data.quota_reset_date_utc
-      ? Date.parse(data.quota_reset_date_utc)
-      : undefined;
-
-    windows.push({
-      label: "month",
-      remainPercent: pctRemaining,
-      resetAt: Number.isFinite(resetMs) ? resetMs : undefined,
-      absoluteRemaining: remaining,
-      absoluteTotal: entitlement,
-    });
-  }
-
-  return {
-    windows,
-    plan: data.copilot_plan,
-    fetchedAt: now,
-  };
-}
-
-// ------------------------------------------------------------------
 // 输入区域用量指示器的格式化
 // ------------------------------------------------------------------
 
@@ -384,7 +281,6 @@ export async function fetchCopilotUsage(
  *
  * 示例：
  *   "5h: 90% left | wk: 80% left"        （Codex，基于百分比）
- *   "month: 300/300 left"                （Copilot，离散计数）
  */
 export function formatUsageLine(
   snapshot: UsageSnapshot | null | undefined,
@@ -394,11 +290,7 @@ export function formatUsageLine(
   if (snapshot.windows.length === 0) return null;
 
   const parts = snapshot.windows.map((w) => {
-    const value =
-      w.absoluteRemaining !== undefined && w.absoluteTotal !== undefined
-        ? `${w.absoluteRemaining}/${w.absoluteTotal}`
-        : `${w.remainPercent.toFixed(0)}%`;
-    return `${w.label}: ${value} left`;
+    return `${w.label}: ${w.remainPercent.toFixed(0)}% left`;
   });
 
   return parts.join(" | ");

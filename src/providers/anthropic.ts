@@ -23,9 +23,8 @@ export class AnthropicProvider extends BaseAnthropicProvider {
    * Claude 4.5 及更早版本使用 Manual Extended Thinking：
    *   thinking: { type: "enabled", budget_tokens: N }
    *
-   * 同时匹配 Anthropic API 使用的规范短横线形式（`claude-opus-4-7`）
-   * 和 GitHub Copilot 模型目录使用的点号变体（`claude-opus-4.7`，
-   * 包括 `-fast` 等后缀）。
+   * 同时匹配规范短横线形式（`claude-opus-4-7`）
+   * 和点号变体（`claude-opus-4.7`，包括 `-fast` 等后缀）。
    */
   private static readonly _ADAPTIVE_MODEL_RE =
     /^claude-(opus|sonnet)-4[.-][67]/;

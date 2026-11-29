@@ -6,7 +6,6 @@
  */
 
 import { hasOAuthTokens } from "../auth/openai/token-store.js";
-import { hasGitHubTokens } from "../auth/github-copilot-oauth.js";
 import {
   findProviderPreset,
 } from "../providers/presets.js";
@@ -131,14 +130,6 @@ function getProviderKeySource(
     }
   }
 
-  if (provider === "copilot") {
-    try {
-      if (hasGitHubTokens()) return "oauth:copilot";
-    } catch {
-      // 忽略此处的 auth 查找失败
-    }
-  }
-
   return undefined;
 }
 
@@ -213,12 +204,6 @@ export function resolveModelSelection(
         throw new Error(
           "Not logged in to OpenAI (ChatGPT).\n" +
           "Run 'swarmflow oauth' to log in with your ChatGPT account.",
-        );
-      }
-      if (parsed.provider === "copilot") {
-        throw new Error(
-          "Not logged in to GitHub Copilot.\n" +
-          "Run 'swarmflow oauth' to log in with your GitHub account.",
         );
       }
       const preset = findProviderPreset(parsed.provider);

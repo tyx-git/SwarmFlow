@@ -3,7 +3,6 @@ import {
 } from "../providers/presets.js";
 import {
   FACTORY_PROVIDER_SPECS,
-  OPENROUTER_VENDOR_BRAND,
 } from "../providers/provider-specs.js";
 import { loadGlobalSettings } from "../config/settings/io.js";
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
@@ -45,8 +44,6 @@ const PROVIDER_LABEL_OVERRIDES: Record<string, string> = Object.fromEntries(
     .map((s) => [s.id, s.providerLabel as string]),
 );
 
-const OPENROUTER_VENDOR_LABELS: Record<string, string> = OPENROUTER_VENDOR_BRAND;
-
 export interface ModelPresentation {
   brandKey: string;
   brandLabel: string;
@@ -61,8 +58,6 @@ export interface ModelPresentation {
   compactScopedDetailedLabel: string;
   groupId?: string;
   groupLabel?: string;
-  vendorId?: string;
-  vendorLabel?: string;
 }
 
 export interface ModelDescriptor extends ModelPresentation {
@@ -76,13 +71,11 @@ function humanizeUnknownModel(model: string): string {
   const normalized = normalizeModelId(model).trim();
 
   const words = normalized
-    .replace(/^openrouter-/i, "")
     .split(/[-_]+/)
     .filter(Boolean)
     .map((part) => {
       const lower = part.toLowerCase();
       if (lower === "gpt") return "GPT";
-      if (lower === "glm") return "GLM";
       if (lower === "api") return "API";
       if (/^\d+(\.\d+)?$/.test(part)) return part;
       return part.slice(0, 1).toUpperCase() + part.slice(1);
@@ -123,23 +116,9 @@ function resolveProviderLabel(providerId: string): string {
   return humanizeProviderId(providerId);
 }
 
-function resolveVendorLabel(selectionKey: string, modelId: string): { vendorId?: string; vendorLabel?: string } {
-  const source = selectionKey || modelId;
-  const slashIdx = source.indexOf("/");
-  if (slashIdx <= 0) return {};
-  const vendorId = source.slice(0, slashIdx);
-  return {
-    vendorId,
-    vendorLabel: OPENROUTER_VENDOR_LABELS[vendorId] ?? humanizeProviderId(vendorId),
-  };
-}
-
 function compactModelLabelForDisplay(providerId: string, modelLabel: string): string {
-  if (providerId === "anthropic" || providerId === "openrouter" || providerId === "copilot") {
+  if (providerId === "anthropic") {
     return modelLabel.replace(/^Claude\s+/i, "").trim();
-  }
-  if (providerId.startsWith("glm")) {
-    return modelLabel.replace(/^GLM[-\s]+/i, "GLM ").trim();
   }
   return modelLabel.trim();
 }
@@ -176,9 +155,6 @@ export function describeModel(params: {
     ? `${providerLabel}/${compactModelLabel}`
     : compactModelLabel || providerLabel;
   const compactScopedDetailedLabel = compactScopedLabel;
-  const vendor = providerId === "openrouter"
-    ? resolveVendorLabel(selectionKey, modelId)
-    : {};
 
   return {
     configName,
@@ -198,8 +174,6 @@ export function describeModel(params: {
     compactScopedDetailedLabel,
     groupId: preset?.group,
     groupLabel: preset?.groupLabel,
-    vendorId: vendor.vendorId,
-    vendorLabel: vendor.vendorLabel,
   };
 }
 

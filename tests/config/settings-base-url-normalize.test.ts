@@ -52,13 +52,13 @@ describe("settings base URL normalization", () => {
       providers: {
         router: {
           custom: true,
-          base_url: "https://openrouter.ai/api/v1",
+          base_url: "https://router.example.com/api/v1",
           protocol: "openai-chat",
           api_key: "test-key",
           models: [{ id: "m", context_length: 128_000 }],
         },
       },
-    }, "router:m")).toBe("https://openrouter.ai/api/v1");
+    }, "router:m")).toBe("https://router.example.com/api/v1");
   });
 
   it("strips the version root for anthropic entries because the SDK appends /v1/messages", () => {

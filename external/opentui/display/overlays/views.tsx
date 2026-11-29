@@ -636,10 +636,7 @@ export function OAuthOverlayView(
 ): React.ReactNode {
   if (!state) return null;
 
-  const titleText =
-    state.provider === "copilot"
-      ? "GitHub Copilot Login"
-      : "OpenAI ChatGPT Login";
+  const titleText = "OpenAI ChatGPT Login";
 
   const { phase } = state;
   if (phase.step === "choose") {

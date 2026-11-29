@@ -60,18 +60,13 @@ describe("resolveCredentialSlot", () => {
     expect(slot?.envVar).toBe("OPENAI_API_KEY");
   });
 
-  test("managed sub-providers each have their own internal var", () => {
-    expect(resolveCredentialSlot("kimi")?.envVar).toBe("SWARMFLOW_KIMI_API_KEY");
-    expect(resolveCredentialSlot("kimi-cn")?.envVar).toBe("SWARMFLOW_KIMI_CN_API_KEY");
-    expect(resolveCredentialSlot("kimi-code")?.envVar).toBe("SWARMFLOW_KIMI_CODE_API_KEY");
-    for (const id of ["kimi", "kimi-cn", "kimi-code"]) {
-      expect(resolveCredentialSlot(id)?.kind).toBe("managed");
-    }
+  test("managed provider exposes its own internal var", () => {
+    expect(resolveCredentialSlot("deepseek")?.envVar).toBe("SWARMFLOW_DEEPSEEK_API_KEY");
+    expect(resolveCredentialSlot("deepseek")?.kind).toBe("managed");
   });
 
   test("oauth and local providers have no manageable key slot", () => {
     expect(resolveCredentialSlot("openai-codex")).toBeUndefined();
-    expect(resolveCredentialSlot("copilot")).toBeUndefined();
     expect(resolveCredentialSlot("ollama")).toBeUndefined();
   });
 
@@ -101,10 +96,10 @@ describe("set/remove credential key", () => {
   });
 
   test("managed removal is definitive (no shell resurface)", () => {
-    stashEnv("SWARMFLOW_KIMI_API_KEY");
-    delete process.env.SWARMFLOW_KIMI_API_KEY;
-    const slot = resolveCredentialSlot("kimi")!;
-    setCredentialKey(slot, "kimi-key", home);
+    stashEnv("SWARMFLOW_DEEPSEEK_API_KEY");
+    delete process.env.SWARMFLOW_DEEPSEEK_API_KEY;
+    const slot = resolveCredentialSlot("deepseek")!;
+    setCredentialKey(slot, "deepseek-key", home);
     expect(isCredentialConfigured(slot)).toBe(true);
     const result = removeCredentialKey(slot, home);
     expect(result.shellMayResurface).toBe(false);
@@ -120,20 +115,11 @@ describe("buildCredentialEndpointTree", () => {
     // env providers present
     expect(ids.has("openai")).toBe(true);
     expect(ids.has("anthropic")).toBe(true);
+    // managed provider present
+    expect(ids.has("deepseek")).toBe(true);
     // oauth / local excluded
     expect(ids.has("openai-codex")).toBe(false);
-    expect(ids.has("copilot")).toBe(false);
     expect(ids.has("ollama")).toBe(false);
-  });
-
-  test("group providers descend to each sub-provider endpoint", () => {
-    const tree = buildCredentialEndpointTree({ session });
-    const kimiGroup = tree.find((n) => n.id === "kimi" && n.kind === "group");
-    expect(kimiGroup).toBeDefined();
-    const childIds = new Set((kimiGroup!.children ?? []).map((c) => c.id));
-    expect(childIds.has("kimi")).toBe(true);
-    expect(childIds.has("kimi-cn")).toBe(true);
-    expect(childIds.has("kimi-code")).toBe(true);
   });
 
   test("includeOAuthAndLocal adds oauth + local leaves", () => {

@@ -9,7 +9,6 @@ import { ensureManagedProviderCredential } from "../../providers/credential-flow
 import { hasOAuthTokens, readOAuthAccessToken } from "../../auth/openai/token-store.js";
 import { isTokenExpiring } from "../../auth/openai/jwt.js";
 import { ensureFreshToken } from "../../auth/openai/refresh.js";
-import { hasGitHubTokens } from "../../auth/github-copilot-oauth.js";
 
 import { type ModelPickerOverrides, flatModelOptionsWithTree, modelOptionsWithTree } from "./picker-options.js";
 import { createCommandPromptAdapter } from "../provider/credentials.js";
@@ -62,18 +61,6 @@ async function ensureModelSelectionReady(
     } else if (needsLogin) {
       throw new Error(
         "OpenAI OAuth token is missing or expired.\n" +
-        "Run 'swarmflow oauth' to log in.",
-      );
-    }
-  }
-
-  if (parsedTarget?.provider === "copilot" && !hasGitHubTokens()) {
-    if (ctx.requestOAuthLogin) {
-      const tokens = await ctx.requestOAuthLogin("copilot");
-      if (!tokens) return undefined;
-    } else {
-      throw new Error(
-        "Not logged in to GitHub Copilot.\n" +
         "Run 'swarmflow oauth' to log in.",
       );
     }

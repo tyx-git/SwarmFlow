@@ -4,7 +4,6 @@ import type { ModelConfig } from "../../src/config/types.js";
 import { AnthropicProvider } from "../../src/providers/anthropic.js";
 import { OpenAIChatProvider } from "../../src/providers/openai-chat.js";
 import { OpenAIResponsesProvider } from "../../src/providers/openai-responses.js";
-import { GLMProvider } from "../../src/providers/glm.js";
 
 /**
  * Test: Send conversations with malformed tool_calls (containing _incompleteArguments field)
@@ -133,47 +132,6 @@ describe("Provider malformed tool_call handling", () => {
     });
   });
 
-  describe("GLM (OpenAI-compatible, JSON stringified)", () => {
-    it("converts tool_calls to OpenAI format with JSON stringified arguments", async () => {
-      const provider = new GLMProvider(
-        modelConfig({
-          provider: "glm",
-          model: "glm-4",
-          baseUrl: "https://open.bigmodel.cn/api/paas/v4",
-        }),
-      );
-
-      const mockCreate = vi.fn(async () => ({
-        choices: [{ message: { content: "response", tool_calls: [] } }],
-        usage: { prompt_tokens: 10, completion_tokens: 5 },
-      }));
-
-      (provider as any)._client = {
-        chat: { completions: { create: mockCreate } },
-      };
-
-      await provider.sendMessage([malformedToolCallMessage() as any]);
-
-      expect(mockCreate).toHaveBeenCalled();
-      const callArgs = mockCreate.mock.calls[0][0];
-      const messages = callArgs.messages as Record<string, unknown>[];
-      const assistantMsg = messages.find(
-        (m) => m["role"] === "assistant",
-      ) as Record<string, unknown> | undefined;
-
-      if (assistantMsg && assistantMsg["tool_calls"]) {
-        const toolCall = (assistantMsg["tool_calls"] as Record<string, unknown>[])[0];
-        const argumentsStr = toolCall["function"]["arguments"] as string;
-
-        expect(typeof argumentsStr).toBe("string");
-        const parsed = JSON.parse(argumentsStr);
-        expect(parsed._incompleteArguments).toBe(
-          "This field should not be here",
-        );
-      }
-    });
-  });
-
   describe("OpenAI Responses (object arguments in new API)", () => {
     it("sends tool_calls with object arguments to responses API", async () => {
       const provider = new OpenAIResponsesProvider(
@@ -245,13 +203,6 @@ describe("Provider malformed tool_call handling", () => {
               _incompleteArguments: "...",
             },
           },
-        },
-        "GLM (glm, glm-intl, glm-code)": {
-          argumentFormat: "JSON.stringify(arguments object)",
-          toolCallType: "function",
-          baseUrl: "https://open.bigmodel.cn/api/paas/v4",
-          example:
-            "Same as OpenAI Chat format (inherits from OpenAIChatProvider)",
         },
         "OpenAI Responses (gpt-5.2 with responses API)": {
           argumentFormat: "JSON.stringify(arguments object)",

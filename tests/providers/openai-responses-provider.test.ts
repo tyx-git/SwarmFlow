@@ -189,19 +189,19 @@ describe("OpenAIResponsesProvider openai-codex request shaping", () => {
     expect(requestOptions?.["headers"]).toBeUndefined();
   });
 
-  it("copilot provider also gets reasoning.encrypted_content include and sanitized round-trip", async () => {
+  it("openai provider also gets reasoning.encrypted_content include and sanitized round-trip", async () => {
     const reasoningState = [
       {
         type: "reasoning",
         id: "rs_abc",
         summary: [{ type: "summary_text", text: "thinking" }],
-        encrypted_content: "copilot-enc",
+        encrypted_content: "openai-enc",
       },
     ];
 
     const { body, requestOptions } = await captureCreateCall(
       {
-        provider: "copilot",
+        provider: "openai",
         model: "gpt-5.4",
         extra: { store: false },
       },
@@ -209,7 +209,7 @@ describe("OpenAIResponsesProvider openai-codex request shaping", () => {
         { role: "assistant", content: "", _reasoning_state: reasoningState },
         { role: "user", content: "hi" },
       ],
-      { promptCacheKey: "copilot-session-1" },
+      { promptCacheKey: "openai-session-1" },
     );
 
     // Must get the stateless-backend `include` field
@@ -220,11 +220,11 @@ describe("OpenAIResponsesProvider openai-codex request shaping", () => {
     expect(reasoningItem).toEqual({
       type: "reasoning",
       summary: [{ type: "summary_text", text: "thinking" }],
-      encrypted_content: "copilot-enc",
+      encrypted_content: "openai-enc",
     });
     // Must NOT get Codex-specific affinity headers (those are chatgpt.com backend only)
     expect(requestOptions?.["headers"]).toBeUndefined();
-    // Must NOT extract system to top-level instructions (Copilot accepts developer role)
+    // Must NOT extract system to top-level instructions (only Codex lifts developer role)
     expect(body["instructions"]).toBeUndefined();
     // Must NOT set prompt_cache_retention (stateless backend)
     expect(body["prompt_cache_retention"]).toBeUndefined();

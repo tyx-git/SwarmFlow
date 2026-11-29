@@ -10,7 +10,6 @@ import { hasEnvApiKey, readModelEntries } from "../../models/selection.js";
 
 import { hasOAuthTokens, readOAuthAccessToken } from "../../auth/openai/token-store.js";
 import { isTokenExpiring } from "../../auth/openai/jwt.js";
-import { hasGitHubTokens } from "../../auth/github-copilot-oauth.js";
 
 import { type UiText } from "../../ui/text.js";
 
@@ -29,14 +28,6 @@ function isCodexLoggedIn(): boolean {
     const token = readOAuthAccessToken();
     if (!hasOAuthTokens() || !token) return false;
     return !isTokenExpiring(token);
-  } catch {
-    return false;
-  }
-}
-
-function isCopilotLoggedIn(): boolean {
-  try {
-    return hasGitHubTokens();
   } catch {
     return false;
   }
@@ -106,8 +97,7 @@ function presetPickerOptions(t: UiText, ctx: CommandOptionsContext): CommandOpti
       const live = Boolean(liveProvider) && preset.id === liveProvider;
       const ready = live
         || (preset.id === "openai-codex" ? isCodexLoggedIn()
-          : preset.id === "copilot" ? isCopilotLoggedIn()
-            : hasEnvApiKey(preset.envVar) || configured.has(preset.id));
+          : hasEnvApiKey(preset.envVar) || configured.has(preset.id));
       options.push({
         label: preset.subLabel ?? preset.name,
         value: preset.id,
@@ -128,7 +118,6 @@ function presetPickerOptions(t: UiText, ctx: CommandOptionsContext): CommandOpti
 export function providerOptions(ctx: CommandOptionsContext, homeDir?: string): CommandOption[] {
   const t = providerText(homeDir);
   const codexLoggedIn = isCodexLoggedIn();
-  const copilotLoggedIn = isCopilotLoggedIn();
   const presetCount = PROVIDER_PRESETS.filter((preset) => !preset.localServer).length;
   const options: CommandOption[] = [
     {
@@ -140,16 +129,6 @@ export function providerOptions(ctx: CommandOptionsContext, homeDir?: string): C
         tone: codexLoggedIn ? "ok" : "off",
       },
       children: codexOptions(t, codexLoggedIn).map((option) => ({ ...option, value: `codex:${option.value}` })),
-    },
-    {
-      label: t.get(["Commands", "/provider", "copilotLogin"]),
-      value: "__copilot__",
-      spine: "copilot",
-      status: {
-        text: t.get(["Commands", "/provider", copilotLoggedIn ? "stateLoggedIn" : "stateLoggedOut"]),
-        tone: copilotLoggedIn ? "ok" : "off",
-      },
-      children: copilotOptions(t, copilotLoggedIn).map((option) => ({ ...option, value: `copilot:${option.value}` })),
     },
     {
       label: t.get(["Commands", "/provider", "addCustom"]),
@@ -190,17 +169,6 @@ export function providerOptions(ctx: CommandOptionsContext, homeDir?: string): C
 }
 
 function codexOptions(t: UiText = providerText(), loggedIn = isCodexLoggedIn()): CommandOption[] {
-  const options: CommandOption[] = [];
-  if (loggedIn) {
-    options.push({ label: t.get(["Commands", "/provider", "oauth", "status"]), value: "status" });
-    options.push({ label: t.get(["Commands", "/provider", "oauth", "logout"]), value: "logout" });
-  } else {
-    options.push({ label: t.get(["Commands", "/provider", "oauth", "login"]), value: "login" });
-  }
-  return options;
-}
-
-function copilotOptions(t: UiText = providerText(), loggedIn = isCopilotLoggedIn()): CommandOption[] {
   const options: CommandOption[] = [];
   if (loggedIn) {
     options.push({ label: t.get(["Commands", "/provider", "oauth", "status"]), value: "status" });

@@ -100,7 +100,6 @@
         "echo": "供应商切换为",
         "title": "供应商",
         "codexLogin": "OpenAI Codex 登录",
-        "copilotLogin": "GitHub Copilot 登录",
         "addCustom": "按协议添加第三方供应商",
         "common": "常用供应商",
         "manageKeys": "管理 API 密钥",
@@ -122,16 +121,13 @@
           "status": "查看状态",
           "logout": "退出登录",
           "codexAlready": "已登录 OpenAI ChatGPT。",
-          "copilotAlready": "已登录 GitHub Copilot。",
           "loginCancelled": "登录已取消。",
           "unavailable": "当前环境不支持 OAuth 登录。",
           "notLoggedIn": "尚未登录。",
           "expiring": "已登录（令牌即将过期）。",
           "loggedIn": "已登录。",
           "codexCleared": "已清除 OpenAI ChatGPT 令牌。",
-          "copilotCleared": "已清除 GitHub Copilot 令牌。",
-          "unknownCodex": "未知的 Codex 登录操作：{action}",
-          "unknownCopilot": "未知的 Copilot 登录操作：{action}"
+          "unknownCodex": "未知的 Codex 登录操作：{action}"
         },
         "credential": {
           "title": "管理 API 密钥",
@@ -556,7 +552,6 @@
         "echo": "Provider switched to",
         "title": "Providers",
         "codexLogin": "OpenAI Codex login",
-        "copilotLogin": "GitHub Copilot login",
         "addCustom": "Add third-party provider by protocol",
         "common": "Common providers",
         "manageKeys": "Manage API keys",
@@ -578,16 +573,13 @@
           "status": "status",
           "logout": "logout",
           "codexAlready": "Already logged in to OpenAI ChatGPT.",
-          "copilotAlready": "Already logged in to GitHub Copilot.",
           "loginCancelled": "Login cancelled.",
           "unavailable": "OAuth login is not available in this environment.",
           "notLoggedIn": "Not logged in.",
           "expiring": "Logged in (token expiring soon).",
           "loggedIn": "Logged in.",
           "codexCleared": "OpenAI ChatGPT tokens cleared.",
-          "copilotCleared": "GitHub Copilot tokens cleared.",
-          "unknownCodex": "Unknown Codex login action: {action}",
-          "unknownCopilot": "Unknown Copilot login action: {action}"
+          "unknownCodex": "Unknown Codex login action: {action}"
         },
         "credential": {
           "title": "Manage API key",

@@ -114,20 +114,12 @@ export async function forceRefreshToken(staleToken?: string): Promise<string | n
 // CLI 命令：`swarmflow oauth [action] [service]`
 // =============================================================================
 //
-// 支持两种 OAuth 服务：
-//   - codex    ——OpenAI ChatGPT 登录（已有）
-//   - copilot  ——GitHub Copilot 设备码流程（新增）
+// 支持 OAuth 服务：codex —— OpenAI ChatGPT 登录。
 //
 // 命令形式：
-//   swarmflow oauth                    ——选择器：service × action
-//   swarmflow oauth login              ——选择器：service
-//   swarmflow oauth logout             ——选择器：清除哪个服务
-//   swarmflow oauth status             ——显示所有服务状态
-//   swarmflow oauth login codex        ——直接登录 codex
-//   swarmflow oauth login copilot      ——直接登录 copilot
-//   swarmflow oauth logout codex       ——直接登出 codex
-//   swarmflow oauth logout copilot     ——直接登出 copilot
-//
-// 兼容：之前运行过 `swarmflow oauth` 或 `swarmflow oauth login` 的用户
-// 现在会看到 2 项选择器，多一次按键。
+//   swarmflow oauth                    ——登录 codex
+//   swarmflow oauth login              ——登录 codex
+//   swarmflow oauth logout             ——清除 codex 令牌
+//   swarmflow oauth status             ——显示登录状态
+//   swarmflow oauth login codex        ——显式指定 codex
 // =============================================================================

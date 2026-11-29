@@ -109,12 +109,9 @@ export function getExtendedCacheSupport(model: string): boolean {
     || KNOWN_EXTENDED_CACHE_MODELS.has(normalizeModelId(model));
 }
 
-/** 解析原生网络搜索支持。优先级：显式指定 > 提供商默认值 > 黑名单 > true */
+/** 解析原生网络搜索支持。优先级：显式指定 > 黑名单 > true */
 export function getWebSearchSupport(model: string, explicit?: boolean, provider?: string): boolean {
   if (explicit !== undefined) return explicit;
-  // OpenRouter：网络搜索是付费附加功能，默认为 false。
-  // 用户可通过配置中 supports_web_search: true 显式启用。
-  if (provider === "openrouter") return false;
   if (KNOWN_NO_WEB_SEARCH_MODELS.has(model)
     || KNOWN_NO_WEB_SEARCH_MODELS.has(normalizeModelId(model))) return false;
   return true;
