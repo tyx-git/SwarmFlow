@@ -25,10 +25,7 @@
 export type TransportProtocol = "responses" | "messages" | "chat" | "gemini";
 export type ThinkingEncryption = "openai" | "anthropic" | "gemini" | "none";
 
-export const SEALED_SCHEMA_OPENAI_RESPONSES = "responses";
-export const SEALED_SCHEMA_ANTHROPIC_MESSAGES = "messages";
-export const SEALED_SCHEMA_GEMINI = "gemini";
-import { SealedSchema } from '../../env.js'
+import { isSealedSchema, type SealedSchema } from "./schema.js";
 
 export type ThinkingArtifact =
   | {
@@ -105,10 +102,8 @@ export function normalizeThinkingArtifact(value: unknown): ThinkingArtifact | nu
   if (encryption === "none") {
     return createThinkingArtifact("none", text);
   }
-  const sealedSchema =
-    typeof raw["sealedSchema"] === "string" && raw["sealedSchema"] !== ""
-      ? (raw["sealedSchema"] as string)
-      : null;
+  // 未知线格式按未声明处理，避免把拼错的 schema 当合法值回传
+  const sealedSchema = isSealedSchema(raw["sealedSchema"]) ? raw["sealedSchema"] : null;
   return createThinkingArtifact(encryption, text, raw["sealedPayload"], sealedSchema);
 }
 
