@@ -37,7 +37,9 @@ execFileSync(
     '--platform=node',
     '--format=cjs',
     '--target=node22',
-    `--define:__SF_VERSION__=${JSON.stringify(pkg.version)}`,
+    // jsonc-parser 的 UMD 入口用动态 require 找 ./impl/*，SEA 里解析不到；优先取 ESM 入口
+    '--main-fields=module,main',
+    `--define:__VERSION__=${JSON.stringify(pkg.version)}`,
     `--outfile=${bundlePath}`,
   ],
   { stdio: 'inherit' },

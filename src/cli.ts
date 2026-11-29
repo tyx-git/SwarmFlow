@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
+import { VERSION }  from './env.js';
+import { initLogging, installProcessHandlers } from './logging/index.js';
+import { loadGlobalSettings } from './settings/io.js';
 
-declare const __SF_VERSION__: string;
-
-const version = typeof __SF_VERSION__ === 'string' ? __SF_VERSION__ : '0.0.0-dev';
+// 在解析命令之前武装日志与崩溃处理，让初始化阶段的失败也能落盘。
+initLogging(loadGlobalSettings());
+installProcessHandlers();
 
 const program = new Command();
 
 program
   .name('sf')
-  .description('SwarmFlow — 多智能体 AI 编码助手')
-  .version(version, '-V, --version')
+  .description('SwarmFlow Coding Assistant')
+  .version(VERSION, '-V, --version')
   .showHelpAfterError();
 
 if (process.argv.length <= 2) {
