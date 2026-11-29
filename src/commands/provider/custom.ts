@@ -14,7 +14,6 @@ import { type UiText } from "../../ui/text.js";
 import {
   fmtTokens,
   normalizeEndpointUrl,
-  registerCustomModel,
   resolveUniqueProviderId,
   slugifyProviderId,
   testEndpoint,
@@ -189,17 +188,15 @@ export async function cmdAddCustomProvider(ctx: CommandContext, initialProtocol?
 
   // 7. 保留到设置。Json +注册在运行时配置
   const entry: ProviderEntry = { custom: true, label, base_url: baseUrl, protocol: protocol as ProviderEntry["protocol"], models: added };
-  let apiKeyRef = "local";
   if (apiKey) {
     const envVar = customProviderEnvVar(providerId);
     setDotenvKey(envVar, apiKey, ctx.swarmflowHomeDir);
     entry.api_key = `\${${envVar}}`;
-    apiKeyRef = `\${${envVar}}`;
   }
   const cur = loadGlobalSettings(ctx.swarmflowHomeDir);
-  persistSettingsPatch({ providers: { ...(cur.providers ?? {}), [providerId]: entry } }, ctx.swarmflowHomeDir);
-
-  for (const m of added) registerCustomModel(config, providerId, baseUrl, protocol, apiKeyRef, m);
+  const nextProviders = { ...(cur.providers ?? {}), [providerId]: entry };
+  persistSettingsPatch({ providers: nextProviders }, ctx.swarmflowHomeDir);
+  config?.updateSettings?.({ providers: nextProviders });
   appendProviderSwitchEcho(ctx, t.get(["Commands", "/provider", "custom", "addedProvider"], { label, count: added.length }));
   return true;
 }
@@ -230,8 +227,10 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
   const protocol = entry.protocol ?? "openai-chat";
   const apiKeyRef = entry.api_key ?? "local";
   const apiKeyForDiscover = apiKeyRef.startsWith("${") ? process.env[apiKeyRef.slice(2, -1)] : apiKeyRef;
-  const saveProviders = (next: Record<string, ProviderEntry>) =>
+  const saveProviders = (next: Record<string, ProviderEntry>) => {
     persistSettingsPatch({ providers: next }, ctx.swarmflowHomeDir);
+    config?.updateSettings?.({ providers: next });
+  };
 
   if (action === "edit") {
     const protocolChoice = WIRE_PROTOCOL_CHOICES.find((choice) => choice.value === wireProtocolFromStored(protocol))!;
@@ -268,8 +267,6 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
     }
     const updated: ProviderEntry = { ...entry, base_url: newBaseUrl, ...(apiKeyField ? { api_key: apiKeyField } : {}) };
     saveProviders({ ...settings.providers, [providerId]: updated });
-    const ref = apiKeyField ?? "local";
-    for (const m of models) registerCustomModel(config, providerId, newBaseUrl, protocol, ref, m);
     const probeKey = newKey || (apiKeyField?.startsWith("${") ? process.env[apiKeyField.slice(2, -1)] : apiKeyField);
     const probe = await testEndpoint(newBaseUrl, probeKey, protocol, t);
     ctx.showMessage(t.get(["Commands", "/provider", "manage", "updated"], {
@@ -290,7 +287,6 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
     if (!newModels || newModels.length === 0) return;
     const merged = [...models, ...newModels];
     saveProviders({ ...settings.providers, [providerId]: { ...entry, models: merged } });
-    for (const m of newModels) registerCustomModel(config, providerId, baseUrl, protocol, apiKeyRef, m);
     ctx.showMessage(t.get(["Commands", "/provider", "manage", "addResult"], { count: newModels.length, label }));
     return;
   }
@@ -310,7 +306,6 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
     } else {
       saveProviders({ ...settings.providers, [providerId]: { ...entry, models: kept } });
     }
-    config.removeModel?.(`${providerId}:${pick}`);
     ctx.showMessage(t.get(["Commands", "/provider", "manage", "removed"], {
       model: pick,
       extra: kept.length === 0 ? t.get(["Commands", "/provider", "manage", "deletedEmpty"], { label }) : "",
@@ -329,7 +324,6 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
     if (confirm !== "yes") return;
     const next = { ...settings.providers }; delete next[providerId];
     saveProviders(next);
-    for (const m of models) config.removeModel?.(`${providerId}:${m.id}`);
     ctx.showMessage(t.get(["Commands", "/provider", "manage", "deleted"]));
   }
 }

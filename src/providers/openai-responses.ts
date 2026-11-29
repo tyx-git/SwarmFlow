@@ -1,4 +1,4 @@
-﻿/**
+/**
  * OpenAI Responses API 提供者适配器。
  *
  * 使用 `client.responses.create()` 用于 o1/o3 和 GPT-5 模型。
@@ -42,7 +42,7 @@ function normalizeModelId(model: string): string {
   return idx >= 0 ? model.slice(idx + 1) : model;
 }
 
-function supportsTemperature(model: string): boolean {
+export function supportsTemperature(model: string): boolean {
   const normalized = normalizeModelId(model).toLowerCase();
   return !(
     O_SERIES_RE.test(normalized)

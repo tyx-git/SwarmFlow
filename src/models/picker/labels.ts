@@ -4,9 +4,6 @@
 import {
   findProviderPreset,
 } from "../../providers/presets.js";
-import {
-  runtimeModelName,
-} from "../../models/selection.js";
 import { isManagedProvider } from "../../config/managed-provider-credentials.js";
 
 import { type ModelCredentialState, type ModelPickerTreeNode } from "./types.js";
@@ -55,9 +52,7 @@ export function isCurrentSelection(
   currentModel: string,
 ): boolean {
   const stableSelectionName = `${providerId}:${selectionKey}`;
-  const runtimeSelectionName = runtimeModelName(providerId, selectionKey);
   return currentConfigName === stableSelectionName
-    || currentConfigName === runtimeSelectionName
     || (
       selectionKey === modelId
       && providerId === currentProvider

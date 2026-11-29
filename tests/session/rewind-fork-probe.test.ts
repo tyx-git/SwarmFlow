@@ -54,7 +54,6 @@ function makeSession(projectRoot: string, store: SessionStore): Session {
     mcpServerConfigs: [],
     getModel: () => ({ ...modelConfig }),
     listModelEntries: () => [],
-    upsertModelRaw: () => {},
     get modelNames() { return ["test-model"]; },
   } as any;
   return new Session({ primaryAgent, config, agentTemplates: {}, store });

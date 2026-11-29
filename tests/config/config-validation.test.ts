@@ -1,17 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { Config } from "../../src/config/loader.js";
-import { settingsToConfigInputs } from "../../src/config/settings/io.js";
 
-describe("Config model validation", () => {
-  function makeConfigWithRaw(name: string, raw: Record<string, unknown>): Config {
-    const cfg = new Config({});
-    cfg.upsertModelRaw(name, raw);
-    return cfg;
-  }
+function makeConfig(provider: string, model: string, baseUrl?: string): Config {
+  return new Config({
+    providers: {
+      [provider]: {
+        api_key: "sk-test",
+        ...(baseUrl ? { base_url: baseUrl } : {}),
+        models: [{ id: model, context_length: 128_000 }],
+      },
+    },
+  });
+}
 
+describe("Config model projection", () => {
   it("preserves custom provider markers from settings through runtime model config", () => {
-    const inputs = settingsToConfigInputs({
+    const config = new Config({
       providers: {
         deepseek: {
           custom: true,
@@ -23,167 +28,120 @@ describe("Config model validation", () => {
       },
     });
 
-    expect(inputs.localProviders.deepseek?.custom).toBe(true);
-
-    const model = new Config(inputs).getModel("deepseek:deepseek-chat");
+    const model = config.getModel("deepseek:deepseek-chat");
     expect(model.custom).toBe(true);
     expect(model.transportProtocol).toBe("responses");
   });
 
-  it("throws a clear error when provider is missing", () => {
-    const cfg = makeConfigWithRaw("bad", {
-      model: "gpt-5.2",
-      api_key: "sk-test",
-    });
-
-    expect(() => cfg.getModel("bad")).toThrowError(
-      "Invalid model config 'bad': missing required string field 'provider'",
-    );
-  });
-
-  it("throws a clear error when model is missing", () => {
-    const cfg = makeConfigWithRaw("bad", {
-      provider: "openai",
-      api_key: "sk-test",
-    });
-
-    expect(() => cfg.getModel("bad")).toThrowError(
-      "Invalid model config 'bad': missing required string field 'model'",
-    );
-  });
-
-  it("throws a clear error when api_key is missing or empty", () => {
-    const cfg = makeConfigWithRaw("bad", {
-      provider: "openai",
-      model: "gpt-5.2",
-      api_key: "",
-    });
-
-    expect(() => cfg.getModel("bad")).toThrowError(
-      "Invalid model config 'bad': missing required string field 'api_key'",
-    );
-  });
-
-  it("throws a typed error for invalid optional numeric fields", () => {
-    const cfg = makeConfigWithRaw("bad", {
-      provider: "openai",
-      model: "gpt-5.2",
-      api_key: "sk-test",
-      temperature: "hot",
-    });
-
-    expect(() => cfg.getModel("bad")).toThrowError(
-      "Invalid model config 'bad': field 'temperature' must be a number",
-    );
-  });
-
   it("applies the global Moonshot Anthropic base URL for provider 'kimi'", () => {
-    const cfg = makeConfigWithRaw("kimiGlobal", {
-      provider: "kimi",
-      model: "kimi-k2.5",
-      api_key: "sk-test",
-    });
-
-    expect(cfg.getModel("kimiGlobal").baseUrl).toBe("https://api.moonshot.ai/anthropic");
+    expect(makeConfig("kimi", "kimi-k2.5").getModel("kimi:kimi-k2.5").baseUrl)
+      .toBe("https://api.moonshot.ai/anthropic");
   });
 
   it("applies the shared coding endpoint base URL for provider 'kimi-code'", () => {
-    const cfg = makeConfigWithRaw("kimiCode", {
-      provider: "kimi-code",
-      model: "kimi-k2.5",
-      api_key: "sk-test",
-    });
-
-    expect(cfg.getModel("kimiCode").baseUrl).toBe("https://api.kimi.com/coding");
+    expect(makeConfig("kimi-code", "kimi-k2.5").getModel("kimi-code:kimi-k2.5").baseUrl)
+      .toBe("https://api.kimi.com/coding");
   });
 
   it("applies the documented DashScope Responses base URLs for direct Qwen providers", () => {
     const cases = [
-      ["qwenChina", "qwen", "https://dashscope.aliyuncs.com/api/v2/apps/protocols/compatible-mode/v1"],
-      ["qwenIntl", "qwen-intl", "https://dashscope-intl.aliyuncs.com/api/v2/apps/protocols/compatible-mode/v1"],
-      ["qwenUs", "qwen-us", "https://dashscope-us.aliyuncs.com/api/v2/apps/protocols/compatible-mode/v1"],
+      ["qwen", "https://dashscope.aliyuncs.com/api/v2/apps/protocols/compatible-mode/v1"],
+      ["qwen-intl", "https://dashscope-intl.aliyuncs.com/api/v2/apps/protocols/compatible-mode/v1"],
+      ["qwen-us", "https://dashscope-us.aliyuncs.com/api/v2/apps/protocols/compatible-mode/v1"],
     ] as const;
 
-    for (const [name, provider, baseUrl] of cases) {
-      const cfg = makeConfigWithRaw(name, {
-        provider,
-        model: "qwen3.7-max",
-        api_key: "sk-test",
-      });
-
-      expect(cfg.getModel(name).baseUrl).toBe(baseUrl);
+    for (const [provider, baseUrl] of cases) {
+      expect(makeConfig(provider, "qwen3.7-max").getModel(`${provider}:qwen3.7-max`).baseUrl)
+        .toBe(baseUrl);
     }
   });
 
   it("treats Kimi as Anthropic transport with non-encrypted thinking", () => {
-    const cfg = makeConfigWithRaw("kimiGlobal", {
-      provider: "kimi",
-      model: "kimi-k2.5",
-      api_key: "sk-test",
-    });
-
-    const model = cfg.getModel("kimiGlobal");
+    const model = makeConfig("kimi", "kimi-k2.5").getModel("kimi:kimi-k2.5");
     expect(model.transportProtocol).toBe("anthropic");
     expect(model.thinkingEncryption).toBe("none");
   });
 
   it("treats Qwen as Responses transport with non-encrypted thinking", () => {
-    const cfg = makeConfigWithRaw("qwenIntl", {
-      provider: "qwen-intl",
-      model: "qwen3.6-plus",
-      api_key: "sk-test",
-    });
-
-    const model = cfg.getModel("qwenIntl");
+    const model = makeConfig("qwen-intl", "qwen3.6-plus").getModel("qwen-intl:qwen3.6-plus");
     expect(model.transportProtocol).toBe("responses");
     expect(model.thinkingEncryption).toBe("none");
   });
 
   it("treats OpenRouter Claude models as chat transport with Anthropic-encrypted thinking", () => {
-    const cfg = makeConfigWithRaw("orClaude", {
-      provider: "openrouter",
-      model: "anthropic/claude-sonnet-4.6",
-      api_key: "sk-test",
-    });
-
-    const model = cfg.getModel("orClaude");
+    const model = makeConfig("openrouter", "anthropic/claude-sonnet-4.6")
+      .getModel("openrouter:anthropic/claude-sonnet-4.6");
     expect(model.transportProtocol).toBe("chat");
     expect(model.thinkingEncryption).toBe("anthropic");
   });
 
   it("treats OpenRouter GPT models as chat transport with OpenAI-encrypted thinking", () => {
-    const cfg = makeConfigWithRaw("orGpt", {
-      provider: "openrouter",
-      model: "openai/gpt-5.4",
-      api_key: "sk-test",
-    });
-
-    const model = cfg.getModel("orGpt");
+    const model = makeConfig("openrouter", "openai/gpt-5.4")
+      .getModel("openrouter:openai/gpt-5.4");
     expect(model.transportProtocol).toBe("chat");
     expect(model.thinkingEncryption).toBe("openai");
   });
 
   it("routes Copilot Claude models through Anthropic transport and encryption", () => {
-    const cfg = makeConfigWithRaw("copilotClaude", {
-      provider: "copilot",
-      model: "claude-sonnet-4.6",
-      api_key: "sk-test",
-    });
-
-    const model = cfg.getModel("copilotClaude");
+    const model = makeConfig("copilot", "claude-sonnet-4.6", "https://api.githubcopilot.com")
+      .getModel("copilot:claude-sonnet-4.6");
     expect(model.transportProtocol).toBe("anthropic");
     expect(model.thinkingEncryption).toBe("anthropic");
   });
 
   it("routes Copilot GPT models through Responses transport and OpenAI encryption", () => {
-    const cfg = makeConfigWithRaw("copilotGpt", {
-      provider: "copilot",
-      model: "gpt-5.4",
-      api_key: "sk-test",
-    });
-
-    const model = cfg.getModel("copilotGpt");
+    const model = makeConfig("copilot", "gpt-5.4", "https://api.githubcopilot.com")
+      .getModel("copilot:gpt-5.4");
     expect(model.transportProtocol).toBe("responses");
     expect(model.thinkingEncryption).toBe("openai");
+  });
+
+  it("projects provider extra and per-model sampling fields", () => {
+    const config = new Config({
+      providers: {
+        deepseek: {
+          base_url: "https://relay.example/v1",
+          api_key: "sk-test",
+          extra: { reasoning_split: true },
+          models: [{
+            id: "deepseek-chat",
+            context_length: 128_000,
+            max_output_tokens: 8_000,
+            thinking_budget: 4_000,
+          }],
+        },
+      },
+    });
+
+    const model = config.getModel("deepseek:deepseek-chat");
+    expect(model.temperature).toBe(0);
+    expect(model.maxTokens).toBe(8_000);
+    expect(model.thinkingBudget).toBe(4_000);
+    expect(model.extra).toEqual({ reasoning_split: true });
+  });
+
+  it("prefers api_key_env over base_url and falls back to local for keyless local servers", () => {
+    vi.stubEnv("RELAY_KEY", "sk-relay");
+    try {
+      const config = new Config({
+        providers: {
+          deepseek: {
+            base_url: "https://relay.example/v1",
+            api_key_env: "RELAY_KEY",
+            models: [{ id: "relay-model", context_length: 128_000 }],
+          },
+          lmstudio: {
+            base_url: "http://localhost:1234/v1",
+            models: [{ id: "qwen3.5-9b", context_length: 128_000 }],
+          },
+        },
+      });
+
+      expect(config.getModel("deepseek:relay-model").apiKey).toBe("sk-relay");
+      expect(config.getModel("deepseek:relay-model").apiKeyRaw).toBe("${RELAY_KEY}");
+      expect(config.getModel("lmstudio:qwen3.5-9b").apiKey).toBe("local");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

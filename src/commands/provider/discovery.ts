@@ -7,7 +7,6 @@ import { loadGlobalSettings } from "../../config/settings/io.js";
 import { fetchModelsFromServer } from "../../models/discovery.js";
 
 import { findProviderPreset } from "../../providers/presets.js";
-import { runtimeModelName } from "../../models/selection.js";
 
 import { persistModelSelection, promptThinkingLevel } from "../model/persistence.js";
 import { normalizeEndpointUrl } from "./endpoint.js";
@@ -112,39 +111,27 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
     }
   }
 
-  // 在配置中注册模型
+  // 在配置中注册模型，并写入 settings.json 供重启后继续使用。
   const config = session.config;
-  const rtName = runtimeModelName(providerId, modelChoice);
-  config.upsertModelRaw(rtName, {
-    provider: providerId,
-    model: modelChoice,
-    api_key: apiKey,
+  const selectionName = `${providerId}:${modelChoice}`;
+  const existing = loadGlobalSettings(ctx.swarmflowHomeDir);
+  const providerEntry: ProviderEntry = {
+    ...(existing.providers?.[providerId] ?? {}),
     base_url: baseUrl,
-    context_length: contextLength,
-    supports_web_search: false,
-  });
-
-  // 将本地 provider 配置写入 settings.json，使其在重启后仍然有效。
-  {
-    const existing = loadGlobalSettings(ctx.swarmflowHomeDir);
-    const providerEntry: ProviderEntry = {
-      base_url: baseUrl,
-      model: modelChoice,
-      context_length: contextLength,
-    };
-    if (apiKey !== "local") providerEntry.api_key = apiKey;
-    persistSettingsPatch({
-      providers: {
-        ...(existing.providers ?? {}),
-        [providerId]: providerEntry,
-      },
-    }, ctx.swarmflowHomeDir);
-  }
+    models: [
+      ...((existing.providers?.[providerId]?.models ?? []).filter((m) => m.id !== modelChoice)),
+      { id: modelChoice, context_length: contextLength ?? 32_768, web_search: false },
+    ],
+  };
+  if (apiKey !== "local") providerEntry.api_key = apiKey;
+  const nextProviders = { ...(existing.providers ?? {}), [providerId]: providerEntry };
+  persistSettingsPatch({ providers: nextProviders }, ctx.swarmflowHomeDir);
+  config?.updateSettings?.({ providers: nextProviders });
 
   // 切换到新的模型。
-  session.switchModel(rtName);
+  session.switchModel(selectionName);
   session.setPersistedModelSelection?.({
-    modelConfigName: rtName,
+    modelConfigName: selectionName,
     modelProvider: providerId,
     modelSelectionKey: modelChoice,
     modelId: modelChoice,

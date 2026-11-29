@@ -23,13 +23,14 @@ const TEMPLATE_ROOT = join(process.cwd(), "prompts", "templates");
 const ROOT_ROLES = new Set(["queen"]);
 
 function makeConfig(): Config {
-  const config = new Config({});
-  config.upsertModelRaw("test-model", {
-    provider: "openai",
-    model: "gpt-test",
-    api_key: "test-key",
+  return new Config({
+    providers: {
+      openai: {
+        api_key: "test-key",
+        models: [{ id: "gpt-test", context_length: 128_000 }],
+      },
+    },
   });
-  return config;
 }
 
 /** 工具清单以 ### 标题和 `tool(...)` 签名为准，避免把普通参数名当成工具。 */
@@ -63,7 +64,7 @@ describe("prompt tool registry consistency", () => {
       undefined,
       undefined,
       undefined,
-      "test-model",
+      "openai:gpt-test",
     );
     const capabilities = ROOT_ROLES.has(role)
       ? ROOT_SESSION_CAPABILITIES

@@ -13,13 +13,14 @@ function makeTempDir(prefix: string): string {
 }
 
 function makeConfig(): Config {
-  const cfg = new Config({});
-  cfg.upsertModelRaw("test-model", {
-    provider: "openai",
-    model: "gpt-5.2",
-    api_key: "dummy-key",
+  return new Config({
+    providers: {
+      openai: {
+        api_key: "dummy-key",
+        models: [{ id: "gpt-5.2", context_length: 128_000 }],
+      },
+    },
   });
-  return cfg;
 }
 
 describe("template type validation", () => {
@@ -70,7 +71,7 @@ describe("template type validation", () => {
       undefined,
       undefined,
       undefined,
-      "test-model",
+      "openai:gpt-5.2",
     );
     const names = (role: string) => new Set((templates[role]?.tools ?? []).map((tool) => tool.name));
     expect(names("queen")).not.toContain("bash");
@@ -95,7 +96,7 @@ describe("template type validation", () => {
       undefined,
       undefined,
       undefined,
-      "test-model",
+      "openai:gpt-5.2",
     );
     for (const role of ["worker", "scout", "reviewer"]) {
       expect(templates[role]?.systemPrompt, role).toContain("{SHELL_NOTES}");
@@ -115,7 +116,7 @@ describe("template type validation", () => {
       undefined,
       undefined,
       undefined,
-      "test-model",
+      "openai:gpt-5.2",
     );
 
     expect(templates.queen?.systemPrompt).toContain("final technical decision");
@@ -169,7 +170,7 @@ describe("template type validation", () => {
       undefined,
       undefined,
       undefined,
-      "test-model",
+      "openai:gpt-5.2",
     );
     const worker = templates.worker?.systemPrompt ?? "";
     expect(worker).toContain("Start from the packet");
@@ -293,15 +294,21 @@ describe("template type validation", () => {
         ].join("\n"),
         "utf-8",
       );
-      const cfg = makeConfig();
-      cfg.upsertModelRaw("fallback-model", {
-        provider: "deepseek",
-        model: "deepseek-chat",
-        api_key: "fallback-key",
+      const cfg = new Config({
+        providers: {
+          openai: {
+            api_key: "dummy-key",
+            models: [{ id: "gpt-5.2", context_length: 128_000 }],
+          },
+          deepseek: {
+            api_key: "fallback-key",
+            models: [{ id: "deepseek-chat", context_length: 128_000 }],
+          },
+        },
       });
 
-      const agent = loadTemplate(dir, cfg, undefined, undefined, undefined, "fallback-model");
-      expect(agent.modelConfig.name).toBe("fallback-model");
+      const agent = loadTemplate(dir, cfg, undefined, undefined, undefined, "deepseek:deepseek-chat");
+      expect(agent.modelConfig.name).toBe("deepseek:deepseek-chat");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -315,7 +322,7 @@ describe("template type validation", () => {
         [
           "type: agent",
           "name: explicit-template",
-          "model: test-model",
+          "model: 'openai:gpt-5.2'",
           "system_prompt: hello",
           "tool_tier: read_only",
           "max_tool_rounds: 100",
@@ -323,15 +330,21 @@ describe("template type validation", () => {
         ].join("\n"),
         "utf-8",
       );
-      const cfg = makeConfig();
-      cfg.upsertModelRaw("fallback-model", {
-        provider: "deepseek",
-        model: "deepseek-chat",
-        api_key: "fallback-key",
+      const cfg = new Config({
+        providers: {
+          openai: {
+            api_key: "dummy-key",
+            models: [{ id: "gpt-5.2", context_length: 128_000 }],
+          },
+          deepseek: {
+            api_key: "fallback-key",
+            models: [{ id: "deepseek-chat", context_length: 128_000 }],
+          },
+        },
       });
 
-      const agent = loadTemplate(dir, cfg, undefined, undefined, undefined, "fallback-model");
-      expect(agent.modelConfig.name).toBe("test-model");
+      const agent = loadTemplate(dir, cfg, undefined, undefined, undefined, "deepseek:deepseek-chat");
+      expect(agent.modelConfig.name).toBe("openai:gpt-5.2");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

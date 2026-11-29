@@ -14,18 +14,17 @@ const ACTIVE_MODEL = "gpt-5.4";
 const OTHER_MODEL = "gpt-5-mini";
 
 function makeConfig(): Config {
-  const config = new Config({});
-  config.upsertModelRaw(`${PROVIDER}:${ACTIVE_MODEL}`, {
-    provider: PROVIDER,
-    model: ACTIVE_MODEL,
-    api_key: "sk-test-active",
+  return new Config({
+    providers: {
+      [PROVIDER]: {
+        api_key: "sk-test-active",
+        models: [
+          { id: ACTIVE_MODEL, context_length: 128_000 },
+          { id: OTHER_MODEL, context_length: 128_000 },
+        ],
+      },
+    },
   });
-  config.upsertModelRaw(`${PROVIDER}:${OTHER_MODEL}`, {
-    provider: PROVIDER,
-    model: OTHER_MODEL,
-    api_key: "sk-test-other",
-  });
-  return config;
 }
 
 function makeSessionView(opts: {
@@ -69,16 +68,6 @@ describe("model picker current marker", () => {
     expect(currentLeafValues(nodes)).toEqual([`${PROVIDER}:${ACTIVE_MODEL}`]);
   });
 
-  it("marks the leaf whose runtime config name matches a provider:model target", () => {
-    // `openai` + `gpt-5.4` 经临时解析后的配置名；与 `openai:gpt-5.4` 不同形，
-    // 走的是 isCurrentSelection 的第二条判定。
-    const nodes = buildModelPickerTree({
-      session: makeSessionView({ currentModelConfigName: "runtime-openai-gpt-5-4" }),
-    });
-
-    expect(currentLeafValues(nodes)).toEqual([`${PROVIDER}:${ACTIVE_MODEL}`]);
-  });
-
   it("marks the leaf the primary agent is actually running when no config name matches", () => {
     const nodes = buildModelPickerTree({
       session: makeSessionView({
@@ -114,16 +103,17 @@ describe("model picker current marker", () => {
 
   it("marks only the running leaf when two providers expose the same model id", () => {
     const shared = "shared-reasoner";
-    const config = new Config({});
-    config.upsertModelRaw(`${PROVIDER}:${shared}`, {
-      provider: PROVIDER,
-      model: shared,
-      api_key: "sk-test-a",
-    });
-    config.upsertModelRaw(`anthropic:${shared}`, {
-      provider: "anthropic",
-      model: shared,
-      api_key: "sk-test-b",
+    const config = new Config({
+      providers: {
+        [PROVIDER]: {
+          api_key: "sk-test-a",
+          models: [{ id: shared, context_length: 128_000 }],
+        },
+        anthropic: {
+          api_key: "sk-test-b",
+          models: [{ id: shared, context_length: 128_000 }],
+        },
+      },
     });
 
     const nodes = buildModelPickerTree({

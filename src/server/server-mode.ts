@@ -1,4 +1,4 @@
-﻿/**
+/**
  * `swarmflow --server` 运行时：引导一个 Session 并通过 stdio 提供 NDJSON JSON-RPC
  * 服务。
  *
@@ -30,7 +30,7 @@ import { loadTemplates } from "../prompts/templates.js";
 import { ensureBuiltinSkills, loadSkillsMulti } from "../skills/loader.js";
 import { ensureGlobalMemoryFile } from "../prompts/assembler.js";
 import { SessionStore } from "../config/session-store.js";
-import { loadGlobalSettings, loadLocalSettings, mergeSettings, parseSettingsOverrides, settingsToConfigInputs } from "../config/settings/io.js";
+import { loadGlobalSettings, loadLocalSettings, mergeSettings, parseSettingsOverrides } from "../config/settings/io.js";
 import { loadDotenv } from "../lifecycle/dotenv.js";
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
 import type { PersistedModelSelection } from "../models/selection.js";
@@ -39,7 +39,6 @@ import {
   resolveStartupModelSelection,
   resolveTemplateFallbackModel,
 } from "../models/startup-selection.js";
-import { hasAnyManagedCredential } from "../config/managed-provider-credentials.js";
 
 export interface ServerModeOptions {
   readonly workDir: string;
@@ -116,11 +115,8 @@ export async function runServerMode(opts: ServerModeOptions): Promise<void> {
   let settings = mergeSettings(globalSettings, localSettings);
   settings = mergeSettings(settings, parseSettingsOverrides(opts.configOverrides ?? []));
 
-  const { providerEnvVars, providerModels, localProviders, mcpServers } = settingsToConfigInputs(settings);
-  const hasProviders =
-    Object.keys(providerEnvVars).length > 0
-    || Object.keys(localProviders).length > 0
-    || hasAnyManagedCredential();
+  const config = new Config(settings);
+  const hasProviders = config.hasConfiguredProvider;
 
   if (!hasProviders) {
     // 未配置提供者 — 进入 init 模式而不是抛出异常。
@@ -147,15 +143,6 @@ export async function runServerMode(opts: ServerModeOptions): Promise<void> {
   const paths = resolveAssetPaths({
     templatesFlag: opts.templates,
     projectPath,
-  });
-
-  const config = new Config({
-    providerEnvVars,
-    providerModels,
-    localProviders,
-    mcpServers,
-    subAgentInheritMcp: settings.sub_agent_inherit_mcp,
-    subAgentInheritHooks: settings.sub_agent_inherit_hooks,
   });
 
   // 新会话的模型/思考深度必须在模板实例化前确定，唯一数据源是 settings.json：

@@ -273,7 +273,8 @@ describe("/model command", () => {
       config: {
         modelNames: [],
         listModelEntries: () => [],
-        upsertModelRaw: vi.fn(),
+        settings: { providers: {} },
+        updateSettings: vi.fn(),
       },
       primaryAgent: { modelConfig: { name: "active", provider: "openai", model: "gpt-5.4" } },
       switchModel,
@@ -287,7 +288,7 @@ describe("/model command", () => {
       const providerSettings = JSON.parse(readFileSync(join(tempHome, "settings.json"), "utf8"));
       expect(providerSettings.providers.anthropic.models).toContainEqual(expect.objectContaining({ id: "claude-sonnet-4-6-1m" }));
       expect(save).toHaveBeenCalledWith(expect.objectContaining({
-        roles: { queen: expect.objectContaining({ config_name: "runtime-anthropic-claude-sonnet-4-6-1m" }) },
+        roles: { queen: expect.objectContaining({ config_name: "anthropic:claude-sonnet-4-6-1m" }) },
       }));
       expect(switchModel).not.toHaveBeenCalled();
       expect(setPersistedModelSelection).not.toHaveBeenCalled();
@@ -563,9 +564,7 @@ describe("/model command", () => {
     const cmd = registry.lookup("/model");
     expect(cmd?.options).toBeTruthy();
 
-    const config = new Config({
-      providerEnvVars: { openai: "OPENAI_API_KEY" },
-    });
+    const config = new Config({});
     const session = {
       config,
       primaryAgent: {
@@ -837,7 +836,7 @@ describe("/model command", () => {
       const cmd = registry.lookup("/model");
       expect(cmd).toBeTruthy();
 
-      const upsertModelRaw = vi.fn();
+      const updateSettings = vi.fn();
       const switchModel = vi.fn();
       const resetForNewSession = vi.fn();
       const promptSelect = vi.fn(async () => "import:GLM_CODE_API_KEY");
@@ -846,7 +845,8 @@ describe("/model command", () => {
         config: {
           modelNames: [],
           listModelEntries: () => [],
-          upsertModelRaw,
+          settings: { providers: {} },
+          updateSettings,
         },
         switchModel: (name: string) => {
           switchModel(name);
@@ -884,15 +884,15 @@ describe("/model command", () => {
       expect(readFileSync(join(swarmflowHome, ".env"), "utf-8")).toContain(
         "SWARMFLOW_GLM_CODE_API_KEY=glm-code-detected",
       );
-      expect(upsertModelRaw).toHaveBeenCalledWith(
-        "runtime-glm-code-glm-5",
-        expect.objectContaining({
-          provider: "glm-code",
-          model: "glm-5",
-          api_key: "${SWARMFLOW_GLM_CODE_API_KEY}",
-        }),
-      );
-      expect(switchModel).toHaveBeenCalledWith("runtime-glm-code-glm-5");
+      expect(updateSettings).toHaveBeenCalledWith({
+        providers: {
+          "glm-code": {
+            api_key: "${SWARMFLOW_GLM_CODE_API_KEY}",
+            models: [{ id: "glm-5", context_length: 128_000, web_search: false }],
+          },
+        },
+      });
+      expect(switchModel).toHaveBeenCalledWith("glm-code:glm-5");
       expect(resetForNewSession).not.toHaveBeenCalled();
     } finally {
       rmSync(tempHome, { recursive: true, force: true });
@@ -904,14 +904,15 @@ describe("/model command", () => {
     const cmd = registry.lookup("/model");
     expect(cmd).toBeTruthy();
 
-    const upsertModelRaw = vi.fn();
+    const updateSettings = vi.fn();
     const switchModel = vi.fn();
     const resetForNewSession = vi.fn();
     const session = {
       config: {
         modelNames: [],
         listModelEntries: () => [],
-        upsertModelRaw,
+        settings: { providers: {} },
+        updateSettings,
       },
       switchModel: (name: string) => {
         switchModel(name);
@@ -940,7 +941,7 @@ describe("/model command", () => {
 
     const rendered = (ctx.showMessage as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as string;
     expect(rendered).toContain("Inline API keys in `/model` are no longer supported.");
-    expect(upsertModelRaw).not.toHaveBeenCalled();
+    expect(updateSettings).not.toHaveBeenCalled();
     expect(switchModel).not.toHaveBeenCalled();
     expect(resetForNewSession).not.toHaveBeenCalled();
   });
@@ -959,8 +960,7 @@ describe("/model command", () => {
         glm: { api_key_env: "GLM_API_KEY" },
         lmstudio: {
           base_url: "http://localhost:1234/v1",
-          model: "qwen/qwen3.5-9b",
-          context_length: 260000,
+          models: [{ id: "qwen/qwen3.5-9b", context_length: 260000 }],
         },
       },
       context_budget_percent: 75,
@@ -974,7 +974,8 @@ describe("/model command", () => {
         config: {
           modelNames: [],
           listModelEntries: () => [],
-          upsertModelRaw: vi.fn(),
+          settings: { providers: {} },
+          updateSettings: vi.fn(),
         },
         switchModel: (name: string) => {
           switchModel(name);
@@ -989,7 +990,7 @@ describe("/model command", () => {
         setPersistedModelSelection: vi.fn(),
         getGlobalPreferences: () => ({
           version: 1,
-          modelConfigName: "runtime-glm-code-glm-5",
+          modelConfigName: "glm-code:glm-5",
           modelProvider: "glm-code",
           modelSelectionKey: "glm-5",
           modelId: "glm-5",
@@ -1023,7 +1024,7 @@ describe("/model command", () => {
           "glm-code": {
             api_key_env: "SWARMFLOW_GLM_CODE_API_KEY",
             currentModel: {
-              configName: "runtime-glm-code-glm-5",
+              configName: "glm-code:glm-5",
               model: "glm-5",
               thinkingDepth: "default",
             },
@@ -1031,8 +1032,7 @@ describe("/model command", () => {
           },
           lmstudio: {
             base_url: "http://localhost:1234/v1",
-            model: "qwen/qwen3.5-9b",
-            context_length: 260000,
+            models: [{ id: "qwen/qwen3.5-9b", context_length: 260000 }],
           },
         },
         context_budget_percent: 75,
@@ -1052,14 +1052,15 @@ describe("/model command", () => {
     const cmd = registry.lookup("/model");
     expect(cmd).toBeTruthy();
 
-    const upsertModelRaw = vi.fn();
+    const updateSettings = vi.fn();
     const switchModel = vi.fn();
     const resetForNewSession = vi.fn();
     const session = {
       config: {
         modelNames: [],
         listModelEntries: () => [],
-        upsertModelRaw,
+        settings: { providers: {} },
+        updateSettings,
       },
       switchModel: (name: string) => {
         switchModel(name);
@@ -1086,15 +1087,15 @@ describe("/model command", () => {
       const ctx = makeContext(registry, session);
     await cmd!.handler(ctx, "anthropic:claude-sonnet-4-6-1m");
 
-    expect(upsertModelRaw).toHaveBeenCalledWith(
-      "runtime-anthropic-claude-sonnet-4-6-1m",
-      expect.objectContaining({
-        provider: "anthropic",
-        model: "claude-sonnet-4-6-1m",
-        api_key: "${ANTHROPIC_API_KEY}",
-      }),
-    );
-    expect(switchModel).toHaveBeenCalledWith("runtime-anthropic-claude-sonnet-4-6-1m");
+    expect(updateSettings).toHaveBeenCalledWith({
+      providers: {
+        anthropic: {
+          api_key: "${ANTHROPIC_API_KEY}",
+          models: [{ id: "claude-sonnet-4-6-1m", context_length: 128_000, web_search: false }],
+        },
+      },
+    });
+    expect(switchModel).toHaveBeenCalledWith("anthropic:claude-sonnet-4-6-1m");
     expect(resetForNewSession).not.toHaveBeenCalled();
   });
 
@@ -1103,7 +1104,7 @@ describe("/model command", () => {
     const cmd = registry.lookup("/model");
     expect(cmd).toBeTruthy();
 
-    const upsertModelRaw = vi.fn();
+    const updateSettings = vi.fn();
     const switchModel = vi.fn();
     const resetForNewSession = vi.fn();
     const session = {
@@ -1118,7 +1119,8 @@ describe("/model command", () => {
             hasResolvedApiKey: true,
           },
         ]),
-        upsertModelRaw,
+        settings: { providers: {} },
+        updateSettings,
       },
       switchModel: (name: string) => {
         switchModel(name);
@@ -1145,15 +1147,15 @@ describe("/model command", () => {
     const ctx = makeContext(registry, session);
     await cmd!.handler(ctx, "openai:gpt-5.2-codex");
 
-    expect(upsertModelRaw).toHaveBeenCalledWith(
-      "runtime-openai-gpt-5-2-codex",
-      expect.objectContaining({
-        provider: "openai",
-        model: "gpt-5.2-codex",
-        api_key: "${OPENAI_API_KEY}",
-      }),
-    );
-    expect(switchModel).toHaveBeenCalledWith("runtime-openai-gpt-5-2-codex");
+    expect(updateSettings).toHaveBeenCalledWith({
+      providers: {
+        openai: {
+          api_key: "${OPENAI_API_KEY}",
+          models: [{ id: "gpt-5.2-codex", context_length: 128_000, web_search: false }],
+        },
+      },
+    });
+    expect(switchModel).toHaveBeenCalledWith("openai:gpt-5.2-codex");
     expect(resetForNewSession).not.toHaveBeenCalled();
   });
 
@@ -1163,14 +1165,15 @@ describe("/model command", () => {
     const cmd = registry.lookup("/model");
     expect(cmd).toBeTruthy();
 
-    const upsertModelRaw = vi.fn();
+    const updateSettings = vi.fn();
     const switchModel = vi.fn();
     const resetForNewSession = vi.fn();
     const session = {
       config: {
         modelNames: [],
         listModelEntries: () => [],
-        upsertModelRaw,
+        settings: { providers: {} },
+        updateSettings,
       },
       switchModel: (name: string) => {
         switchModel(name);
@@ -1197,15 +1200,15 @@ describe("/model command", () => {
     const ctx = makeContext(registry, session);
     await cmd!.handler(ctx, "openrouter:anthropic/claude-sonnet-4-6");
 
-    expect(upsertModelRaw).toHaveBeenCalledWith(
-      "runtime-openrouter-anthropic-claude-sonnet-4-6",
-      expect.objectContaining({
-        provider: "openrouter",
-        model: "anthropic/claude-sonnet-4-6",
-        api_key: "${OPENROUTER_API_KEY}",
-      }),
-    );
-    expect(switchModel).toHaveBeenCalledWith("runtime-openrouter-anthropic-claude-sonnet-4-6");
+    expect(updateSettings).toHaveBeenCalledWith({
+      providers: {
+        openrouter: {
+          api_key: "${OPENROUTER_API_KEY}",
+          models: [{ id: "anthropic/claude-sonnet-4-6", context_length: 128_000, web_search: false }],
+        },
+      },
+    });
+    expect(switchModel).toHaveBeenCalledWith("openrouter:anthropic/claude-sonnet-4-6");
     expect(resetForNewSession).not.toHaveBeenCalled();
   });
 });

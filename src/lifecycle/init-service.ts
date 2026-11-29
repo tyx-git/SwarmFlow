@@ -1,4 +1,4 @@
-﻿/**
+/**
  * InitService — 初始化向导的纯逻辑层。
  *
  * 提供初始化向导所需的所有数据查询和配置操作，
@@ -26,7 +26,7 @@ import {
 } from "../config/managed-provider-credentials.js";
 import { Config } from "../config/loader.js";
 import type { ModelPickerSessionView } from "../session/contract.js";
-import { getThinkingLevels, getSubAgentThinkingLevels, runtimeTransportProtocol } from "../config/model-capabilities.js";
+import { getThinkingLevels, getSubAgentThinkingLevels } from "../config/model-capabilities.js";
 import { buildModelPickerTree } from "../models/picker/model-tree.js";
 import { labelModelPickerNode } from "../models/picker/labels.js";
 import type { ModelPickerTreeNode } from "../models/picker/types.js";
@@ -139,8 +139,7 @@ export class InitService {
   ): void {
     const entry: ProviderEntry = {
       base_url: normalizeEndpointUrl(baseUrl, "openai-chat").baseUrl,
-      model: modelId,
-      context_length: contextLength,
+      models: [{ id: modelId, context_length: contextLength ?? 32_768 }],
     };
     if (apiKey && apiKey !== "local") entry.api_key = apiKey;
     this.configuredProviders.set(providerId, entry);
@@ -297,36 +296,7 @@ export class InitService {
   }
 
   private createPickerSession(currentSelection?: ModelSelection): ModelPickerSessionView {
-    const config = new Config({});
-
-    for (const [providerId, entry] of this.configuredProviders) {
-      const models = entry.models?.length
-        ? entry.models
-        : entry.model
-          ? [{ id: entry.model, context_length: entry.context_length ?? 128_000 }]
-          : [];
-      const placeholderKey = entry.api_key_env
-        ? `\${${entry.api_key_env}}`
-        :
-        providerId === "openai-codex"
-          ? "oauth:openai-codex"
-          : providerId === "copilot"
-            ? "oauth:copilot"
-            : entry.api_key ?? "wizard-configured";
-      for (const model of models) {
-        config.upsertModelRaw(`${providerId}:${model.id}`, {
-          provider: providerId,
-          model: model.id,
-          api_key: placeholderKey,
-          ...(entry.base_url ? { base_url: entry.base_url } : {}),
-          ...(entry.protocol ? { transport_protocol: runtimeTransportProtocol(entry.protocol) ?? "chat" } : {}),
-          context_length: model.context_length,
-          ...(model.max_output_tokens ? { max_tokens: model.max_output_tokens } : {}),
-          supports_multimodal: model.multimodal ?? false,
-          supports_web_search: model.web_search ?? false,
-        });
-      }
-    }
+    const config = new Config({ providers: Object.fromEntries(this.configuredProviders) });
 
     let currentModelConfig: { provider?: string; model?: string } | undefined;
     if (currentSelection) {

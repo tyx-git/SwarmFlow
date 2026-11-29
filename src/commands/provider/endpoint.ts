@@ -1,9 +1,5 @@
 /** 端点 URL 规范化、连通性测试与自定义模型条目注册。 */
 
-import type { CustomModelEntry } from "../../config/settings/types.js";
-
-import { runtimeTransportProtocol } from "../../config/model-capabilities.js";
-
 import { type UiText } from "../../ui/text.js";
 
 import { type StoredProviderProtocol, storedProtocolFromWire, wireProtocolFromStored } from "./protocol.js";
@@ -111,20 +107,4 @@ export async function testEndpoint(baseUrl: string, apiKey: string | undefined, 
       }),
     };
   }
-}
-
-/* 将一个自定义模型注册到活动运行时配置中。 */
-export function registerCustomModel(config: any, providerId: string, baseUrl: string, protocol: string, apiKeyRef: string, m: CustomModelEntry): void {
-  config.upsertModelRaw(`${providerId}:${m.id}`, {
-    provider: providerId,
-    model: m.id,
-    custom: true,
-    api_key: apiKeyRef,
-    base_url: baseUrl,
-    context_length: m.context_length,
-    transport_protocol: runtimeTransportProtocol(protocol) ?? "chat",
-    supports_multimodal: m.multimodal ?? false,
-    supports_web_search: false,
-    ...(m.max_output_tokens ? { max_tokens: m.max_output_tokens } : {}),
-  });
 }

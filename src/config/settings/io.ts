@@ -6,8 +6,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { getSwarmflowHomeDir } from "../home-dir.js";
 import { parseJsonc } from "../../lib/jsonc.js";
-import type { MCPServerConfig } from "../types.js";
-import type { LocalModelEntry, LocalProviderConfig, SwarmflowSettings } from "./types.js";
+import type { SwarmflowSettings } from "./types.js";
 
 /** 设置文件名 */
 const SETTINGS_FILE = "settings.json";
@@ -82,6 +81,7 @@ export function mergeSettings(global: SwarmflowSettings, local: SwarmflowSetting
   if (local.accent_color !== undefined) merged.accent_color = local.accent_color;
   if (local.theme_mode !== undefined) merged.theme_mode = local.theme_mode;
   if (local.ui_language !== undefined) merged.ui_language = local.ui_language;
+  if (local.diff_display !== undefined) merged.diff_display = local.diff_display;
   if (local.permission_mode !== undefined) merged.permission_mode = local.permission_mode;
   if (local.sub_agent_inherit_mcp !== undefined) merged.sub_agent_inherit_mcp = local.sub_agent_inherit_mcp;
   if (local.sub_agent_inherit_hooks !== undefined) merged.sub_agent_inherit_hooks = local.sub_agent_inherit_hooks;
@@ -91,6 +91,8 @@ export function mergeSettings(global: SwarmflowSettings, local: SwarmflowSetting
 
   // 数组——本地替换
   if (local.disabled_skills !== undefined) merged.disabled_skills = local.disabled_skills;
+
+  if (local.diagnostics !== undefined) merged.diagnostics = local.diagnostics;
 
   // 对象——按键合并
   if (local.mcp_servers) {
@@ -162,6 +164,7 @@ export function saveSettings(settings: SwarmflowSettings, filePath: string): voi
   if (settings.fork_inherit_prompt_cache_key !== undefined) {
     clean.fork_inherit_prompt_cache_key = settings.fork_inherit_prompt_cache_key;
   }
+  if (settings.diagnostics !== undefined) clean.diagnostics = settings.diagnostics;
   writeFileSync(tmp, JSON.stringify(clean, null, 2));
   renameSync(tmp, filePath);
 }
@@ -209,103 +212,3 @@ export function globalSettingsPath(homeDir?: string): string {
   return join(homeDir ?? getSwarmflowHomeDir(), SETTINGS_FILE);
 }
 
-/** 获取项目本地 settings.json 路径 */
-export function localSettingsPath(projectPath: string): string {
-  return join(projectPath, ".swarmflow", SETTINGS_FILE);
-}
-
-/**
- * 将 SwarmflowSettings 的 providers + mcp_servers 转换为
- * Config 和 MCPClientManager 期望的格式。
- */
-export function settingsToConfigInputs(settings: SwarmflowSettings): {
-  providerEnvVars: Record<string, string>;
-  /** 云端提供商的用户模型目录；模型不会从程序内置注册表注入。 */
-  providerModels: Record<string, LocalModelEntry[]>;
-  localProviders: Record<string, LocalProviderConfig>;
-  mcpServers: MCPServerConfig[];
-} {
-  const providerEnvVars: Record<string, string> = {};
-  const providerModels: Record<string, LocalModelEntry[]> = {};
-  const localProviders: Record<string, LocalProviderConfig> = {};
-
-  if (settings.providers) {
-    for (const [id, entry] of Object.entries(settings.providers)) {
-      if (entry.api_key_env || (!entry.base_url && (entry.models?.length || entry.currentModel?.model))) {
-        // 无 base_url 的条目属于内置 provider；凭据可来自 API key、托管槽或 OAuth 登录。
-        if (entry.api_key_env) providerEnvVars[id] = entry.api_key_env;
-        if (entry.models?.length || entry.currentModel?.model) {
-          const models: LocalModelEntry[] = (entry.models ?? []).map((m) => ({
-            id: m.id,
-            contextLength: m.context_length ?? 128_000,
-            maxOutputTokens: m.max_output_tokens,
-            multimodal: m.multimodal,
-            webSearch: m.web_search,
-          }));
-          if (entry.currentModel?.model && !models.some((m) => m.id === entry.currentModel?.model)) {
-            models.push({ id: entry.currentModel.model, contextLength: 128_000 });
-          }
-          providerModels[id] = models;
-        }
-      } else if (entry.base_url && (entry.models?.length || entry.model || entry.currentModel?.model)) {
-        // 自定义/本地提供商：优先使用 models[]；回退到旧版单模型。
-        const models: LocalModelEntry[] = entry.models?.length
-          ? entry.models.map((m) => ({
-              id: m.id,
-              contextLength: m.context_length ?? 128_000,
-              maxOutputTokens: m.max_output_tokens,
-              multimodal: m.multimodal,
-              webSearch: m.web_search,
-            }))
-            : [{
-                id: entry.model ?? entry.currentModel!.model,
-                contextLength: entry.context_length ?? 128_000,
-              }];
-        if (entry.currentModel?.model && !models.some((m) => m.id === entry.currentModel?.model)) {
-          models.push({ id: entry.currentModel.model, contextLength: 128_000 });
-        }
-        localProviders[id] = {
-          baseUrl: entry.base_url,
-          custom: entry.custom,
-          protocol: entry.protocol ?? "openai-chat",
-          apiKey: entry.api_key,
-          label: entry.label,
-          models,
-        };
-      }
-    }
-  }
-
-  const mcpServers: MCPServerConfig[] = [];
-  if (settings.mcp_servers) {
-    for (const [name, cfg] of Object.entries(settings.mcp_servers)) {
-      if (!cfg || typeof cfg !== "object") continue;
-      if (cfg.disabled) continue;
-      const env: Record<string, string> = {};
-      if (cfg.env) {
-        for (const [k, v] of Object.entries(cfg.env)) {
-          // 解析 ${ENV_VAR} 引用
-          if (typeof v === "string" && v.startsWith("${") && v.endsWith("}")) {
-            const envName = v.slice(2, -1);
-            const resolved = process.env[envName];
-            if (resolved !== undefined) env[k] = resolved;
-          } else {
-            env[k] = v;
-          }
-        }
-      }
-      mcpServers.push({
-        name,
-        transport: cfg.transport ?? "stdio",
-        command: cfg.command ?? "",
-        args: cfg.args ?? [],
-        url: cfg.url ?? "",
-        env,
-        envAllowlist: cfg.env_allowlist,
-        sensitiveTools: cfg.sensitive_tools,
-      });
-    }
-  }
-
-  return { providerEnvVars, providerModels, localProviders, mcpServers };
-}

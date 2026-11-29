@@ -1,4 +1,4 @@
-﻿import {
+import {
   findProviderPreset,
 } from "../providers/presets.js";
 import {
@@ -76,7 +76,6 @@ function humanizeUnknownModel(model: string): string {
   const normalized = normalizeModelId(model).trim();
 
   const words = normalized
-    .replace(/^runtime-/i, "")
     .replace(/^openrouter-/i, "")
     .split(/[-_]+/)
     .filter(Boolean)

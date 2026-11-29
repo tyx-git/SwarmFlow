@@ -47,21 +47,20 @@ export interface ModelConfig {
   sealedSchema: SealedSchema | null;
   /** 未在已知字段中定义的额外配置项 */
   extra: Record<string, unknown>;
+  /** 选择器中显示的名称（自定义提供商） */
+  label?: string;
+  /** 原始 API 密钥值（可能包含 ${ENV} 引用） */
+  apiKeyRaw?: string;
 }
 
 /** 模型配置的简化条目——用于 UI 展示，不解析 API 密钥 */
-export interface ModelConfigEntry {
-  /** 模型配置名称 */
-  name: string;
-  /** 服务提供商 */
-  provider: string;
-  /** 模型 ID */
-  model: string;
-  /** 原始 API 密钥值（可能包含 ${ENV} 引用） */
-  apiKeyRaw: string;
+export type ModelConfigEntry = Pick<
+  ModelConfig,
+  "name" | "provider" | "model" | "label" | "apiKeyRaw"
+> & {
   /** 该 API 密钥是否可以成功解析（环境变量已设置或 OAuth 令牌存在） */
   hasResolvedApiKey: boolean;
-}
+};
 
 /** MCP 服务器配置——定义如何连接和与 MCP 服务器通信 */
 export interface MCPServerConfig {

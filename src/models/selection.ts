@@ -5,8 +5,6 @@
  * 以及思考级别的验证。
  */
 
-import { createHash } from "node:crypto";
-
 import { hasOAuthTokens } from "../auth/openai/token-store.js";
 import { hasGitHubTokens } from "../auth/github-copilot-oauth.js";
 import {
@@ -15,7 +13,6 @@ import {
 import { isManagedProvider } from "../config/managed-provider-credentials.js";
 import type { ModelResolutionSession } from "../session/contract.js";
 import { describeModel } from "../models/presentation.js";
-import { runtimeTransportProtocol } from "../config/model-capabilities.js";
 
 /** 模型条目接口 */
 export type ModelEntryLike = {
@@ -41,6 +38,8 @@ export interface ResolvedModelSelection {
   modelProvider: string;
   modelSelectionKey: string;
   modelId: string;
+  /** 该选择是否由 settings 中已声明的模型解析而来（false 表示临时创建）。 */
+  runtimeCreated?: boolean;
 }
 
 /**
@@ -156,22 +155,6 @@ export function parseProviderModelTarget(target: string): { provider: string; mo
 }
 
 /**
- * 生成运行时模型名称。
- */
-export function runtimeModelName(provider: string, model: string): string {
-  const slug = (s: string) => {
-    const normalized = s.normalize("NFKC").toLowerCase();
-    const ascii = normalized.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-    if (/^[\x00-\x7F]*$/.test(normalized)) return ascii;
-    // 中文等非 ASCII 名称会被 ASCII slug 抹空，不同名称会撞成同一个 runtime
-    // 名。保留可用的 ASCII 部分并附加短哈希，保证名称唯一且路径安全。
-    const digest = createHash("sha256").update(normalized).digest("hex").slice(0, 8);
-    return ascii ? `${ascii}-${digest}` : `x-${digest}`;
-  };
-  return `runtime-${slug(provider)}-${slug(model)}`;
-}
-
-/**
  * 解析模型选择。
  * 支持配置名称或 provider:model 格式。
  */
@@ -250,25 +233,23 @@ export function resolveModelSelection(
       );
     }
 
-    if (typeof config?.upsertModelRaw !== "function") {
+    // 无现成条目：把该模型写入 settings 的 provider 条目，交给统一投影解析。
+    const settingsProviders = { ...((config as any)?.settings?.providers ?? {}) };
+    const entry = { ...(settingsProviders[parsed.provider] ?? {}) };
+    const models = [...(entry.models ?? [])];
+    if (!models.some((item: { id: string }) => item.id === resolvedModel)) {
+      models.push({ id: resolvedModel, context_length: 128_000, web_search: false });
+    }
+    entry.models = models;
+    if (!entry.base_url && !entry.api_key && !entry.api_key_env) {
+      entry.api_key = keySource;
+    }
+    settingsProviders[parsed.provider] = entry;
+    if (typeof (config as any)?.updateSettings !== "function") {
       throw new Error("Runtime model creation is not supported by this config object.");
     }
-
-    const runtimeName = runtimeModelName(parsed.provider, selectionKey);
-    const rawConfig: Record<string, unknown> = {
-      provider: parsed.provider,
-      model: resolvedModel,
-      api_key: keySource,
-      // 没有本地模型目录可供推断时使用保守默认值；用户可在 settings.json 覆盖。
-      context_length: 128_000,
-    };
-    if (rawConfig.transport_protocol !== undefined) {
-      rawConfig.transport_protocol = runtimeTransportProtocol(String(rawConfig.transport_protocol))
-        ?? runtimeTransportProtocol(parsed.provider)
-        ?? "chat";
-    }
-    config.upsertModelRaw(runtimeName, rawConfig);
-    selectedConfigName = runtimeName;
+    config.updateSettings({ providers: settingsProviders });
+    selectedConfigName = `${parsed.provider}:${resolvedModel}`;
   }
 
   const descriptor = describeModel({
@@ -283,6 +264,7 @@ export function resolveModelSelection(
     modelProvider: parsed.provider,
     modelSelectionKey: selectionKey,
     modelId: resolvedModel,
+    runtimeCreated: true,
   };
 }
 

@@ -69,6 +69,7 @@ function makeSession(
     pathOverrides: { projectRoot },
     subAgentModelName: undefined,
     mcpServerConfigs: [],
+    settings: { providers: {} as Record<string, any> },
     getModel: (name: string) => {
       const modelConfig = modelConfigs[name];
       if (!modelConfig) {
@@ -85,16 +86,23 @@ function makeSession(
         apiKeyRaw: modelConfig.apiKey ?? "",
         hasResolvedApiKey: Boolean(modelConfig.apiKey),
       })),
-    upsertModelRaw: (name: string, cfg: Record<string, unknown>) => {
-      modelConfigs[name] = {
-        name,
-        provider: String(cfg["provider"] ?? ""),
-        model: String(cfg["model"] ?? ""),
-        apiKey: String(cfg["api_key"] ?? ""),
-        maxTokens: Number(cfg["max_tokens"] ?? 32000),
-        contextLength: Number(cfg["context_length"] ?? 8192),
-        supportsMultimodal: Boolean(cfg["supports_multimodal"] ?? false),
-      };
+    updateSettings: (patch: Record<string, any>) => {
+      const providers = patch["providers"] ?? {};
+      for (const [providerId, entry] of Object.entries<any>(providers)) {
+        for (const model of entry.models ?? []) {
+          const name = `${providerId}:${model.id}`;
+          modelConfigs[name] = {
+            name,
+            provider: providerId,
+            model: model.id,
+            apiKey: String(entry.api_key ?? ""),
+            maxTokens: 32_000,
+            contextLength: Number(model.context_length ?? 8192),
+            supportsMultimodal: Boolean(model.multimodal ?? false),
+          };
+        }
+      }
+      config.settings = { ...config.settings, ...patch };
     },
     get modelNames() {
       return Object.keys(modelConfigs);
@@ -600,11 +608,11 @@ describe("session storage lifecycle", () => {
         idAllocator,
       );
 
-      expect(session.currentModelConfigName).toBe("runtime-kimi-cn-kimi-k2-5");
+      expect(session.currentModelConfigName).toBe("kimi-cn:kimi-k2.5");
       expect(session.currentModelName).toBe("kimi-k2.5");
       expect(session.primaryAgent.modelConfig.provider).toBe("kimi-cn");
       expect(session.getLogForPersistence().meta).toMatchObject({
-        modelConfigName: "runtime-kimi-cn-kimi-k2-5",
+        modelConfigName: "kimi-cn:kimi-k2.5",
         modelProvider: "kimi-cn",
         modelSelectionKey: "kimi-k2.5",
         modelId: "kimi-k2.5",

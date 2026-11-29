@@ -72,7 +72,6 @@ async function addProvider(
     .mockResolvedValueOnce("__skip__")
     .mockResolvedValueOnce("__done__");
   const config = new Config({});
-  const upsertModelRaw = vi.spyOn(config, "upsertModelRaw");
   const showMessage = vi.fn();
   const context = {
     session: { config },
@@ -87,7 +86,7 @@ async function addProvider(
   } as unknown as CommandContext;
 
   await command.handler(context, "__add_provider__");
-  return { home, promptSecret, promptSelect, config, upsertModelRaw, showMessage };
+  return { home, promptSecret, promptSelect, config, showMessage };
 }
 
 describe("custom provider endpoint persistence", () => {
@@ -108,18 +107,10 @@ describe("custom provider endpoint persistence", () => {
   });
 
   it("marks dynamically registered DeepSeek models custom and dispatches by protocol", async () => {
-    const { config, upsertModelRaw } = await addProvider("openai-responses", "https://responses.example/v1", "DeepSeek");
-    const registered = upsertModelRaw.mock.calls.find(([name]) => name === "deepseek:test-model");
-
-    expect(registered?.[1]).toEqual(expect.objectContaining({
-      provider: "deepseek",
-      model: "test-model",
-      custom: true,
-      transport_protocol: "responses",
-    }));
-
+    const { config } = await addProvider("openai-responses", "https://responses.example/v1", "DeepSeek");
     const modelConfig = config.getModel("deepseek:test-model");
     expect(modelConfig.custom).toBe(true);
+    expect(modelConfig.transportProtocol).toBe("responses");
     expect(createProvider(modelConfig)).toBeInstanceOf(OpenAIResponsesProvider);
   });
 
@@ -176,7 +167,6 @@ describe("custom provider endpoint persistence", () => {
     const registry = buildDefaultRegistry();
     const command = registry.lookup("/provider")!;
     const config = new Config({});
-    const upsertModelRaw = vi.spyOn(config, "upsertModelRaw");
     const promptSecret = vi.fn()
       .mockResolvedValueOnce("")
       .mockResolvedValueOnce("");
@@ -197,11 +187,6 @@ describe("custom provider endpoint persistence", () => {
 
     const normalizedBaseUrl = "https://responses.example/v1";
     expect(loadGlobalSettings(home).providers?.deepseek?.base_url).toBe(normalizedBaseUrl);
-    expect(upsertModelRaw).toHaveBeenCalledWith("deepseek:test-model", expect.objectContaining({
-      custom: true,
-      base_url: normalizedBaseUrl,
-      transport_protocol: "responses",
-    }));
     const modelConfig = config.getModel("deepseek:test-model");
     expect(modelConfig.custom).toBe(true);
     expect(createProvider(modelConfig)).toBeInstanceOf(OpenAIResponsesProvider);
@@ -225,7 +210,6 @@ describe("custom provider endpoint persistence", () => {
     const registry = buildDefaultRegistry();
     const command = registry.lookup("/provider")!;
     const config = new Config({});
-    const upsertModelRaw = vi.spyOn(config, "upsertModelRaw");
     const promptSecret = vi.fn()
       .mockResolvedValueOnce("https://responses.example/v2/responses/")
       .mockResolvedValueOnce("");

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * OpenAI Chat Completions API 提供者。
  *
  * 也作为使用 OpenAI 兼容端点的 Kimi、GLM、MiniMax
@@ -17,6 +17,7 @@ import {
   type ToolDef,
 } from "./types.js";
 import { finalizeToolCall } from "./tool-call.js";
+import { supportsTemperature } from "./openai-responses.js";
 import { normalizeStopReason } from "./stop-reason.js";
 import { ProviderResponse, Usage } from "./response.js";
 import {
@@ -436,6 +437,10 @@ export class OpenAIChatProvider extends BaseProvider {
     });
 
     this._applyThinkingParams(kwargs, options);
+
+    if (!supportsTemperature(this._config.model)) {
+      delete kwargs["temperature"];
+    }
 
     // 清理空的 extra_body
     if (

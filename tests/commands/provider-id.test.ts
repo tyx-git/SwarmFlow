@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { resolveUniqueProviderId, slugifyProviderId } from "../../src/commands/provider/endpoint.js";
-import { runtimeModelName } from "../../src/models/selection.js";
 import { customProviderEnvVar } from "../../src/providers/credential-flow.js";
 
 describe("provider id derivation", () => {
@@ -48,18 +47,5 @@ describe("custom provider env vars", () => {
     expect(a).not.toBe(b);
     expect(a).toMatch(/^[A-Z0-9_]+$/);
     expect(b).toMatch(/^[A-Z0-9_]+$/);
-  });
-});
-
-describe("runtime model names for Unicode ids", () => {
-  it("keeps legacy ASCII names unchanged", () => {
-    expect(runtimeModelName("openai-codex", "gpt-5.3-codex")).toBe("runtime-openai-codex-gpt-5-3-codex");
-  });
-
-  it("keeps distinct Unicode names distinct and path-safe", () => {
-    const a = runtimeModelName("我的供应商", "模型");
-    const b = runtimeModelName("另一个供应商", "模型");
-    expect(a).not.toBe(b);
-    expect(a).toMatch(/^[a-z0-9-]+$/);
   });
 });

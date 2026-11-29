@@ -8,7 +8,8 @@
 import type { Agent } from "../agents/agent.js";
 import type { ToolExecutor } from "../tools/executor-types.js";
 import type { MCPClientManager, McpServerStatus } from "../clients/mcp/manager.js";
-import { loadGlobalSettings, loadLocalSettings, mergeSettings, settingsToConfigInputs } from "../config/settings/io.js";
+import { loadGlobalSettings, loadLocalSettings, mergeSettings } from "../config/settings/io.js";
+import { settingsToMcpServers } from "../config/loader.js";
 import { registerMcpTools } from "../tools/runtime.js";
 import type { DeliverMessageResult, MessageEnvelope } from "./tree-types.js";
 
@@ -170,7 +171,7 @@ export async function reloadMcp(host: McpHost, options?: { notice?: boolean; rea
   const effective = Object.keys(localSettings).length > 0
     ? mergeSettings(globalSettings, localSettings)
     : globalSettings;
-  const { mcpServers } = settingsToConfigInputs(effective);
+  const mcpServers = settingsToMcpServers(effective);
 
   if (host._mcpManager) {
     const mcpResult = await host._mcpManager.reconfigure(mcpServers);

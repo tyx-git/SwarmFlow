@@ -45,11 +45,13 @@ describe("managed provider credentials", () => {
     process.env["SWARMFLOW_GLM_CODE_API_KEY"] = "glm-code-secret";
 
     const cfg = new Config({
-      providerModels: {
-        "glm-code": [
-          { id: "glm-5", contextLength: 200_000 },
-          { id: "glm-4.7", contextLength: 200_000 },
-        ],
+      providers: {
+        "glm-code": {
+          models: [
+            { id: "glm-5", context_length: 200_000 },
+            { id: "glm-4.7", context_length: 200_000 },
+          ],
+        },
       },
     });
 
@@ -62,7 +64,7 @@ describe("managed provider credentials", () => {
     process.env["SWARMFLOW_GLM_API_KEY"] = "glm-standard-secret";
 
     const cfg = new Config({
-      providerModels: { glm: [{ id: "glm-5", contextLength: 200_000 }] },
+      providers: { glm: { models: [{ id: "glm-5", context_length: 200_000 }] } },
     });
 
     expect(cfg.modelNames).toContain("glm:glm-5");
@@ -73,11 +75,13 @@ describe("managed provider credentials", () => {
     process.env["SWARMFLOW_QWEN_US_API_KEY"] = "qwen-us-secret";
 
     const cfg = new Config({
-      providerModels: {
-        "qwen-us": [
-          { id: "qwen3.6-plus", contextLength: 1_000_000 },
-          { id: "qwen3.7-max", contextLength: 1_000_000 },
-        ],
+      providers: {
+        "qwen-us": {
+          models: [
+            { id: "qwen3.6-plus", context_length: 1_000_000 },
+            { id: "qwen3.7-max", context_length: 1_000_000 },
+          ],
+        },
       },
     });
 

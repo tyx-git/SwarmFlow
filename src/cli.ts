@@ -22,7 +22,7 @@ import { Command } from "commander";
 import { initLogger, getLogger } from "./logging/logger.js";
 
 import { fixStorage } from "./config/storage-repair.js";
-import { loadGlobalSettings, parseSettingsOverrides, settingsToConfigInputs } from "./config/settings/io.js";
+import { loadGlobalSettings, parseSettingsOverrides } from "./config/settings/io.js";
 import { loadDotenv } from "./lifecycle/dotenv.js";
 import { applySystemProxyToEnv } from "./platform/system-proxy/apply-to-env.js";
 import { getSwarmflowHomeDir } from "./config/home-dir.js";
@@ -161,9 +161,7 @@ async function warnIfCopilotCredentialsMissing(
   settings: ReturnType<typeof loadGlobalSettings>,
   hasGitHubTokensOverride?: () => boolean,
 ): Promise<void> {
-  const { providerEnvVars } = settingsToConfigInputs(settings);
-  if (!Object.prototype.hasOwnProperty.call(providerEnvVars, "copilot")) return;
-
+  if (!settings.providers?.copilot?.api_key_env) return;
   const hasGitHubTokens = hasGitHubTokensOverride
     ?? (await import("./auth/github-copilot-oauth.js")).hasGitHubTokens;
   if (!hasGitHubTokens()) {

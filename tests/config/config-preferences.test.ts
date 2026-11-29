@@ -9,16 +9,15 @@ import { loadGlobalSettings, mergeSettings, parseSettingsOverrides, saveSettings
 describe("Config preference-backed models", () => {
   it("preserves the OAuth sentinel for openai-codex presets", () => {
     const config = new Config({
-      providerEnvVars: {
-        "openai-codex": "_OPENAI_CODEX_OAUTH",
-      },
-      providerModels: {
-        "openai-codex": [
-          { id: "gpt-5.2-codex", contextLength: 400_000 },
-          { id: "gpt-5.3-codex", contextLength: 400_000 },
-          { id: "gpt-5.4", contextLength: 1_050_000 },
-          { id: "gpt-5.4-mini", contextLength: 400_000 },
-        ],
+      providers: {
+        "openai-codex": {
+          models: [
+            { id: "gpt-5.2-codex", context_length: 400_000 },
+            { id: "gpt-5.3-codex", context_length: 400_000 },
+            { id: "gpt-5.4", context_length: 1_050_000 },
+            { id: "gpt-5.4-mini", context_length: 400_000 },
+          ],
+        },
       },
     });
 
@@ -47,20 +46,27 @@ describe("Config preference-backed models", () => {
     );
   });
 
-  it("can invalidate cached models by provider", () => {
-    const config = new Config({});
-    config.upsertModelRaw("runtime-test", {
-      provider: "openai-codex",
-      model: "gpt-5.4",
-      api_key: "old-token",
+  it("refreshes cached models after a settings update", () => {
+    const config = new Config({
+      providers: {
+        "openai-codex": {
+          api_key: "old-token",
+          models: [{ id: "gpt-5.4", context_length: 1_050_000 }],
+        },
+      },
     });
 
-    expect(config.getModel("runtime-test").apiKey).toBe("old-token");
-    (config as any)._rawModels["runtime-test"].api_key = "new-token";
-    expect(config.getModel("runtime-test").apiKey).toBe("old-token");
+    expect(config.getModel("openai-codex:gpt-5.4").apiKey).toBe("old-token");
 
-    config.invalidateModelsByProvider("openai-codex");
-    expect(config.getModel("runtime-test").apiKey).toBe("new-token");
+    config.updateSettings({
+      providers: {
+        "openai-codex": {
+          api_key: "new-token",
+          models: [{ id: "gpt-5.4", context_length: 1_050_000 }],
+        },
+      },
+    });
+    expect(config.getModel("openai-codex:gpt-5.4").apiKey).toBe("new-token");
   });
 });
 

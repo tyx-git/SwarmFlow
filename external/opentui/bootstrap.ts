@@ -9,7 +9,7 @@ import { loadTemplates } from "../../src/prompts/templates.js";
 import { ensureBuiltinSkills, loadSkillsMulti } from "../../src/skills/loader.js";
 import { ensureGlobalMemoryFile } from "../../src/prompts/assembler.js";
 import { SessionStore } from "../../src/config/session-store.js";
-import { loadGlobalSettings, loadLocalSettings, mergeSettings, parseSettingsOverrides, settingsToConfigInputs } from "../../src/config/settings/io.js";
+import { loadGlobalSettings, loadLocalSettings, mergeSettings, parseSettingsOverrides } from "../../src/config/settings/io.js";
 import { loadDotenv } from "../../src/lifecycle/dotenv.js";
 import type { ThemeModePref } from "../../src/config/theme.js";
 import { getSwarmflowHomeDir } from "../../src/config/home-dir.js";
@@ -115,9 +115,6 @@ export async function bootstrapOpenTuiRuntime(opts?: {
   let settings = mergeSettings(globalSettings, localSettings);
   settings = mergeSettings(settings, parseSettingsOverrides(opts?.configOverrides ?? []));
 
-  // Check if any providers are configured (non-blocking; empty Config is valid on first run)
-  const { providerEnvVars, providerModels, localProviders, mcpServers } = settingsToConfigInputs(settings);
-
   // ── Build Config ──
   // Materialize the protected workflow skills before resolving roots so a
   // first-run home directory is included in the merged skill search path.
@@ -129,14 +126,7 @@ export async function bootstrapOpenTuiRuntime(opts?: {
     projectPath,
     homeDir,
   });
-  const config = new Config({
-    providerEnvVars,
-    providerModels,
-    localProviders,
-    mcpServers,
-    subAgentInheritMcp: settings.sub_agent_inherit_mcp,
-    subAgentInheritHooks: settings.sub_agent_inherit_hooks,
-  });
+  const config = new Config(settings);
 
   // Restore the selected model before templates are instantiated so templates
   // without an explicit model do not force Config.defaultModel token resolution.

@@ -58,7 +58,7 @@ export function persistModelSelection(ctx: CommandContext): void {
 
 /** 将通过 provider:model 临时创建的模型保存到用户目录，避免重启后丢失。 */
 export function persistRuntimeModelConfig(ctx: CommandContext, selection: ResolvedModelSelection): boolean {
-  if (!selection.selectedConfigName.startsWith("runtime-")) return true;
+  if (!selection.runtimeCreated) return true;
   // UI 运行时总会注入明确的 homeDir；缺失时通常是无持久化能力的
   // 测试/嵌入调用，不能把临时模型写进当前用户的全局配置。
   if (!ctx.swarmflowHomeDir) return true;
