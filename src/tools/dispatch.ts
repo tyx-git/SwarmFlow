@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 工具执行分派：按工具名选择执行器，统一参数校验错误与结果格式。
  *
  * `ExecuteToolContext` 携带工作区根、审批与运行时依赖，按调用注入。
@@ -22,7 +22,7 @@ import { AdoptShellFn } from "./bash.js";
 import { BashMutationEntry, BashMutation } from "./mutations.js";
 import { toolGlob } from "./glob.js";
 import { toolGrep } from "./grep.js";
-import { GLOB_DEFAULT_LIMIT, SEARCH_DEFAULT_PER_FILE_LIMIT, SEARCH_MAX_DEPTH } from "./limits.js";
+import { GLOB_DEFAULT_LIMIT, SEARCH_DEFAULT_PER_FILE_LIMIT, SEARCH_MAX_DEPTH } from "../env.js";
 import {
   ToolArgValidationError,
   expectArgsObject,

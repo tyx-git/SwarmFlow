@@ -1,4 +1,4 @@
-﻿/** 后台 shell 的条目、只读快照、详情与管理器依赖类型；生命周期由 manager.ts 负责。 */
+/** 后台 shell 的条目、只读快照、详情与管理器依赖类型；生命周期由 manager.ts 负责。 */
 
 import { type ChildProcess } from "node:child_process";
 
@@ -65,6 +65,7 @@ export interface BackgroundShellManagerDeps {
 // 避免长会话中的目录无限增长。
 //
 // 选择 8 的理由：典型开发服务器重启前会写入约 200 KB；
-// 8 × 200 KB ≈ 每个 id 最大 1.6 MB。这里镜像 src/tools/limits.ts 中
-// BASH_SPILL_KEEP_LAST = 32 的保留惯例；若真实使用超过此范围再调整。
+// 8 × 200 KB ≈ 每个 id 最大 1.6 MB。该值由 src/env.ts 的
+// SHELL_ARCHIVE_KEEP_LAST 提供；参考 BASH_SPILL_KEEP_LAST = 32 的保留惯例，
+// 若真实使用超过此范围再调整。
 

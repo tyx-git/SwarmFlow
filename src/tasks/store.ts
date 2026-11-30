@@ -26,6 +26,9 @@ import type {
   TaskMutationResult,
   TaskResumeHint,
 } from "./types.js";
+import { TASK_SNAPSHOT_MAX_COMPLETED } from "../env.js";
+
+export { TASK_SNAPSHOT_MAX_COMPLETED } from "../env.js";
 
 /** 会话工件目录下的任务文件路径。 */
 export function taskStorePath(artifactsDir: string): string {
@@ -508,10 +511,3 @@ export class TaskStore {
     }
   }
 }
-
-// ------------------------------------------------------------------
-// 压缩快照
-// ------------------------------------------------------------------
-
-/** 快照里最多保留多少条已完成任务（清单可能很长，但压缩上下文要省 token）。 */
-export const TASK_SNAPSHOT_MAX_COMPLETED = 5;

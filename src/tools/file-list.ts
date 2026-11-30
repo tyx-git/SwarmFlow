@@ -1,4 +1,4 @@
-﻿/** list_dir 执行器：列出目录条目并标注类型与文件大小。 */
+/** list_dir 执行器：列出目录条目并标注类型与文件大小。 */
 
 import fs from "node:fs/promises";
 import { existsSync, statSync } from "node:fs";
@@ -12,7 +12,7 @@ import {
   LIST_MAX_DEPTH_CAP,
   LIST_MAX_ENTRIES_DEFAULT,
   LIST_MAX_ENTRIES_CAP,
-} from "./limits.js";
+} from "../env.js";
 
 export interface ListDirOptions {
   maxDepth: number;

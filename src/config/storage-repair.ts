@@ -8,6 +8,7 @@ import { looksLikeSessionId, resolvePreferredBaseDir } from "./storage-layout.js
 import { readLogHeader } from "./log-jsonl.js";
 import { nowTimestamps } from "./timestamps.js";
 import type { SessionMetaSummary } from "./session-meta.js";
+import { LOG_JSONL_FILENAME, PROJECTS_DIR_NAME } from "../env.js";
 
 // ------------------------------------------------------------------
 // fixStorage——修复缺失的 project.json 和 meta.json
@@ -30,7 +31,7 @@ export interface FixStorageResult {
 /** 修复存储中的缺失文件（project.json、meta.json） */
 export function fixStorage(baseDir?: string): FixStorageResult {
   const resolvedBase = resolvePreferredBaseDir(baseDir);
-  const projectsDir = join(resolvedBase, "projects");
+  const projectsDir = join(resolvedBase, PROJECTS_DIR_NAME);
 
   const result: FixStorageResult = {
     projectsChecked: 0,
@@ -83,7 +84,7 @@ export function fixStorage(baseDir?: string): FixStorageResult {
       result.sessionsChecked++;
 
       const metaFile = join(sessionDir, "meta.json");
-      const jsonlFile = join(sessionDir, "log.jsonl");
+      const jsonlFile = join(sessionDir, LOG_JSONL_FILENAME);
 
       if (!existsSync(metaFile)) {
         if (existsSync(jsonlFile)) {

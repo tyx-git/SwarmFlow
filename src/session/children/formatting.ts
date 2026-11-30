@@ -2,8 +2,9 @@
 
 import type { LogEntry } from "../../context/entry/types.js";
 
-/** 子代理输出截断限制（12000 字符）。 */
-export const SUB_AGENT_OUTPUT_LIMIT = 12_000;
+import { SUB_AGENT_OUTPUT_LIMIT } from "../../env.js";
+
+export { SUB_AGENT_OUTPUT_LIMIT } from "../../env.js";
 
 /** 人类可读的 Token 数量格式化。 */
 export function formatTokenCount(value: number): string {

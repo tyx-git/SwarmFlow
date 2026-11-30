@@ -1,9 +1,11 @@
-﻿/**
+/**
  * 本地推理服务器的动态模型发现。
  *
  * 从 oMLX 和 LM Studio 等服务器暴露的 OpenAI 兼容 `/v1/models` 端点
  * 获取可用模型。
  */
+
+import { PROVIDER_DISCOVERY_TIMEOUT_MS } from "../env.js";
 
 export interface DiscoveredModel {
   id: string;
@@ -15,12 +17,12 @@ export interface DiscoveredModel {
  * 从本地服务器的 `/v1/models` 端点获取可用模型。
  *
  * @param baseUrl  包含 `/v1` 的基础 URL，例如 `http://localhost:8000/v1`
- * @param timeoutMs  请求超时（毫秒）（默认 5000）
+ * @param timeoutMs  请求超时（毫秒）（默认 5 秒）
  * @returns 发现的模型数组，或失败时返回空数组。
  */
 export async function fetchModelsFromServer(
   baseUrl: string,
-  timeoutMs = 5000,
+  timeoutMs = PROVIDER_DISCOVERY_TIMEOUT_MS,
   apiKey = "local",
 ): Promise<DiscoveredModel[]> {
   const url = `${baseUrl.replace(/\/+$/, "")}/models`;

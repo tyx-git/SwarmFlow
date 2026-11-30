@@ -18,12 +18,9 @@ import {
   type JsonlRecord,
 } from "./log-jsonl.js";
 import { retainArchivedMeta } from "./archive.js";
+import { HISTORY_PAGE_CACHE_BYTES, SCAN_BLOCK_BYTES, TUI_HISTORY_PAGE_BYTES, TUI_HISTORY_PAGE_ENTRIES } from "../env.js";
 
-export const TUI_HISTORY_PAGE_ENTRIES = 200;
-export const TUI_HISTORY_PAGE_BYTES = 2 * 1024 * 1024;
-/** 已加载历史页的常驻上限；达到后不再继续向上取页。 */
-export const HISTORY_PAGE_CACHE_BYTES = 8 * 1024 * 1024;
-const SCAN_BLOCK_BYTES = 64 * 1024;
+export { HISTORY_PAGE_CACHE_BYTES, TUI_HISTORY_PAGE_BYTES, TUI_HISTORY_PAGE_ENTRIES } from "../env.js";
 
 /** 与分页器页字节口径一致：条目落盘序列化后的 UTF-8 字节。 */
 export function estimateEntriesBytes(entries: readonly LogEntry[]): number {

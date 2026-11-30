@@ -3,6 +3,7 @@
 import { type UiText } from "../../ui/text.js";
 
 import { type StoredProviderProtocol, storedProtocolFromWire, wireProtocolFromStored } from "./protocol.js";
+import { PROVIDER_PROBE_TIMEOUT_MS } from "../../env.js";
 
 export function fmtTokens(n: number): string {
   if (n >= 1_000_000) return n % 1_000_000 === 0 ? `${n / 1_000_000}M` : `${(n / 1_000_000).toFixed(1)}M`;
@@ -87,7 +88,7 @@ export async function testEndpoint(baseUrl: string, apiKey: string | undefined, 
   try {
     const url = `${baseUrl.replace(/\/+$/, "")}/models`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
+    const timer = setTimeout(() => controller.abort(), PROVIDER_PROBE_TIMEOUT_MS);
     const headers: Record<string, string> = {};
     if (apiKey && apiKey !== "local") headers["Authorization"] = `Bearer ${apiKey}`;
     const res = await fetch(url, { headers, signal: controller.signal });

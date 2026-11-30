@@ -8,14 +8,9 @@
  * TUI（external/opentui）通过 re-export 复用本文件，避免两处硬编码。
  */
 
-/** 可用主题模式。 */
-export type ThemeMode = "brief" | "dark" | "light";
+import { THEME_MODES, DEFAULT_THEME_MODE, type ThemeMode } from "../env.js";
 
-/** 全部主题模式（切换命令、选择器、解析器共用）。 */
-export const THEME_MODES: readonly ThemeMode[] = ["brief", "dark", "light"];
-
-/** 默认主题：Brief。 */
-export const DEFAULT_THEME_MODE: ThemeMode = "brief";
+export { THEME_MODES, DEFAULT_THEME_MODE, type ThemeMode } from "../env.js";
 
 /** 跟随终端的偏好值；不属于具体主题。 */
 const AUTO_THEME_PREF = "auto" as const;

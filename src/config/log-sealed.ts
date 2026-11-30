@@ -11,10 +11,9 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs"
 import { join, resolve, sep } from "node:path";
 
 import { readGzipJson, writeGzipJson } from "./gzip-json.js";
+import { SEALED_DIR, SEALED_INLINE_BUDGET_BYTES, SEALED_SUFFIX } from "../env.js";
 
-export const SEALED_INLINE_BUDGET_BYTES = 4096;
-export const SEALED_DIR = "sealed";
-const SEALED_SUFFIX = ".json.gz";
+export { SEALED_DIR, SEALED_INLINE_BUDGET_BYTES, SEALED_SUFFIX } from "../env.js";
 
 export interface SealedRef {
   sealedRef: string;

@@ -27,7 +27,7 @@ import { loadDotenv } from "./lifecycle/dotenv.js";
 import { applySystemProxyToEnv } from "./platform/system-proxy/apply-to-env.js";
 import { getSwarmflowHomeDir } from "./config/home-dir.js";
 
-import { VERSION } from "./version.js";
+import { LOGS_DIR_NAME, OPENTUI_DIAG_FILENAME, VERSION } from "./env.js";
 import { findSessionById } from "./session/resume.js";
 import { interactiveGlobalSessionManager, maybeHandleResumeFlag } from "./cli/session-picker.js";
 
@@ -480,14 +480,14 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
   // 诊断日志（文件日志 + OpenTUI JSONL）默认开启，只由 settings.diagnostics 关闭。
   const diagnosticsEnabled = globalSettings.diagnostics !== false;
   if (diagnosticsEnabled) {
-    configureLogging({ mode: "file", dir: join(homeDir, "logs") });
+    configureLogging({ mode: "file", dir: join(homeDir, LOGS_DIR_NAME) });
   }
 
   await (deps.launchTui ?? launchTuiFromDefaultEntry)({
     resumeSessionDir,
     diagnostics: {
       enabled: diagnosticsEnabled,
-      path: join(homeDir, "opentui-diag.jsonl"),
+      path: join(homeDir, OPENTUI_DIAG_FILENAME),
     },
   });
 }

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 后台 shell 生命周期管理器。
  *
  * 拥有生成、跟踪、读取输出和终止
@@ -31,6 +31,7 @@ import {
   toolArgError,
 } from "../../tools/arg-validation.js";
 import type { MessageEnvelope } from "../tree-types.js";
+import { BASH_MAX_OUTPUT_CHARS, SHELL_ARCHIVE_KEEP_LAST, SHELL_DETAIL_DEFAULT_MAX_CHARS, SHELL_DETAIL_MIN_CHARS } from "../../env.js";
 
 // ── 类型 ────────────────────────────────────────────────────────────
 
@@ -40,8 +41,6 @@ import type {
   BackgroundShellManagerDeps,
   BackgroundShellSnapshot,
 } from "./types.js";
-
-const SHELL_ARCHIVE_KEEP_LAST = 8;
 
 // 将用户输入（这里是 shell id）插入 RegExp 源字符串时需要转义的正则特殊字符。
 
@@ -122,7 +121,7 @@ export class BackgroundShellManager {
   getShellDetail(id: string, opts?: { maxChars?: number }): BackgroundShellDetail | null {
     const entry = this._activeShells.get(id);
     if (!entry) return null;
-    const maxChars = Math.max(500, Math.min(200_000, opts?.maxChars ?? 16_000));
+    const maxChars = Math.max(SHELL_DETAIL_MIN_CHARS, Math.min(BASH_MAX_OUTPUT_CHARS, opts?.maxChars ?? SHELL_DETAIL_DEFAULT_MAX_CHARS));
     let logTail = "";
     let logTruncated = false;
     try {

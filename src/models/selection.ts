@@ -12,6 +12,7 @@ import { getDotenvKey } from "../lifecycle/dotenv.js";
 import type { ModelApiKeySource } from "../config/types.js";
 import type { ModelResolutionSession } from "../session/contract.js";
 import { describeModel } from "../models/presentation.js";
+import { DEFAULT_CONTEXT_LENGTH } from "../env.js";
 
 /** 模型条目接口 */
 export type ModelEntryLike = {
@@ -175,7 +176,7 @@ export function resolveModelSelection(
     const entry = { ...(settingsProviders[parsed.provider] ?? {}) };
     const models = [...(entry.models ?? [])];
     if (!models.some((item: { id: string }) => item.id === resolvedModel)) {
-      models.push({ id: resolvedModel, context_length: 128_000, web_search: false });
+      models.push({ id: resolvedModel, context_length: DEFAULT_CONTEXT_LENGTH, web_search: false });
     }
     entry.models = models;
     settingsProviders[parsed.provider] = entry;

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Agent 模板加载器。
  *
  * 提供用于 agent 模板的 `loadTemplate` / `loadTemplates`。
@@ -30,6 +30,7 @@ import { basename, dirname, join } from "node:path";
 import * as yaml from "js-yaml";
 
 import { Agent } from "../agents/agent.js";
+import { PROMPTS_DIR_NAME } from "../env.js";
 import type { Config } from "../config/loader.js";
 import type { ToolDef } from "../providers/types.js";
 import { BASIC_TOOLS, BASIC_TOOLS_MAP } from "../tools/definitions.js";
@@ -456,7 +457,7 @@ export function validateTemplate(templateDir: string): string | null {
  * 如果找到则返回路径，否则返回 undefined。
  */
 export function resolvePromptsDir(templatesRoot: string): string | undefined {
-  const candidate = join(dirname(templatesRoot), "prompts");
+  const candidate = join(dirname(templatesRoot), PROMPTS_DIR_NAME);
   if (existsSync(candidate) && statSync(candidate).isDirectory()) {
     return candidate;
   }

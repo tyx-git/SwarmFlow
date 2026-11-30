@@ -11,6 +11,7 @@
 
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { ARTIFACTS_DIR_NAME, LOG_JSONL_FILENAME, SEALED_DIR } from "../env.js";
 
 import { loadArchivedContentIds } from "../config/archive.js";
 import { loadLogJsonl, writeLogJsonlSnapshot } from "../config/log-jsonl.js";
@@ -68,8 +69,8 @@ function commonReport(dir: string, entriesBefore: number, logBytesBefore: number
     entriesBefore,
     logBytesBefore,
     archiveBytes: directoryBytes(join(dir, "archive")),
-    artifactsBytes: directoryBytes(join(dir, "artifacts")),
-    sealedBytes: directoryBytes(join(dir, "sealed")),
+    artifactsBytes: directoryBytes(join(dir, ARTIFACTS_DIR_NAME)),
+    sealedBytes: directoryBytes(join(dir, SEALED_DIR)),
   };
 }
 
@@ -78,7 +79,7 @@ export function pruneSessionDirectory(
   dir: string,
   opts: PruneSessionOptions = {},
 ): PruneSessionResult {
-  if (!existsSync(join(dir, "log.jsonl"))) {
+  if (!existsSync(join(dir, LOG_JSONL_FILENAME))) {
     return { ok: false, error: "会话缺少 log.jsonl。" };
   }
 
@@ -89,7 +90,7 @@ export function pruneSessionDirectory(
     return { ok: false, error: `无法读取会话日志：${error instanceof Error ? error.message : String(error)}` };
   }
   const entries = loaded.entries;
-  const logPath = join(dir, "log.jsonl");
+  const logPath = join(dir, LOG_JSONL_FILENAME);
   const logBytesBefore = statSync(logPath).size;
   const report = commonReport(dir, entries.length, logBytesBefore);
 

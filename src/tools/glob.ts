@@ -1,4 +1,4 @@
-﻿/** glob 执行器：glob→regex 匹配、native/JS 回退，以及 .gitignore/.ignore 过滤。 */
+/** glob 执行器：glob→regex 匹配、native/JS 回退，以及 .gitignore/.ignore 过滤。 */
 
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -9,7 +9,7 @@ import { isExcludedDirName, isHiddenName } from "./scan-exclusions.js";
 
 import { GitIgnoreStack } from "./gitignore.js";
 
-import { GLOB_MAX_LIMIT, GLOB_MAX_FILES_SCANNED, GLOB_MAX_DEPTH, SEARCH_BUDGET_MS } from "./limits.js";
+import { GLOB_MAX_LIMIT, GLOB_MAX_FILES_SCANNED, GLOB_MAX_DEPTH, SEARCH_BUDGET_MS } from "../env.js";
 
 /** 正则字面量转义（用于 glob 的字面量片段）。 */
 function escapeRegexChar(ch: string): string {

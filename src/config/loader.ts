@@ -25,10 +25,7 @@ import {
   runtimeTransportProtocol,
 } from "./model-capabilities.js";
 
-/** 固定采样温度：编码/工具调用场景取 0，不作为用户设置暴露。 */
-const DEFAULT_TEMPERATURE = 0;
-const DEFAULT_MAX_TOKENS = 32_000;
-const DEFAULT_CONTEXT_LENGTH = 128_000;
+import { DEFAULT_CONTEXT_LENGTH, DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE } from "../env.js";
 
 /** 凭据解析结果：不解析密钥值，只描述来源与是否可用。 */
 interface CredentialDescription {

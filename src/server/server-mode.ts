@@ -20,6 +20,7 @@ import { join, resolve } from "node:path";
 import { configureLogging, getLogger, initLogger } from "../logging/logger.js";
 import { createRpcServer } from "./rpc-transport.js";
 import { registerSessionRpc } from "./session-rpc.js";
+import { LOGS_DIR_NAME, PROMPTS_DIR_NAME, SKILLS_DIR_NAME, TEMPLATES_DIR_NAME } from "../env.js";
 import { buildMeta } from "./session-status-payloads.js";
 import { registerInitRpc } from "./init-rpc.js";
 import { Config } from "../config/loader.js";
@@ -105,7 +106,7 @@ export async function runServerMode(opts: ServerModeOptions): Promise<void> {
   process.chdir(projectPath);
 
   // 首次运行初始化期间也要保证受保护的工作流 skills 可用。
-  ensureBuiltinSkills(join(homeDir, "skills"));
+  ensureBuiltinSkills(join(homeDir, SKILLS_DIR_NAME));
   // 全局记忆初始化为空文件；用户之后手动维护。
   ensureGlobalMemoryFile(homeDir);
 
@@ -116,7 +117,7 @@ export async function runServerMode(opts: ServerModeOptions): Promise<void> {
   let settings = mergeSettings(globalSettings, localSettings);
   settings = mergeSettings(settings, parseSettingsOverrides(opts.configOverrides ?? []));
   if (settings.diagnostics !== false) {
-    configureLogging({ mode: "file", dir: join(homeDir, "logs") });
+    configureLogging({ mode: "file", dir: join(homeDir, LOGS_DIR_NAME) });
   }
 
   const config = new Config(settings);
@@ -182,8 +183,8 @@ export async function runServerMode(opts: ServerModeOptions): Promise<void> {
 
   // 模板
   const bundledDir = getBundledAssetsDir();
-  const bundledTemplatesDir = join(bundledDir, "prompts", "templates");
-  const bundledPrompts = join(bundledDir, "prompts");
+  const bundledTemplatesDir = join(bundledDir, PROMPTS_DIR_NAME, TEMPLATES_DIR_NAME);
+  const bundledPrompts = join(bundledDir, PROMPTS_DIR_NAME);
   const promptsDirs: string[] = [];
   if (paths.promptsPath) promptsDirs.push(paths.promptsPath);
   promptsDirs.push(bundledPrompts);
@@ -200,7 +201,7 @@ export async function runServerMode(opts: ServerModeOptions): Promise<void> {
   const primary = identifyPrimaryAgent(agents, opts.selectedAgent);
 
   // Skills
-  const bundledSkills = join(bundledDir, "skills");
+  const bundledSkills = join(bundledDir, SKILLS_DIR_NAME);
   const skillRoots: string[] = [];
   if (existsSync(bundledSkills) && statSync(bundledSkills).isDirectory()) {
     skillRoots.push(bundledSkills);

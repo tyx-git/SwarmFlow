@@ -18,6 +18,7 @@
 import type { ProviderResponse, ToolResult } from "../../providers/response.js";
 import type { ToolCall, ToolDef } from "../../providers/types.js";
 import { ToolResult as ToolResultClass } from "../../providers/response.js";
+import { STREAM_PARTIAL_ALWAYS_UPDATE_BYTES, STREAM_PARTIAL_UPDATE_INTERVAL_MS } from "../../env.js";
 import {
   isRetryableNetworkError,
   isTurnIncompleteError,
@@ -46,9 +47,9 @@ import type { AskRequest } from "../../ask.js";
 // ------------------------------------------------------------------
 
 /** 流式参数的解析/TUI 同步间隔；每 chunk 重建是平方级分配。 */
-const PARTIAL_STREAM_UPDATE_INTERVAL_MS = 100;
+const PARTIAL_STREAM_UPDATE_INTERVAL_MS = STREAM_PARTIAL_UPDATE_INTERVAL_MS;
 /** 参数小于该阈值时逐 chunk 更新（成本可忽略，保持小工具的即时预览）。 */
-const PARTIAL_STREAM_ALWAYS_UPDATE_BYTES = 4 * 1024;
+const PARTIAL_STREAM_ALWAYS_UPDATE_BYTES = STREAM_PARTIAL_ALWAYS_UPDATE_BYTES;
 
 
 // ------------------------------------------------------------------

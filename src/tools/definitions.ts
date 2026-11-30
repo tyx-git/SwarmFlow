@@ -1,4 +1,4 @@
-﻿/** 内置工具的 ToolDef 定义：读取、编辑、shell、时间、搜索与网络工具；执行器分派见 dispatch.ts。 */
+/** 内置工具的 ToolDef 定义：读取、编辑、shell、时间、搜索与网络工具；执行器分派见 dispatch.ts。 */
 
 import { shell } from "../platform/index.js";
 
@@ -142,7 +142,7 @@ import {
   GLOB_MAX_LIMIT,
   SEARCH_DEFAULT_HEAD_LIMIT,
   SEARCH_DEFAULT_PER_FILE_LIMIT,
-} from "./limits.js";
+} from "../env.js";
 
 export const BASH_DESCRIPTION_BASE =
   "Execute a synchronous shell command and return stdout, stderr, and exit code.\n\n" +

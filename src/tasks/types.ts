@@ -1,7 +1,9 @@
 /** 任务清单的数据结构、落盘格式与续跑阈值。 */
 
+import { TASKS_FILENAME } from "../env.js";
+
 /** 任务文件名（位于会话工件目录下）。 */
-export const TASK_STORE_FILENAME = "tasks.json";
+export { TASKS_FILENAME as TASK_STORE_FILENAME } from "../env.js";
 
 /** 落盘格式版本，供未来迁移使用。 */
 export const TASK_STORE_VERSION = 1;
@@ -80,15 +82,6 @@ export interface TaskMutationResult {
   saveError?: string;
 }
 
-/** 续跑次数上限：超过后交回主 agent 重派或上报用户。 */
-export const RESUME_MAX_ATTEMPTS = 2;
+import { RESUME_MAX_ATTEMPTS, RESUME_MIN_TOOL_CALLS, RESUME_MIN_TOKENS_IN } from "../env.js";
 
-/**
- * 续跑阈值（**建议器**，不是执行器）：任一满足即认为「值得续」。
- *
- * 依据：续跑成本 ≈ 回放子上下文（输入 token，同 child id ⇒ 同 promptCacheKey ⇒ 可能命中前缀缓存）；
- * 重派成本 ≈ 重做全部已完成工作（工具调用、读文件、跑测试、输出 token），且新 id ⇒ 无缓存。
- * 因此门槛只用来排除「刚起步就挂」的子，不需要高。
- */
-export const RESUME_MIN_TOOL_CALLS = 10;
-export const RESUME_MIN_TOKENS_IN = 30_000;
+export { RESUME_MAX_ATTEMPTS, RESUME_MIN_TOOL_CALLS, RESUME_MIN_TOKENS_IN } from "../env.js";

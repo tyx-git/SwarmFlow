@@ -7,8 +7,9 @@
 
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { REWIND_JOURNAL_FILENAME } from "../../env.js";
 
-export const REWIND_JOURNAL_FILENAME = "rewind-journal.json";
+export { REWIND_JOURNAL_FILENAME } from "../../env.js";
 const BACKUP_SUFFIX_PREFIX = ".data-";
 
 export function rewindJournalPath(artifactsDir: string): string {

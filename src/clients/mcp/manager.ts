@@ -12,7 +12,7 @@
 import type { MCPServerConfig } from "../../config/types.js";
 import { ToolDef } from "../../providers/types.js";
 import { ToolResult } from "../../providers/response.js";
-import { VERSION } from "../../version.js";
+import { VERSION } from "../../env.js";
 
 import * as path from "node:path";
 import { buildMcpServerEnv, ensureCredentialFilePermissions, validateMcpSseUrl } from "./security-policy.js";

@@ -1,8 +1,8 @@
-﻿/** 文件版本快照与冲突校验：用修改时间和大小检测编辑期间的并发变更。 */
+/** 文件版本快照与冲突校验：用修改时间和大小检测编辑期间的并发变更。 */
 
 import { existsSync, statSync } from "node:fs";
 
-import { FILE_CONTENT_MAX_BYTES } from "./limits.js";
+import { FILE_CONTENT_MAX_BYTES } from "../env.js";
 
 export interface FileVersionSnapshot {
   exists: boolean;

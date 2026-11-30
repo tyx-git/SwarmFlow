@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { readLogHeaderForList } from "./log-jsonl.js";
 import { looksLikeSessionId } from "./storage-layout.js";
 import { toLocalIsoFromUtc } from "./timestamps.js";
+import { PERSISTED_IMAGES_DIR, SEALED_DIR, LOG_JSONL_FILENAME, TURN_INDEX_FILENAME } from "../env.js";
 
 export interface SessionInfo {
   sessionId: string;
@@ -26,11 +27,11 @@ export interface SessionInfo {
 
 /** 列表体积只统计这些已知文件与目录；`artifacts/` 随文件数线性增长，不参与。 */
 const KNOWN_SIZE_FILES: ReadonlySet<string> = new Set([
-  "log.jsonl",
-  "log.index.jsonl",
+  LOG_JSONL_FILENAME,
+  TURN_INDEX_FILENAME,
   "meta.json",
 ]);
-const KNOWN_SIZE_DIRS: ReadonlySet<string> = new Set(["archive", "images", "sealed"]);
+const KNOWN_SIZE_DIRS: ReadonlySet<string> = new Set(["archive", PERSISTED_IMAGES_DIR, SEALED_DIR]);
 
 function knownDirSize(dir: string): number {
   let total = 0;
@@ -103,7 +104,7 @@ export function listSessionsInProject(projectDir: string): SessionInfo[] {
     }
 
     // 回退到 log.jsonl 头部（meta.json 缺失/损坏时）
-    const jsonlFile = join(d, "log.jsonl");
+    const jsonlFile = join(d, LOG_JSONL_FILENAME);
     if (existsSync(jsonlFile)) {
       try {
         const header = readLogHeaderForList(d);

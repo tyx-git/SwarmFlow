@@ -8,19 +8,13 @@ import { join } from "node:path";
 import type { LogEntry } from "../context/entry/types.js";
 import { truncateUtf8 } from "../prompts/assembler.js";
 import { extractAndSaveImages, type AttachmentContext } from "../session/attachments.js";
+import { PERSISTED_IMAGES_DIR, PERSISTED_TOOL_OUTPUT_DIR, PERSISTED_TOOL_OUTPUT_MAX_BYTES, ARTIFACTS_DIR_NAME } from "../env.js";
 
-/** 单个工具结果/命令输出允许内联到日志的最大字节数。 */
-export const PERSISTED_TOOL_OUTPUT_MAX_BYTES = 64 * 1024;
+export { PERSISTED_IMAGES_DIR, PERSISTED_TOOL_OUTPUT_DIR, PERSISTED_TOOL_OUTPUT_MAX_BYTES } from "../env.js";
 
 /** 截断后追加在正文末尾的标记。 */
 export const TOOL_OUTPUT_TRUNCATION_MARKER =
   "\n... output truncated for persistence; read the full copy with read_file ...\n";
-
-/** 大工具结果的全文目录（相对会话目录）；写进日志的指针本身必须是拼好的绝对路径。 */
-export const PERSISTED_TOOL_OUTPUT_DIR = "artifacts/agent-outputs";
-
-/** 图片外置目录（相对会话目录）。 */
-export const PERSISTED_IMAGES_DIR = "images";
 
 export interface CapPersistedEntryOptions {
   sessionDir: string;
@@ -116,7 +110,7 @@ export function capPersistedEntry(entry: LogEntry, opts: CapPersistedEntryOption
     const context: AttachmentContext = {
       projectRoot: opts.sessionDir,
       sessionDir: () => opts.sessionDir,
-      artifactsDir: () => join(opts.sessionDir, "artifacts"),
+      artifactsDir: () => join(opts.sessionDir, ARTIFACTS_DIR_NAME),
       supportsMultimodal: () => true,
       nextImageNumber: () => nextImage++,
     };

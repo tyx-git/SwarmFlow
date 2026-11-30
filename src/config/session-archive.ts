@@ -21,11 +21,12 @@ import { basename, dirname, join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 import { acquireSessionLock, releaseSessionLock } from "./session-lock.js";
+import { COLD_ARCHIVE_DIR, LOG_JSONL_FILENAME, PROJECTS_DIR_NAME } from "../env.js";
 
-export const COLD_ARCHIVE_DIR = "archived_sessions";
+export { COLD_ARCHIVE_DIR } from "../env.js";
 
 /** 活动日志文件名。 */
-const ACTIVE_LOG_NAME = "log.jsonl" as const;
+const ACTIVE_LOG_NAME = LOG_JSONL_FILENAME;
 export type ActiveLogName = typeof ACTIVE_LOG_NAME;
 
 export interface ColdArchiveMove {
@@ -80,7 +81,7 @@ export async function archiveSessionDir(sessionDir: string): Promise<ColdArchive
 
   const projectDir = dirname(sessionDir);
   const projectsRoot = dirname(projectDir);
-  if (basename(projectsRoot) !== "projects") {
+  if (basename(projectsRoot) !== PROJECTS_DIR_NAME) {
     throw new Error(`会话不在 projects/ 下：${sessionDir}`);
   }
   const baseDir = dirname(projectsRoot);
@@ -149,7 +150,7 @@ export function restoreSessionDir(archiveDir: string): ColdRestoreMove {
   const projectSlug = basename(dirname(archiveDir));
   const sessionId = basename(archiveDir);
   const baseDir = dirname(archiveRoot);
-  const target = join(baseDir, "projects", projectSlug, sessionId);
+  const target = join(baseDir, PROJECTS_DIR_NAME, projectSlug, sessionId);
   if (existsSync(target)) throw new Error(`恢复目标已存在：${target}`);
 
   const logFile = expandActiveLog(archiveDir);

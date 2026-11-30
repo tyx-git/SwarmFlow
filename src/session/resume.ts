@@ -1,4 +1,4 @@
-﻿import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
@@ -8,6 +8,7 @@ import { listSessionsInProject, type SessionInfo } from "../config/session-list.
 import type { SessionStore } from "../config/session-store.js";
 import type { Session } from "../session.js";
 import { createUiText, getUiLanguage } from "../ui/text.js";
+import { PROJECTS_DIR_NAME } from "../env.js";
 
 export type { SessionInfo };
 export { listSessionsInProject as listSessionsForProject };
@@ -39,7 +40,7 @@ export function formatSize(bytes: number): string {
  */
 export function findSessionById(sessionId: string, homeDir?: string): FoundSession | null {
   const base = homeDir ?? getSwarmflowHomeDir();
-  const projectsRoot = join(base, "projects");
+  const projectsRoot = join(base, PROJECTS_DIR_NAME);
   if (!existsSync(projectsRoot)) return null;
 
   for (const projectName of readdirSync(projectsRoot)) {

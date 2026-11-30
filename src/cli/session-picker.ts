@@ -14,6 +14,7 @@ import { join, relative, resolve } from "node:path";
 
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
 import { createUiText, getUiLanguage } from "../ui/text.js";
+import { PROJECTS_DIR_NAME } from "../env.js";
 
 import { findSessionById, findSessionByName, listSessionsForProject, formatSize } from "../session/resume.js";
 
@@ -24,7 +25,7 @@ interface GlobalSessionGroup {
 }
 
 function listGlobalSessionGroups(homeDir: string): GlobalSessionGroup[] {
-  const projectsRoot = join(homeDir, "projects");
+  const projectsRoot = join(homeDir, PROJECTS_DIR_NAME);
   if (!existsSync(projectsRoot)) return [];
   const groups: GlobalSessionGroup[] = [];
   for (const name of readdirSync(projectsRoot).sort((a, b) => a.localeCompare(b))) {
@@ -46,7 +47,7 @@ function listGlobalSessionGroups(homeDir: string): GlobalSessionGroup[] {
 }
 
 function deleteGlobalSession(sessionDir: string, homeDir: string): boolean {
-  const root = resolve(join(homeDir, "projects"));
+  const root = resolve(join(homeDir, PROJECTS_DIR_NAME));
   const target = resolve(sessionDir);
   const relativePath = relative(root, target);
   const parts = relativePath.split(/[\\/]+/);
@@ -204,7 +205,7 @@ async function getCurrentProjectInfo(): Promise<{ projectDir: string; projectPat
   const cwd = process.cwd();
   const { projectSlug } = await import( "../config/storage-layout.js");
   const slug = projectSlug(cwd);
-  const projectDir = join(getSwarmflowHomeDir(), "projects", slug);
+  const projectDir = join(getSwarmflowHomeDir(), PROJECTS_DIR_NAME, slug);
   return { projectDir, projectPath: cwd };
 }
 

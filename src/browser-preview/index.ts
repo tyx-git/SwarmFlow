@@ -14,13 +14,14 @@ import { join } from "node:path";
 import { startServer } from "./server.js";
 import { browser } from "../platform/index.js";
 import { getUiCommonColors } from "../config/ui-colors.js";
+import { CHROME_DIR_NAME, SWARMFLOW_DIR_NAME } from "../env.js";
 
 export { stopServer } from "./server.js";
 
 // ── 辅助函数 ──
 
 function ensureChromeDir(sessionId: string, cwd: string): string {
-  const dir = join(cwd, ".swarmflow", sessionId, "chrome");
+  const dir = join(cwd, SWARMFLOW_DIR_NAME, sessionId, CHROME_DIR_NAME);
   mkdirSync(dir, { recursive: true });
   return dir;
 }

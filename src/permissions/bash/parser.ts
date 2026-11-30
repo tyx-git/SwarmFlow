@@ -18,11 +18,9 @@ import type {
   ParsedBashSegment,
   UnsupportedBashScript,
 } from "./types.js";
+import { BASH_PARSE_TIMEOUT_MS as DEFAULT_TIMEOUT_MS } from "../../env.js";
 
 const require = createRequire(import.meta.url);
-
-/** 默认解析超时（毫秒） */
-const DEFAULT_TIMEOUT_MS = 50;
 
 // ------------------------------------------------------------------
 // WASM 路径解析

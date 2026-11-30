@@ -11,7 +11,7 @@ import type { ComposerTokenVisuals } from "../../composer-tokens.js";
 import type { UiText } from "../../../../src/ui/text.js";
 import { createTextAttributes } from "@opentui/core";
 import { PresentationPanel } from "../../components/entry/presentation-panel.js";
-import { VERSION } from "../../../../src/version.js";
+import { VERSION } from "../../../../src/env.js";
 import { GlowText } from "../glow-text.js";
 
 const ATTRS_BOLD = createTextAttributes({ bold: true });

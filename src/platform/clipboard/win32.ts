@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Windows 剪贴板 provider。
  *
  * 文本：通过 `clip.exe`（自 Vista 以来内置于 Windows）传输，
@@ -24,6 +24,8 @@ import { readFileSync, unlinkSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+
+import { CLIPBOARD_TOOL_TIMEOUT_MS } from "../../env.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -79,7 +81,7 @@ async function readImageViaPowerShell(): Promise<ClipboardImage | null> {
     const { stdout } = await execFileAsync(
       "powershell.exe",
       ["-NoProfile", "-NonInteractive", "-Command", buildReadImageScript(tempPath)],
-      { encoding: "utf8", windowsHide: true, timeout: 5000 },
+      { encoding: "utf8", windowsHide: true, timeout: CLIPBOARD_TOOL_TIMEOUT_MS },
     );
 
     const out = typeof stdout === "string" ? stdout.trim() : "";

@@ -2,6 +2,7 @@
 import type { ToolDef } from "../../providers/types.js";
 import { resolveBackend, searchBrave, searchDuckDuckGo, searchExaApi, searchExaFreeMcp, searchParallelFreeMcp, searchSerper, searchTavily } from "./engines.js";
 import { formatResults } from "./results.js";
+import { WEB_SEARCH_TIMEOUT_MS as SEARCH_TIMEOUT_MS } from "../../env.js";
 
 // ------------------------------------------------------------------
 // 工具定义
@@ -44,8 +45,6 @@ export function toolBuiltinWebSearchPassthrough(
 // ------------------------------------------------------------------
 // 客户端 Web 搜索执行器
 // ------------------------------------------------------------------
-
-const SEARCH_TIMEOUT_MS = 25_000;
 
 export async function toolWebSearch(
   query: string,

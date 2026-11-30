@@ -10,6 +10,7 @@ import type { LogEntry } from "../context/entry/types.js";
 import { createInputReceived, createUserMessage as createUserMessageEntry } from "../context/entry/factories.js";
 import type { SessionLog } from "./log.js";
 import { getLogger } from "../logging/logger.js";
+import { IDLE_GC_MIN_INTERVAL_MS } from "../env.js";
 import {
   beginWorkIfNeededIn,
   finishWorkInLog,
@@ -64,7 +65,7 @@ export function maybeRunIdleGc(host: RoundTrackingHost): void {
   const gc = (globalThis as { gc?: () => void }).gc;
   if (typeof gc !== "function") return;
   const now = Date.now();
-  if (now - host._lastIdleGcAt < 10_000) return;
+  if (now - host._lastIdleGcAt < IDLE_GC_MIN_INTERVAL_MS) return;
   host._lastIdleGcAt = now;
   try {
     gc();

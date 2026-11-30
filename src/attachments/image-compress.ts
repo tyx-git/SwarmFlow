@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 图片压缩 / 调整大小。
  *
  * 使用 `jimp` 实现（纯 JS，跨平台）。约束与之前基于 sips 的实现相同：
@@ -18,11 +18,7 @@
  *      （与之前 sips 回退行为一致）。
  */
 
-
-/** 长边最大像素数 */
-const MAX_LONG_EDGE = 2000;
-/** 最大文件大小（字节） */
-const MAX_SIZE_BYTES = 4.5 * 1024 * 1024; // 4.5 MB
+import { IMAGE_MAX_BYTES as MAX_SIZE_BYTES, IMAGE_MAX_LONG_EDGE as MAX_LONG_EDGE } from "../env.js";
 
 // 当 PNG 输出过大时使用的 JPEG 质量阶梯。
 // 每个值作为 `getBuffer("image/jpeg", { quality })` 的 quality 参数。

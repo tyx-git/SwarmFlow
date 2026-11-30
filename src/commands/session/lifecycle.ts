@@ -9,6 +9,7 @@ import type { Session } from "../../session.js";
 
 import { reRegisterSkillCommands } from "../ecosystem/skills.js";
 import { type CommandContext } from "../types.js";
+import { LOG_JSONL_FILENAME } from "../../env.js";
 
 export async function cmdNew(ctx: CommandContext, _args: string): Promise<void> {
   if (ctx.restartRuntimeForNewSession) {
@@ -179,7 +180,7 @@ export async function cmdFork(ctx: CommandContext): Promise<void> {
   ctx.autoSave();
 
   // 空会话不记录日志。
-  if (!existsSync(join(sourceDir, "log.jsonl"))) {
+  if (!existsSync(join(sourceDir, LOG_JSONL_FILENAME))) {
     hint("Cannot fork an empty session.");
     return;
   }

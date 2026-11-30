@@ -5,9 +5,7 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { SEARCH_BUDGET_MS } from "./limits.js";
-
-const SEARCH_OUTPUT_CAP = 60_000;
+import { SEARCH_BUDGET_MS, SEARCH_OUTPUT_CHAR_CAP, SEARCH_STDERR_TAIL_CHARS } from "../env.js";
 
 export interface NativeSearchResult {
   available: boolean;
@@ -46,7 +44,7 @@ function runSearch(
   cwd: string,
   signal?: AbortSignal,
   envOverrides?: NodeJS.ProcessEnv,
-  outputCap = SEARCH_OUTPUT_CAP,
+  outputCap = SEARCH_OUTPUT_CHAR_CAP,
 ): Promise<string> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
@@ -83,7 +81,7 @@ function runSearch(
     });
     child.stderr.on("data", (chunk: string) => {
       stderr += chunk;
-      if (stderr.length > 10_000) stderr = stderr.slice(-10_000);
+      if (stderr.length > SEARCH_STDERR_TAIL_CHARS) stderr = stderr.slice(-SEARCH_STDERR_TAIL_CHARS);
     });
     child.once("error", (error) => finish(`ERROR: ${error.message}`));
     child.once("close", (code) => {

@@ -7,9 +7,9 @@
 import type { LogEntry, TuiDisplayKind } from "../entry/types.js";
 import { buildAgentResultTuiPreview } from "../entry/agent-result-preview.js";
 import type { ConversationEntry, ConversationEntryKind } from "../../ui/contracts.js";
+import { DEFAULT_COMPACT_FOLD_THRESHOLD } from "../../env.js";
 
-/** 折叠边界前保留的压缩窗口数；归档清理与 TUI 折叠共用同一边界。 */
-export const DEFAULT_COMPACT_FOLD_THRESHOLD = 3;
+export { DEFAULT_COMPACT_FOLD_THRESHOLD } from "../../env.js";
 
 export interface CompactFoldBoundary {
   /** 该索引及之前的条目被折叠；-1 表示不折叠。 */

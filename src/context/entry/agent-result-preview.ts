@@ -2,8 +2,9 @@
  * agent_result 条目的 TUI 预览行数上限与预览构造。
  */
 
-/** agent_result TUI 预览的最大行数 */
-export const AGENT_RESULT_TUI_PREVIEW_LINES = 8;
+import { AGENT_RESULT_TUI_PREVIEW_LINES } from "../../env.js";
+
+export { AGENT_RESULT_TUI_PREVIEW_LINES } from "../../env.js";
 
 /** 构建 agent_result 的 TUI 预览文本 */
 export function buildAgentResultTuiPreview(

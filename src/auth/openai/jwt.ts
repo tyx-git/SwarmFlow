@@ -1,6 +1,6 @@
 /** 访问令牌的 JWT 解析、账号 ID 提取与过期判断。 */
 
-import { REFRESH_SKEW_SECONDS } from "./endpoints.js";
+import { OPENAI_REFRESH_SKEW_SECONDS as REFRESH_SKEW_SECONDS } from "../../env.js";
 
 // =============================================================================
 // 常量

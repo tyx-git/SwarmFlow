@@ -10,6 +10,7 @@ import { type ResolvedModelSelection } from "../../models/selection.js";
 import { getCurrentModelDescriptor } from "../../models/presentation.js";
 
 import { THINKING_LEVEL_LIST } from "../../config/thinking.js";
+import { DEFAULT_CONTEXT_LENGTH } from "../../env.js";
 import { createUiText, getUiLanguage } from "../../ui/text.js";
 
 import { persistSettingsPatch } from "../settings-patch.js";
@@ -82,7 +83,7 @@ export function persistRuntimeModelConfig(ctx: CommandContext, selection: Resolv
   })();
   const contextLength = typeof model?.contextLength === "number" && model.contextLength > 0
     ? model.contextLength
-    : 128_000;
+    : DEFAULT_CONTEXT_LENGTH;
   const models = [...(provider.models ?? [])];
   if (!models.some((item) => item.id === selection.modelId)) {
     models.push({ id: selection.modelId, context_length: contextLength });

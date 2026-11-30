@@ -15,27 +15,25 @@
  * 3. **不能因为看到 4xx 就放弃。** 只有在"没有任何可重试证据"时才停摆。
  */
 
+import {
+  INCOMPLETE_RETRY_BASE_DELAY_MS,
+  MAX_INCOMPLETE_TURN_RETRIES,
+  MAX_NETWORK_RETRIES,
+  RETRY_BASE_DELAY_MS,
+  RETRY_MAX_DELAY_MS,
+} from "../env.js";
+
+export {
+  INCOMPLETE_RETRY_BASE_DELAY_MS,
+  MAX_INCOMPLETE_TURN_RETRIES,
+  MAX_NETWORK_RETRIES,
+  RETRY_BASE_DELAY_MS,
+  RETRY_MAX_DELAY_MS,
+} from "../env.js";
+
 // ------------------------------------------------------------------
 // 常量
 // ------------------------------------------------------------------
-
-/** 每个回合的最大网络错误重试次数。 */
-export const MAX_NETWORK_RETRIES = 5;
-
-/** 退避基数：第一次重试等待 5 秒，之后每次翻倍。 */
-export const RETRY_BASE_DELAY_MS = 5_000;
-
-/**
- * "回合未完成"（空响应 / 输出被 max_tokens 截断 / 断流）的最大重掷次数。
- *
- * 与网络故障分开计数：上游是响应了的，只是产出不可用。这类故障靠退避等待
- * 解决不了，靠重新采样（temperature>0 时输出不同）才可能解决，所以次数少、
- * 等待短，避免把 5 次网络预算和 80 秒等待烧在一次毫无意义的停顿上。
- */
-export const MAX_INCOMPLETE_TURN_RETRIES = 3;
-
-/** 未完成回合重掷的退避基数：0.5 秒起，每次翻倍。 */
-const INCOMPLETE_RETRY_BASE_DELAY_MS = 500;
 
 /**
  * TurnIncompleteError 携带的标记码。
@@ -45,9 +43,6 @@ const INCOMPLETE_RETRY_BASE_DELAY_MS = 500;
  * 让 lib 反向依赖 agents/providers（那会造成循环引用）。
  */
 export const TURN_INCOMPLETE_ERROR_CODE = "TURN_INCOMPLETE";
-
-/** 单次退避上限（防止抖动把等待时间放大到不可接受）。 */
-const RETRY_MAX_DELAY_MS = 120_000;
 
 /**
  * 从错误信息里提取 HTTP 状态码。

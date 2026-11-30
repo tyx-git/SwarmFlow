@@ -19,11 +19,14 @@ import { fileURLToPath } from "node:url";
 import type { ToolDef } from "../providers/types.js";
 import { truncateMiddle } from "./output-truncation.js";
 
-const MAX_JSON_INPUT_BYTES = 50 * 1024 * 1024;
-const MAX_JSON_OUTPUT_CHARS = 80_000;
-const MAX_QUERY_LENGTH = 2_000;
-/** jq 自身没有超时机制，由宿主进程兜底。 */
-export const JQ_TIMEOUT_MS = 8_000;
+import {
+  JQ_TIMEOUT_MS,
+  JSON_QUERY_MAX_INPUT_BYTES as MAX_JSON_INPUT_BYTES,
+  JSON_QUERY_MAX_LENGTH as MAX_QUERY_LENGTH,
+  JSON_QUERY_MAX_OUTPUT_CHARS as MAX_JSON_OUTPUT_CHARS,
+} from "../env.js";
+
+export { JQ_TIMEOUT_MS } from "../env.js";
 
 function runJqBinary(
   executable: string,

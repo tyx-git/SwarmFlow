@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 多轮对话会话与上下文管理。
  *
  * 提供 Session 类——核心运行时编排器。
@@ -149,6 +149,7 @@ import {
 import { capPersistedEntry, shouldPersistEntry } from "./config/log-write-policy.js";
 
 import type { SwarmflowSettings } from "./config/settings/types.js";
+import { AGENTS_DIR_NAME, HISTORY_PAGE_DEFAULT_ENTRIES, SHELLS_DIR_NAME, SWARMFLOW_DIR_NAME, TURN_INDEX_AUTOCREATE_MAX_ENTRIES } from "./env.js";
 
 interface TurnMutationAggregate {
   livePaths: Set<string>;
@@ -158,8 +159,6 @@ interface TurnMutationAggregate {
 }
 
 /** 无历史分页的短会话在 turn_end 时自建索引；长日志仍等首次菜单读取重建。 */
-const TURN_INDEX_AUTOCREATE_MAX_ENTRIES = 5000;
-const HISTORY_PAGE_DEFAULT_ENTRIES = 200;
 
 function normalizeHistoryPageSize(value: number): number {
   if (!Number.isFinite(value)) return HISTORY_PAGE_DEFAULT_ENTRIES;
@@ -4915,12 +4914,12 @@ export class Session implements SessionLike {
    */
   private _resolveShellLogDir(): string {
     if (this._shellLogDirOverride) return this._shellLogDirOverride;
-    return join(this._projectRoot, ".swarmflow", this._resolveRootSessionId(), "shells");
+    return join(this._projectRoot, SWARMFLOW_DIR_NAME, this._resolveRootSessionId(), SHELLS_DIR_NAME);
   }
 
   /** 子会话的 shell 日志目录（挂在该根会话的 agents/<child-id> 下）。 */
   private _resolveChildShellLogDir(childId: string): string {
-    return join(this._projectRoot, ".swarmflow", this._resolveRootSessionId(), "agents", childId, "shells");
+    return join(this._projectRoot, SWARMFLOW_DIR_NAME, this._resolveRootSessionId(), AGENTS_DIR_NAME, childId, SHELLS_DIR_NAME);
   }
 
   /**

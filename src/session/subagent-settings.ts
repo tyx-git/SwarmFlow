@@ -11,6 +11,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
+import { AGENTS_DIR_NAME, SUBAGENT_SETTINGS_FILENAME, SWARMFLOW_DIR_NAME } from "../env.js";
 
 /** 内置 Agent 角色。 */
 export enum AgentRole {
@@ -67,7 +68,7 @@ export class SubagentSettingsLoadError extends Error {
 
 /** 项目目录下当前会话的子代理配置路径。 */
 export function subagentSettingsPath(projectRoot: string, sessionDir: string): string {
-  return join(projectRoot, ".swarmflow", basename(sessionDir), "agents", "subagent.json");
+  return join(projectRoot, SWARMFLOW_DIR_NAME, basename(sessionDir), AGENTS_DIR_NAME, SUBAGENT_SETTINGS_FILENAME);
 }
 
 function isRoleSettings(value: unknown): value is SubagentRoleSettings {

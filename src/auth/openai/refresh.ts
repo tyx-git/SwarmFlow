@@ -1,6 +1,6 @@
 /** 访问令牌刷新与过期前自动续期入口。 */
 
-import { CLIENT_ID, TOKEN_URL } from "./endpoints.js";
+import { OPENAI_CLIENT_ID as CLIENT_ID, OPENAI_TOKEN_URL as TOKEN_URL } from "../../env.js";
 import { fetchForm } from "./http.js";
 import { isTokenExpiring } from "./jwt.js";
 import { type OAuthTokens, loadAuthStore, saveOAuthTokens } from "./token-store.js";

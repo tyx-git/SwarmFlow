@@ -7,7 +7,7 @@ import { createServer, type Server } from "node:http";
 import { browser } from "../../platform/index.js";
 import { getUiCommonColors } from "../../config/ui-colors.js";
 
-import { AUTHORIZE_URL, AUTH_TIMEOUT_MS, CLIENT_ID, PKCE_CALLBACK_HOST, PKCE_CALLBACK_PORT, PKCE_REDIRECT_URI, PKCE_SCOPES, TOKEN_URL } from "./endpoints.js";
+import { OPENAI_AUTHORIZE_URL as AUTHORIZE_URL, OPENAI_AUTH_TIMEOUT_MS as AUTH_TIMEOUT_MS, OPENAI_CLIENT_ID as CLIENT_ID, OPENAI_TOKEN_URL as TOKEN_URL, PKCE_CALLBACK_HOST, PKCE_CALLBACK_PORT, PKCE_REDIRECT_URI, PKCE_SCOPES } from "../../env.js";
 import { fetchForm } from "./http.js";
 import { type OAuthTokens } from "./token-store.js";
 import { type HeadlessOAuthOptions } from "./types.js";

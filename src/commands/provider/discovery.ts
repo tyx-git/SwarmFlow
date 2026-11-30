@@ -9,6 +9,7 @@ import { fetchModelsFromServer } from "../../models/discovery.js";
 import { findProviderPreset } from "../../providers/presets.js";
 import { providerApiKeyName } from "../../providers/provider-specs.js";
 import { setDotenvKey } from "../../lifecycle/dotenv.js";
+import { SMALL_CONTEXT_LENGTH, PROVIDER_DISCOVERY_TIMEOUT_MS } from "../../env.js";
 
 import { persistModelSelection, promptThinkingLevel } from "../model/persistence.js";
 import { normalizeEndpointUrl } from "./endpoint.js";
@@ -57,7 +58,7 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
   // 发现模型——先不带钥匙试一试，然后再问是否需要
   ctx.showMessage(t.get(["Commands", "/provider", "local", "scan"], { url: baseUrl }));
   let apiKey = "local";
-  let discovered = await fetchModelsFromServer(baseUrl, 5000, apiKey);
+  let discovered = await fetchModelsFromServer(baseUrl, PROVIDER_DISCOVERY_TIMEOUT_MS, apiKey);
   if (discovered.length === 0) {
     // 可能是一个验证问题-要求API密钥
     const keyInput = await ctx.promptSecret?.({
@@ -66,7 +67,7 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
     });
     if (keyInput?.trim()) {
       apiKey = keyInput.trim();
-      discovered = await fetchModelsFromServer(baseUrl, 5000, apiKey);
+      discovered = await fetchModelsFromServer(baseUrl, PROVIDER_DISCOVERY_TIMEOUT_MS, apiKey);
     }
   }
   if (discovered.length === 0) {
@@ -96,7 +97,7 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
       message: t.get(["Commands", "/provider", "local", "contextUnknown"], { provider: preset.name }),
       options: [
         { label: "8K", value: "8192" },
-        { label: "32K", value: "32768" },
+        { label: "32K", value: String(SMALL_CONTEXT_LENGTH) },
         { label: "64K", value: "65536" },
         { label: "128K", value: "131072" },
         { label: t.get(["Commands", "/provider", "local", "enterContext"]), value: "__custom__" },
@@ -107,7 +108,7 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
       const ctxInput = await ctx.promptSecret?.({
         message: t.get(["Commands", "/provider", "local", "contextTokens"], { provider: preset.name }),
       });
-      contextLength = parseInt(ctxInput ?? "", 10) || 32768;
+      contextLength = parseInt(ctxInput ?? "", 10) || SMALL_CONTEXT_LENGTH;
     } else {
       contextLength = parseInt(ctxChoice, 10);
     }
@@ -122,7 +123,7 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
     base_url: baseUrl,
     models: [
       ...((existing.providers?.[providerId]?.models ?? []).filter((m) => m.id !== modelChoice)),
-      { id: modelChoice, context_length: contextLength ?? 32_768, web_search: false },
+      { id: modelChoice, context_length: contextLength ?? SMALL_CONTEXT_LENGTH, web_search: false },
     ],
   };
   if (apiKey !== "local") {

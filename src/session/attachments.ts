@@ -12,6 +12,7 @@ import { processFileAttachments } from "../attachments/pipeline.js";
 import { parseReferences } from "../attachments/reference.js";
 import { hasFiles as fileAttachHasFiles, hasImages as fileAttachHasImages } from "../attachments/types.js";
 import { SafePathError, safePath } from "../security/path.js";
+import { PERSISTED_IMAGES_DIR } from "../env.js";
 
 /** 附件处理所需的会话侧状态。 */
 export interface AttachmentContext {
@@ -47,7 +48,7 @@ export function extractAndSaveImages(
   const sessionDir = ctx.sessionDir();
   if (!sessionDir) return content; // 没有会话目录，无法落盘
 
-  const imagesDir = join(sessionDir, "images");
+  const imagesDir = join(sessionDir, PERSISTED_IMAGES_DIR);
   try {
     mkdirSync(imagesDir, { recursive: true });
   } catch {
@@ -99,10 +100,10 @@ export function resolveImageRef(
 ): { data: string; media_type: string } | null {
   if (!sessionDir || typeof refPath !== "string") return null;
   const parts = refPath.split(/[\\/]/);
-  if (parts.length !== 2 || parts[0] !== "images" || !parts[1] || parts[1] === "." || parts[1] === "..") {
+  if (parts.length !== 2 || parts[0] !== PERSISTED_IMAGES_DIR || !parts[1] || parts[1] === "." || parts[1] === "..") {
     return null;
   }
-  const imagesDir = join(sessionDir, "images");
+  const imagesDir = join(sessionDir, PERSISTED_IMAGES_DIR);
   try {
     const checked = safePath({
       baseDir: imagesDir,

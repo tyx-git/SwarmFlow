@@ -191,4 +191,4 @@ export type {
 
 // -- 版本 --------------------------------------------------------------
 /** 当前 SwarmFlow 版本号。 */
-export { VERSION } from "./version.js";
+export { VERSION } from "./env.js";

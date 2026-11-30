@@ -16,8 +16,10 @@ import {
 } from "../providers/presets.js";
 import { fetchModelsFromServer } from "../models/discovery.js";
 import { normalizeEndpointUrl } from "../commands/provider/endpoint.js";
+import { PROVIDER_DISCOVERY_TIMEOUT_MS, SMALL_CONTEXT_LENGTH } from "../env.js";
 import { setDotenvKey, getDotenvKey } from "../lifecycle/dotenv.js";
 import { providerApiKeyName } from "../providers/provider-specs.js";
+import { PROMPTS_DIR_NAME, SKILLS_DIR_NAME, SWARMFLOW_DIR_NAME, TEMPLATES_DIR_NAME } from "../env.js";
 import type { SwarmflowSettings, ProviderEntry } from "../config/settings/types.js";
 import { saveSettings, globalSettingsPath, loadGlobalSettings } from "../config/settings/io.js";
 import { hasOAuthTokens } from "../auth/openai/token-store.js";
@@ -120,7 +122,7 @@ export class InitService {
     const effectiveKey = apiKey?.trim() || "local";
     const models = await fetchModelsFromServer(
       normalizeEndpointUrl(baseUrl, "openai-chat").baseUrl,
-      5000,
+      PROVIDER_DISCOVERY_TIMEOUT_MS,
       effectiveKey,
     );
     return { ok: true, models };
@@ -138,7 +140,7 @@ export class InitService {
     }
     const entry: ProviderEntry = {
       base_url: normalizeEndpointUrl(baseUrl, "openai-chat").baseUrl,
-      models: [{ id: modelId, context_length: contextLength ?? 32_768 }],
+      models: [{ id: modelId, context_length: contextLength ?? SMALL_CONTEXT_LENGTH }],
     };
     this.configuredProviders.set(providerId, entry);
   }
@@ -251,11 +253,11 @@ export class InitService {
 
     saveSettings(settings, globalSettingsPath(this.homeDir));
 
-    mkdirSync(join(this.homeDir, "prompts", "templates"), { recursive: true });
-    mkdirSync(join(this.homeDir, "skills"), { recursive: true });
+    mkdirSync(join(this.homeDir, PROMPTS_DIR_NAME, TEMPLATES_DIR_NAME), { recursive: true });
+    mkdirSync(join(this.homeDir, SKILLS_DIR_NAME), { recursive: true });
 
     // 为会话产物创建 workspace 的 .swarmflow 目录占位。
-    mkdirSync(join(process.cwd(), ".swarmflow"), { recursive: true });
+    mkdirSync(join(process.cwd(), SWARMFLOW_DIR_NAME), { recursive: true });
   }
 
   // ── 内部辅助函数 ──

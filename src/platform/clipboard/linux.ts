@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Linux 剪贴板 provider。
  *
  * 在模块加载时探测环境一次：
@@ -16,6 +16,7 @@ import { spawn } from "node:child_process";
 import type { ClipboardImage, ClipboardImageMediaType, ClipboardProvider } from "../types.js";
 import { commandExists, linuxDisplayServer } from "../detect.js";
 import { osc52Clipboard } from "./osc52.js";
+import { CLIPBOARD_TOOL_TIMEOUT_MS } from "../../env.js";
 
 interface LinuxClipboardTooling {
   /** 用于诊断的标识符。 */
@@ -115,7 +116,7 @@ async function readImageBytes(
       const timer = setTimeout(() => {
         try { proc.kill("SIGKILL"); } catch { }
         resolve(null);
-      }, 5000);
+      }, CLIPBOARD_TOOL_TIMEOUT_MS);
       proc.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
       proc.on("error", () => { clearTimeout(timer); resolve(null); });
       proc.on("close", (code) => {

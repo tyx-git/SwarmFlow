@@ -22,18 +22,10 @@ import type { SessionLog } from "./log.js";
 import type { AskRequest } from "../ask.js";
 import { appendManualInstruction, COMPACT_PROMPT_OUTPUT, COMPACT_PROMPT_TOOLCALL } from "./prompts.js";
 import { createUserMessage as createUserMessageEntry } from "../context/entry/factories.js";
+import { MAX_AUTO_COMPACTS_PER_TURN, MAX_COMPACT_PHASE_ROUNDS, MAX_CONTINUATION_CHARS, MIN_CONTINUATION_CHARS, VERBATIM_ASSISTANT_CAP, VERBATIM_TOOL_CAP, VERBATIM_USER_CAP } from "../env.js";
 
-const MAX_COMPACT_PHASE_ROUNDS = 10;
-/** 同一个 turn() 内自动压缩（before_turn + mid_turn）的硬上限。 */
-export const MAX_AUTO_COMPACTS_PER_TURN = 3;
-/** continuation 的最小长度；短于此视为压缩阶段失败，不提交。 */
-export const MIN_CONTINUATION_CHARS = 200;
-/** continuation 的硬上限；超长摘要会在下一轮立刻再次压缩。 */
-export const MAX_CONTINUATION_CHARS = 16_000;
-/** 逐字 tail 的字符上限（已定案 4k/4k/2k）。 */
-export const VERBATIM_USER_CAP = 4_000;
-export const VERBATIM_ASSISTANT_CAP = 4_000;
-export const VERBATIM_TOOL_CAP = 2_000;
+export { MAX_AUTO_COMPACTS_PER_TURN, MAX_CONTINUATION_CHARS, MIN_CONTINUATION_CHARS, VERBATIM_ASSISTANT_CAP, VERBATIM_TOOL_CAP, VERBATIM_USER_CAP } from "../env.js";
+
 /** 压缩阶段控制文本，不能进入 continuation。 */
 const COMPACT_CONTROL_MARKERS = [
   "[SYSTEM: COMPACT REQUIRED]",

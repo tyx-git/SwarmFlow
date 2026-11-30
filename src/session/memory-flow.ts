@@ -16,11 +16,9 @@ import { globalMemoryPath } from "../prompts/assembler.js";
 import { ToolResult } from "../providers/response.js";
 import { atomicWriteTextFile, withFileWriteLock } from "../tools/file-write.js";
 import { expectArgsObject } from "../tools/arg-validation.js";
+import { MEMORY_MAX_BYTES, MEMORY_MAX_LINE_CHARS, MEMORY_MAX_LINES } from "../env.js";
 
-/** 行数、单行长度与总字节上限：3 KiB 远小于注入端 8 KiB 预算，规则不会被静默截断。 */
-export const MEMORY_MAX_LINES = 40;
-export const MEMORY_MAX_LINE_CHARS = 120;
-export const MEMORY_MAX_BYTES = 3072;
+export { MEMORY_MAX_BYTES, MEMORY_MAX_LINE_CHARS, MEMORY_MAX_LINES } from "../env.js";
 
 const READ_HINT =
   "Call memory with no arguments to read it, or put the complete new file between " +

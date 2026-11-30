@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 钩子命令运行器。
  *
  * 生成钩子命令，将事件负载作为 JSON 写入 stdin，
@@ -8,8 +8,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { osCapabilities } from "../platform/index.js";
 import type { HookManifest, HookPayload, HookOutput } from "./types.js";
-
-const DEFAULT_TIMEOUT_MS = 10_000;
+import { HOOK_DEFAULT_TIMEOUT_MS as DEFAULT_TIMEOUT_MS } from "../env.js";
 
 export interface HookRunResult {
   success: boolean;

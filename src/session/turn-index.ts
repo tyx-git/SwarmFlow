@@ -22,8 +22,9 @@ import { join } from "node:path";
 import type { ArchivedMutationInfo, ArchivedTurnInfo } from "../config/archive.js";
 import type { LogEntry, TurnKind } from "../context/entry/types.js";
 import { SessionLog } from "./log.js";
+import { TURN_INDEX_FILENAME } from "../env.js";
 
-export const TURN_INDEX_FILENAME = "log.index.jsonl";
+export { TURN_INDEX_FILENAME } from "../env.js";
 export const TURN_INDEX_VERSION = 1;
 
 export interface TurnIndexTurn {

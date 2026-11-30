@@ -1,4 +1,10 @@
 /** 搜索结果的值类型、文本/JSON 解析与展示格式化。 */
+import {
+  SEARCH_RESULT_MAX_EXCERPT_CHARS as RESULT_MAX_EXCERPT_CHARS,
+  SEARCH_RESULT_MAX_VISIBLE_EXCERPTS as MAX_VISIBLE_EXCERPTS,
+  SEARCH_RESULT_SOFT_LOOKAHEAD_CHARS as SOFT_TRUNCATE_LOOKAHEAD_CHARS,
+} from "../../env.js";
+
 // ------------------------------------------------------------------
 // 工具定义
 // ------------------------------------------------------------------
@@ -11,12 +17,6 @@ export interface SearchResult {
   author?: string;
   score?: number;
 }
-
-const RESULT_MAX_EXCERPT_CHARS = 2_400;
-
-const SOFT_TRUNCATE_LOOKAHEAD_CHARS = 200;
-
-const MAX_VISIBLE_EXCERPTS = 3;
 
 const TEXT_RESULT_FIELD_LABELS = [
   "Title",

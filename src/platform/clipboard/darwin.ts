@@ -1,4 +1,4 @@
-﻿/**
+/**
  * macOS 剪贴板 provider。
  *
  * 文本：pbcopy
@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import type { ClipboardImage, ClipboardImageMediaType, ClipboardProvider } from "../types.js";
+import { CLIPBOARD_TOOL_TIMEOUT_MS } from "../../env.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -67,7 +68,7 @@ export const darwinClipboard: ClipboardProvider = {
 
     try {
       const { stdout } = await execFileAsync("osascript", ["-e", buildExportScript(tempPath)], {
-        timeout: 5000,
+        timeout: CLIPBOARD_TOOL_TIMEOUT_MS,
       });
 
       const uti = stdout.trim();

@@ -1,4 +1,4 @@
-﻿/** bash / bash_background 执行器：超时、输出截断与溢出落盘，并提供 time 与后台 shell 接管入口。 */
+/** bash / bash_background 执行器：超时、输出截断与溢出落盘，并提供 time 与后台 shell 接管入口。 */
 
 import {
   existsSync,
@@ -21,7 +21,7 @@ import {
   BASH_MAX_TIMEOUT,
   BASH_TIMEOUT_KILL_SIGNAL,
   BASH_MAX_OUTPUT_CHARS,
-} from "./limits.js";
+} from "../env.js";
 
 export function spillOutputToFile(
   baseDir: string,

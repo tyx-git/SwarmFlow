@@ -2,7 +2,7 @@
 
 import { browser } from "../../platform/index.js";
 
-import { AUTH_TIMEOUT_MS, CLIENT_ID, DEVICE_CODE_URL, DEVICE_POLL_URL, DEVICE_REDIRECT_URI, DEVICE_VERIFY_URL, TOKEN_URL } from "./endpoints.js";
+import { OPENAI_AUTH_TIMEOUT_MS as AUTH_TIMEOUT_MS, OPENAI_CLIENT_ID as CLIENT_ID, OPENAI_DEVICE_CODE_URL as DEVICE_CODE_URL, OPENAI_DEVICE_POLL_URL as DEVICE_POLL_URL, OPENAI_DEVICE_REDIRECT_URI as DEVICE_REDIRECT_URI, OPENAI_DEVICE_VERIFY_URL as DEVICE_VERIFY_URL, OPENAI_TOKEN_URL as TOKEN_URL } from "../../env.js";
 import { fetchForm, fetchJson } from "./http.js";
 import { type OAuthTokens } from "./token-store.js";
 import { type HeadlessOAuthOptions } from "./types.js";

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Web fetch 工具 — 获取 URL 内容并转换 HTML 为可读文本。
  *
  * 默认路径：
@@ -14,11 +14,13 @@ import { truncateMiddle } from "./output-truncation.js";
 // 常量
 // ------------------------------------------------------------------
 
-const FETCH_TIMEOUT_MS = 30_000;
-const FETCH_MAX_CONTENT_LENGTH = 5 * 1024 * 1024; // 原始 HTML 上限 5 MB
-const OUTPUT_MAX_CHARS = 100_000;
-const JINA_READER_PREFIX = "https://r.jina.ai/";
-const LOCAL_MAX_REDIRECTS = 10;
+import {
+  JINA_READER_PREFIX,
+  WEB_FETCH_MAX_CONTENT_LENGTH as FETCH_MAX_CONTENT_LENGTH,
+  WEB_FETCH_MAX_REDIRECTS as LOCAL_MAX_REDIRECTS,
+  WEB_FETCH_OUTPUT_MAX_CHARS as OUTPUT_MAX_CHARS,
+  WEB_FETCH_TIMEOUT_MS as FETCH_TIMEOUT_MS,
+} from "../env.js";
 
 // ------------------------------------------------------------------
 // 工具定义

@@ -16,12 +16,16 @@ import { getSensitiveFileReadReason } from "../security/sensitive-files.js";
 import { isExcludedDirName, isHiddenName } from "./scan-exclusions.js";
 import { truncateLine } from "./output-truncation.js";
 
-export const SYMBOL_SEARCH_MAX_RESULTS = 200;
-const SYMBOL_SEARCH_MAX_FILES = 5_000;
-const SYMBOL_SEARCH_MAX_FILE_SIZE = 2 * 1024 * 1024;
-const SYMBOL_SEARCH_MAX_DEPTH = 16;
-const SYMBOL_SEARCH_MAX_PATTERN_LENGTH = 200;
-const SYMBOL_SEARCH_LINE_MAX_CHARS = 1_000;
+import {
+  SYMBOL_SEARCH_LINE_MAX_CHARS,
+  SYMBOL_SEARCH_MAX_DEPTH,
+  SYMBOL_SEARCH_MAX_FILE_SIZE,
+  SYMBOL_SEARCH_MAX_FILES,
+  SYMBOL_SEARCH_MAX_PATTERN_LENGTH,
+  SYMBOL_SEARCH_MAX_RESULTS,
+} from "../env.js";
+
+export { SYMBOL_SEARCH_MAX_RESULTS } from "../env.js";
 
 export type SymbolKind =
   | "function"

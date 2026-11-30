@@ -18,18 +18,13 @@
 
 import languageTable from "../../assets/ui-texts/language.json" with { type: "json" };
 import { loadGlobalSettings } from "../config/settings/io.js";
+import { DEFAULT_UI_LANGUAGE, UI_LANGUAGES, type UiLanguage } from "../env.js";
+
+export { DEFAULT_UI_LANGUAGE, UI_LANGUAGES, type UiLanguage } from "../env.js";
 
 // ------------------------------------------------------------------
 // 语言
 // ------------------------------------------------------------------
-
-/** 界面语言。 */
-export type UiLanguage = "zh" | "en";
-
-export const DEFAULT_UI_LANGUAGE: UiLanguage = "zh";
-
-/** 受支持的界面语言（/language 命令与选择器共用）。 */
-export const UI_LANGUAGES: readonly UiLanguage[] = ["zh", "en"];
 
 /** JSON 顶层分区名。 */
 const SECTIONS: Record<UiLanguage, "Chinese" | "English"> = {

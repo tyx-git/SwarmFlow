@@ -1,4 +1,4 @@
-﻿/** read_file 执行器：按行窗口读取文本、图片与投影文档，处理敏感文件、大小与字符上限。 */
+/** read_file 执行器：按行窗口读取文本、图片与投影文档，处理敏感文件、大小与字符上限。 */
 
 import fs from "node:fs/promises";
 import { existsSync, statSync, readFileSync } from "node:fs";
@@ -26,7 +26,7 @@ import {
   READ_LINE_CHARS_FLOOR,
   READ_LINE_CHARS_CEILING,
   READ_MAX_CHARS,
-} from "./limits.js";
+} from "../env.js";
 import { fileTooLargeMessage } from "./file-version.js";
 
 export async function toolReadFile(

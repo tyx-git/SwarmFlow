@@ -15,6 +15,7 @@ import { randomSessionId } from "../config/storage-layout.js";
 import { buildLogHead } from "../config/log-codec.js";
 import { LOG_JSONL_FILENAME, parseRecordLine, readLogHeader, serializeRecord } from "../config/log-jsonl.js";
 import { discardRewindArtifacts } from "../session/rewind/artifacts.js";
+import { ARTIFACTS_DIR_NAME } from "../env.js";
 
 import type { ForkSessionPayload } from "./session-status-payloads.js";
 
@@ -46,7 +47,7 @@ export function forkSessionDirectory(
   }
 
   // fork 不应继承父会话的崩溃恢复事务；写锁是进程级内核对象，新目录路径本就无锁。
-  discardRewindArtifacts(join(newDir, "artifacts"));
+  discardRewindArtifacts(join(newDir, ARTIFACTS_DIR_NAME));
 
   try {
     const nowIso = new Date().toISOString();

@@ -1,6 +1,6 @@
-﻿export const LONG_PASTE_LINE_THRESHOLD = 15;
+import { LONG_PASTE_LINE_THRESHOLD, PASTE_PREVIEW_CHARS } from "../../env.js";
 
-const PASTE_PREVIEW_CHARS = 20;
+export { LONG_PASTE_LINE_THRESHOLD } from "../../env.js";
 
 /**
  * 为折叠的粘贴占位符构建显示标签。

@@ -1,4 +1,4 @@
-﻿/** grep 执行器：文件/内容匹配、glob 与类型过滤；rg 优先、JS 回退，统一排序与截断。 */
+/** grep 执行器：文件/内容匹配、glob 与类型过滤；rg 优先、JS 回退，统一排序与截断。 */
 
 import fs from "node:fs/promises";
 import { existsSync, statSync } from "node:fs";
@@ -10,7 +10,7 @@ import { shell } from "../platform/index.js";
 import { getSensitiveFileReadReason } from "../security/sensitive-files.js";
 
 import { isExcludedDirName, isHiddenName } from "./scan-exclusions.js";
-import { SEARCH_BUDGET_MS } from "./limits.js";
+import { SEARCH_BUDGET_MS } from "../env.js";
 import { truncateLine, truncateMiddle } from "./output-truncation.js";
 
 import { runBundledRg } from "./native-search.js";
@@ -27,7 +27,7 @@ import {
   SEARCH_NATIVE_JSON_RAW_CAP,
   SEARCH_MAX_FILES,
   SEARCH_MAX_TOTAL_BYTES,
-} from "./limits.js";
+} from "../env.js";
 import { globToRegex } from "./glob.js";
 
 export interface GrepOptions {

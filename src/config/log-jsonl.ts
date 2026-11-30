@@ -31,9 +31,10 @@ import {
   type LoadLogResult,
 } from "./log-codec.js";
 import type { LogSessionMeta } from "./session-meta.js";
+import { LOG_JSONL_FILENAME, SCAN_BLOCK_BYTES } from "../env.js";
 
 export const LOG_JSONL_VERSION = 5;
-export const LOG_JSONL_FILENAME = "log.jsonl";
+export { LOG_JSONL_FILENAME } from "../env.js";
 
 /** 允许通过 patch 记录更新的闭集字段。 */
 export interface EntryFlags {
@@ -554,8 +555,6 @@ export interface ModelContextLoadResult extends LoadLogResult {
   warnings: string[];
   repairedTail: boolean;
 }
-
-const SCAN_BLOCK_BYTES = 64 * 1024;
 
 interface WindowScan {
   records: JsonlRecord[];

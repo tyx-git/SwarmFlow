@@ -8,6 +8,7 @@ import { getDotenvKey, setDotenvKey, unsetDotenvKey } from "../../lifecycle/dote
 import { fetchModelsFromServer } from "../../models/discovery.js";
 
 import { providerApiKeyName } from "../../providers/provider-specs.js";
+import { CONTEXT_LENGTH_OPTIONS, PROVIDER_PROBE_TIMEOUT_MS } from "../../env.js";
 
 import { type UiText } from "../../ui/text.js";
 
@@ -41,7 +42,7 @@ async function promptTokenCount(
   const choices: CommandOption[] = [];
   if (suggested && suggested > 0) choices.push({ label: `${fmtTokens(suggested)}  (${t.language === "zh" ? "接口返回" : "reported by endpoint"})`, value: String(suggested) });
   if (opts.allowSkip) choices.push({ label: t.language === "zh" ? "使用默认值（跳过）" : "Use default (skip)", value: "__skip__" });
-  for (const v of [8192, 32768, 65536, 131072, 200000, 1_000_000]) {
+  for (const v of CONTEXT_LENGTH_OPTIONS) {
     if (v !== suggested) choices.push({ label: fmtTokens(v), value: String(v) });
   }
   choices.push({ label: t.get(["Commands", "/provider", "custom", "enterCustom"]), value: "__custom__" });
@@ -69,7 +70,7 @@ async function addModelsInteractive(
   let discovered: Array<{ id: string; contextLength?: number }> = [];
   if (canDiscoverModels(protocol)) {
     ctx.showMessage(t.get(["Commands", "/provider", "custom", "scan"], { baseUrl }));
-    discovered = await fetchModelsFromServer(baseUrl, 6000, apiKey || "local");
+    discovered = await fetchModelsFromServer(baseUrl, PROVIDER_PROBE_TIMEOUT_MS, apiKey || "local");
   }
   const added: CustomModelEntry[] = [];
   const addedIds = new Set<string>(opts.existingIds ?? []);

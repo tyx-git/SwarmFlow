@@ -26,8 +26,7 @@ import { type ProgressLevel, type ProgressReporter } from "../logging/progress.j
 import type { AskRequest } from "../ask.js";
 import type { SessionLog } from "./log.js";
 import type { TurnLifecycleEvent } from "./turn-types.js";
-
-const MAX_ACTIVATIONS_PER_TURN = 30;
+import { MAX_ACTIVATIONS_PER_TURN } from "../env.js";
 
 /** 激活循环所需的会话侧成员（B 策略下由 Session 公开）。 */
 export interface ActivationHost {

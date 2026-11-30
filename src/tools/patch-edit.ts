@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { ToolResult } from "../providers/response.js";
+import { PATCH_MAX_DISPLAY_LINES as MAX_DISPLAY_LINES } from "../env.js";
 import {
   ApplyPatchFailure,
   applyHunks,
@@ -69,8 +70,6 @@ function binaryMessage(filePath: string): string {
 function tooLargeMessage(message: string): string {
   return message.replace(/^ERROR:\s*/, "");
 }
-
-const MAX_DISPLAY_LINES = 2000;
 
 function capDisplayLines(lines: string[]): string[] {
   if (lines.length <= MAX_DISPLAY_LINES) return lines;

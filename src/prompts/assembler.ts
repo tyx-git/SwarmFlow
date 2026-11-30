@@ -16,32 +16,29 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import {
+  GLOBAL_MEMORY_BUDGET_BYTES,
+  GLOBAL_MEMORY_FILE,
+  PROJECT_MEMORY_BUDGET_BYTES,
+  PROJECT_MEMORY_FILE,
+  SECTION_OVERHEAD_RESERVE_BYTES,
+  SKILLS_LISTING_BUDGET_BYTES,
+  SYSTEM_CONTEXT_BUDGET_BYTES,
+} from "../env.js";
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
+
+export {
+  GLOBAL_MEMORY_BUDGET_BYTES,
+  GLOBAL_MEMORY_FILE,
+  PROJECT_MEMORY_BUDGET_BYTES,
+  PROJECT_MEMORY_FILE,
+  SKILLS_LISTING_BUDGET_BYTES,
+  SYSTEM_CONTEXT_BUDGET_BYTES,
+} from "../env.js";
 
 // ------------------------------------------------------------------
 // 预算
 // ------------------------------------------------------------------
-
-/** system 外部上下文（记忆 + skills）总预算：32 KiB。 */
-export const SYSTEM_CONTEXT_BUDGET_BYTES = 32 * 1024;
-/** 全局记忆上限：总预算的 25%。 */
-export const GLOBAL_MEMORY_BUDGET_BYTES = 8 * 1024;
-/** 项目记忆上限：总预算的 50%。 */
-export const PROJECT_MEMORY_BUDGET_BYTES = 16 * 1024;
-/** skills 目录上限：总预算的 25%。 */
-export const SKILLS_LISTING_BUDGET_BYTES = 8 * 1024;
-/**
- * 段落标题与分隔符的预留空间。
- *
- * 预算按“内容字节”分配，标题和 `---` 分隔符会额外占用少量字节；
- * 预留 1 KiB 保证完整 system 不会因为标题开销突破 32 KiB。
- */
-const SECTION_OVERHEAD_RESERVE_BYTES = 1024;
-
-/** 全局记忆文件名。 */
-export const GLOBAL_MEMORY_FILE = "MEMORY.md";
-/** 项目记忆文件名。 */
-export const PROJECT_MEMORY_FILE = "AGENTS.md";
 
 // ------------------------------------------------------------------
 // 占位符

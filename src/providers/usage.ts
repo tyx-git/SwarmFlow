@@ -1,4 +1,4 @@
-﻿/**
+/**
  * OpenAI Codex 用量跟踪 — 获取限速数据并定期轮询。
  *
  * 数据源：GET https://chatgpt.com/backend-api/wham/usage
@@ -6,6 +6,7 @@
  */
 
 import { EventEmitter } from "node:events";
+import { USAGE_POLL_INTERVAL_MS as DEFAULT_POLL_INTERVAL_MS, USAGE_REQUEST_TIMEOUT_MS } from "../env.js";
 
 // ------------------------------------------------------------------
 // 类型
@@ -83,7 +84,7 @@ export async function fetchCodexUsage(token: string): Promise<UsageSnapshot> {
   let res: Response;
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10_000);
+    const timeout = setTimeout(() => controller.abort(), USAGE_REQUEST_TIMEOUT_MS);
     res = await fetch("https://chatgpt.com/backend-api/wham/usage", {
       method: "GET",
       headers: {
@@ -183,8 +184,6 @@ export function formatResetRemaining(resetAtMs?: number, now?: number): string |
 // ------------------------------------------------------------------
 // 轮询器
 // ------------------------------------------------------------------
-
-const DEFAULT_POLL_INTERVAL_MS = 60_000;
 
 export interface UsagePollerEvents {
   update: [snapshot: UsageSnapshot];

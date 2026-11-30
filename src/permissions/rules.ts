@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { join, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
+import { PERMISSIONS_FILENAME, SWARMFLOW_DIR_NAME } from "../env.js";
 import { toPosixPath } from "../security/path.js";
 import { osCapabilities } from "../platform/index.js";
 import type { PermissionRule, PermissionRuleFile, InvocationAssessment, ExternalPathRule } from "./types.js";
@@ -249,17 +250,17 @@ export class PermissionRuleStore {
 
   /** 系统管理的项目规则：~/.swarmflow/projects/<slug>/permissions.json */
   private _projectFilePath(): string {
-    return join(this._projectStoreDir, "permissions.json");
+    return join(this._projectStoreDir, PERMISSIONS_FILENAME);
   }
 
   /** 用户编写的 workspace 规则：{projectRoot}/.swarmflow/permissions.json（只读） */
   private _workspaceFilePath(): string {
-    return join(this._workspaceRoot!, ".swarmflow", "permissions.json");
+    return join(this._workspaceRoot!, SWARMFLOW_DIR_NAME, PERMISSIONS_FILENAME);
   }
 
   /** 全局规则：~/.swarmflow/permissions.json */
   private _globalFilePath(): string {
-    return join(getSwarmflowHomeDir(), "permissions.json");
+    return join(getSwarmflowHomeDir(), PERMISSIONS_FILENAME);
   }
 
   /** 从文件加载规则 */

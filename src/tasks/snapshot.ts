@@ -3,13 +3,13 @@
 import { join } from "node:path";
 import type { Task } from "./types.js";
 import { readResumeHint } from "./resume.js";
+import { TASK_SNAPSHOT_MAX_COMPLETED } from "../env.js";
+
+export { TASK_SNAPSHOT_MAX_COMPLETED } from "../env.js";
 
 // ------------------------------------------------------------------
 // 压缩快照
 // ------------------------------------------------------------------
-
-/** 快照里最多保留多少条已完成任务（清单可能很长，但压缩上下文要省 token）。 */
-export const TASK_SNAPSHOT_MAX_COMPLETED = 5;
 
 /**
  * 把任务清单渲染成压缩上下文用的快照。

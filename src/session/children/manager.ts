@@ -17,6 +17,7 @@ import type { ProgressLevel } from "../../logging/progress.js";
 import { ToolResult } from "../../providers/response.js";
 import type { Session } from "../../session.js";
 import { getAgentRoleLabel } from "../subagent-settings.js";
+import { AGENTS_DIR_NAME, ARTIFACTS_DIR_NAME, CHILD_SETTLE_TIMEOUT_MS } from "../../env.js";
 import {
   type ArchivedChildRecord,
   type ChildSessionMetaRecord,
@@ -315,7 +316,7 @@ export class ChildSessionManager {
 
   /** 计算子会话目录路径。 */
   childSessionDir(childId: string): string {
-    return join(this.deps.resolveSessionArtifacts(), "agents", childId, "session");
+    return join(this.deps.resolveSessionArtifacts(), AGENTS_DIR_NAME, childId, "session");
   }
 
   /** 实例化子会话（创建 Session + handle，但不启动 turn）。 */
@@ -329,7 +330,7 @@ export class ChildSessionManager {
     const numericId = opts?.numericId ?? (this._counter + 1);
     this._counter = Math.max(this._counter, numericId);
     const sessionDir = this.childSessionDir(taskId);
-    const artifactsDir = join(sessionDir, "artifacts");
+    const artifactsDir = join(sessionDir, ARTIFACTS_DIR_NAME);
     mkdirSync(artifactsDir, { recursive: true });
     const shellLogDir = this.deps.resolveChildShellLogDir(taskId);
 
@@ -995,7 +996,7 @@ export class ChildSessionManager {
 
   /** 等待所有运行中的子会话 turn 结束（带超时）。 */
   async waitForAllTurnsSettled(): Promise<void> {
-    const SETTLE_TIMEOUT_MS = 3000;
+    const SETTLE_TIMEOUT_MS = CHILD_SETTLE_TIMEOUT_MS;
     const settlePromises = [...this._handles.values()]
       .filter((h) => h.settlePromise)
       .map((h) => h.settlePromise!);
@@ -1280,7 +1281,7 @@ export class ChildSessionManager {
     const ordered = [...childSessions].sort((a, b) => (a.order ?? a.numericId) - (b.order ?? b.numericId));
     for (const record of ordered) {
       const sessionDir = this.childSessionDir(record.id);
-      const artifactsDir = join(sessionDir, "artifacts");
+      const artifactsDir = join(sessionDir, ARTIFACTS_DIR_NAME);
       let loaded: LoadLogResult;
 
       try {

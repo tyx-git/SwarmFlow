@@ -5,12 +5,13 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
 import { getBundledAssetsDir } from "../../config/asset-paths.js";
+import { PROMPTS_DIR_NAME, REVIEW_GIT_SHORT_TIMEOUT_MS, REVIEW_GIT_TIMEOUT_MS } from "../../env.js";
 
 import { type CommandContext, type CommandOption, type CommandOptionsContext } from "../types.js";
 import { writeReviewerScaffold } from "./session-files.js";
 
 function loadReviewPromptTemplate(): string {
-  const promptPath = join(getBundledAssetsDir(), "prompts", "review.md");
+  const promptPath = join(getBundledAssetsDir(), PROMPTS_DIR_NAME, "review.md");
   try {
     return readFileSync(promptPath, "utf-8");
   } catch {
@@ -58,7 +59,7 @@ function buildReviewPrompt(reviewTarget: string, userInstructions: string): stri
 
 function gitCurrentBranch(): string {
   const result = spawnSync("git", ["branch", "--show-current"], {
-    encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"],
+    encoding: "utf8", timeout: REVIEW_GIT_TIMEOUT_MS, stdio: ["ignore", "pipe", "ignore"],
   });
   return (result.stdout ?? "").trim() || "HEAD";
 }
@@ -66,7 +67,7 @@ function gitCurrentBranch(): string {
 function gitBranchOptions(): CommandOption[] {
   const current = gitCurrentBranch();
   const result = spawnSync("git", ["branch", "-a", "--format=%(refname:short)"], {
-    encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"],
+    encoding: "utf8", timeout: REVIEW_GIT_TIMEOUT_MS, stdio: ["ignore", "pipe", "ignore"],
   });
   const branches = (result.stdout ?? "").split("\n").map(l => l.trim()).filter(Boolean)
     .filter(b => b !== current && !b.endsWith("/HEAD"));
@@ -90,7 +91,7 @@ function gitBranchOptions(): CommandOption[] {
 
 function gitCommitOptions(): CommandOption[] {
   const result = spawnSync("git", ["log", "--oneline", "-20"], {
-    encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"],
+    encoding: "utf8", timeout: REVIEW_GIT_TIMEOUT_MS, stdio: ["ignore", "pipe", "ignore"],
   });
   const commits = (result.stdout ?? "").split("\n").map(l => l.trim()).filter(Boolean);
   if (commits.length === 0) {
@@ -153,7 +154,7 @@ export async function cmdReviewer(ctx: CommandContext, args: string): Promise<vo
       note = "";
     } else if (/^[A-Za-z0-9_./-]+$/.test(trimmed) && !trimmed.includes(" ")) {
       const check = spawnSync("git", ["rev-parse", "--verify", "--quiet", trimmed], {
-        timeout: 3000, stdio: "ignore",
+        timeout: REVIEW_GIT_SHORT_TIMEOUT_MS, stdio: "ignore",
       });
       if (check.status === 0) {
         kind = "base";

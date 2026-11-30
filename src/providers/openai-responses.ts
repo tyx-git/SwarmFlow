@@ -10,7 +10,7 @@ import OpenAI from "openai";
 import { getCodexAccountId } from "../auth/openai/jwt.js";
 import { forceRefreshToken } from "../auth/openai/refresh.js";
 import type { ModelConfig } from "../config/types.js";
-import { VERSION } from "../version.js";
+import { VERSION } from "../env.js";
 import { BaseProvider } from "./base.js";
 import {
   Citation,
