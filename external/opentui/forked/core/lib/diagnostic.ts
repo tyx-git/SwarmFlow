@@ -2,14 +2,13 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { rotateLogFile } from "../../../../../src/logging/rotation.js"
+import { OPENTUI_DIAG_FILENAME, SWARMFLOW_DIR_NAME } from "../../../../../src/env.js"
 
-let diagEnabled = false
-let diagPath = join(homedir(), ".swarmflow", "opentui-diag.jsonl")
+let diagPath = join(homedir(), SWARMFLOW_DIR_NAME, OPENTUI_DIAG_FILENAME)
 
-/** 由宿主进程按 `settings.diagnostics` 决定是否开启诊断。 */
-export function configureOpenTuiDiagnostics(opts: { enabled: boolean; path?: string }): void {
-  diagEnabled = opts.enabled
-  if (opts.path) diagPath = opts.path
+/** 诊断日志始终开启，仅允许宿主覆盖输出路径。 */
+export function configureOpenTuiDiagnostics(path?: string): void {
+  if (path) diagPath = path
 }
 
 const MAX_DIAG_BYTES = 8 * 1024 * 1024
@@ -65,14 +64,10 @@ function appendLine(line: string): void {
   appendFileSync(path, line, "utf8")
   currentBytes += Buffer.byteLength(line)
 }
-export function isOpenTuiDiagEnabled(): boolean {
-  return diagEnabled
-}
 export function getOpenTuiDiagPath(): string {
   return diagPath
 }
 export function resetOpenTuiDiagLog(context: Record<string, unknown> = {}): void {
-  if (!isOpenTuiDiagEnabled()) return
   const path = getOpenTuiDiagPath()
   mkdirSync(dirname(path), { recursive: true })
 
@@ -94,7 +89,6 @@ export function resetOpenTuiDiagLog(context: Record<string, unknown> = {}): void
   writeOpenTuiDiag("diag.start", context)
 }
 export function writeOpenTuiDiag(event: string, payload: Record<string, unknown> = {}): void {
-  if (!isOpenTuiDiagEnabled()) return
   if (!didReset) {
     resetOpenTuiDiagLog({ reason: "implicit-reset" })
   }

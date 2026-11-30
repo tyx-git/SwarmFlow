@@ -87,11 +87,12 @@ function identifyPrimaryAgent(agents: Record<string, Agent>, name = "queen"): Ag
  * 引导失败时抛出异常。
  */
 export async function runServerMode(opts: ServerModeOptions): Promise<void> {
+  const homeDir = getSwarmflowHomeDir();
   initLogger();
+  configureLogging({ mode: "file", dir: join(homeDir, LOGS_DIR_NAME) });
   const log = getLogger("server");
   log.info("runServerMode:enter", { workDir: opts.workDir, hasSessionId: Boolean(opts.sessionId) });
 
-  const homeDir = getSwarmflowHomeDir();
   loadDotenv(homeDir);
 
   // 先归一化为绝对路径，再 chdir：否则相对 work-dir 会在切换目录后被
@@ -116,9 +117,6 @@ export async function runServerMode(opts: ServerModeOptions): Promise<void> {
   const localSettings = loadLocalSettings(projectPath, store.projectDir);
   let settings = mergeSettings(globalSettings, localSettings);
   settings = mergeSettings(settings, parseSettingsOverrides(opts.configOverrides ?? []));
-  if (settings.diagnostics !== false) {
-    configureLogging({ mode: "file", dir: join(homeDir, LOGS_DIR_NAME) });
-  }
 
   const config = new Config(settings);
   const hasProviders = config.hasConfiguredProvider;

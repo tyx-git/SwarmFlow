@@ -90,8 +90,6 @@ export function mergeSettings(global: SwarmflowSettings, local: SwarmflowSetting
   // 数组——本地替换
   if (local.disabled_skills !== undefined) merged.disabled_skills = local.disabled_skills;
 
-  if (local.diagnostics !== undefined) merged.diagnostics = local.diagnostics;
-
   // 对象——按键合并
   if (local.mcp_servers) {
     merged.mcp_servers = { ...merged.mcp_servers, ...local.mcp_servers };
@@ -162,7 +160,6 @@ export function saveSettings(settings: SwarmflowSettings, filePath: string): voi
   if (settings.fork_inherit_prompt_cache_key !== undefined) {
     clean.fork_inherit_prompt_cache_key = settings.fork_inherit_prompt_cache_key;
   }
-  if (settings.diagnostics !== undefined) clean.diagnostics = settings.diagnostics;
   writeFileSync(tmp, JSON.stringify(clean, null, 2));
   renameSync(tmp, filePath);
 }

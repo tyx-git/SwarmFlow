@@ -7,13 +7,12 @@
  *   swarmflow                       # 自动检测配置
  *   swarmflow init                  # 运行初始化向导
  *   swarmflow --templates ./tpls    # 指定模板路径
- *   swarmflow --verbose             # 启用调试日志
  *   swarmflow --resume <id>         # 恢复指定会话
  *   swarmflow --session             # 管理全局历史会话
  *   swarmflow --server              # 服务模式（Electron GUI 派生）
  */
 
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -27,7 +26,7 @@ import { loadDotenv } from "./lifecycle/dotenv.js";
 import { applySystemProxyToEnv } from "./platform/system-proxy/apply-to-env.js";
 import { getSwarmflowHomeDir } from "./config/home-dir.js";
 
-import { LOGS_DIR_NAME, OPENTUI_DIAG_FILENAME, VERSION } from "./env.js";
+import { LOGS_DIR_NAME, OPENTUI_DIAG_FILENAME, SETTINGS_FILENAME, VERSION } from "./env.js";
 import { findSessionById } from "./session/resume.js";
 import { interactiveGlobalSessionManager, maybeHandleResumeFlag } from "./cli/session-picker.js";
 
@@ -68,7 +67,7 @@ export function ensureWindowsUtf8Console(argv: string[] = process.argv): void {
 
 export interface LaunchTuiOptions {
   resumeSessionDir?: string;
-  diagnostics?: { enabled: boolean; path?: string };
+  diagnosticPath?: string;
 }
 
 /**
@@ -129,25 +128,20 @@ function normalizeVersionArgs(argv: string[]): void {
 
 /**
  * 确保初始化向导已运行（首次启动）。
- * `homeDir` 就是 `~/.swarmflow`：目录存在时读取现有配置，目录不存在时进入向导。
+ * `homeDir` 就是 `~/.swarmflow`：settings.json 存在时读取现有配置，
+ * 否则进入向导。不能只看目录——诊断日志会在启动时先创建该目录。
  */
 async function ensureProvidersConfigured(
   homeDir: string,
   deps: Pick<MainDeps, "loadGlobalSettings" | "runInitWizard">,
 ): Promise<ReturnType<typeof loadGlobalSettings>> {
   const loadSettings = deps.loadGlobalSettings ?? loadGlobalSettings;
-  let homeDirExists = false;
-  try {
-    homeDirExists = existsSync(homeDir) && statSync(homeDir).isDirectory();
-  } catch {
-    homeDirExists = false;
-  }
 
-  if (homeDirExists) {
+  if (existsSync(join(homeDir, SETTINGS_FILENAME))) {
     return loadSettings(homeDir);
   }
 
-  // 首次运行：~/.swarmflow 尚不存在，启动向导。
+  // 首次运行：settings.json 尚不存在，启动向导。
   try {
     const runInitWizard = deps.runInitWizard ?? (await import("./lifecycle/init-wizard.js")).runInitWizard;
     await runInitWizard(homeDir);
@@ -213,15 +207,15 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
   stripSeaFlags(argv);
   ensureWindowsUtf8Console(argv);
 
-  // 尽早初始化诊断日志，捕获后续每一帧的状态。
-  // 文件日志由 settings.diagnostics 控制，解析配置后开启。
+  // 诊断日志始终开启：先确定日志目录，再初始化 logger，
+  // 使入口阶段（参数解析、向导、设置加载）的日志也能落盘。
+  const homeDir = deps.homeDir ?? getSwarmflowHomeDir();
   initLogger();
+  configureLogging({ mode: "file", dir: join(homeDir, LOGS_DIR_NAME) });
   const log = getLogger("cli");
   log.info("main:enter", { argv: argv.slice(0, 8) });
 
   normalizeVersionArgs(argv);
-
-  const homeDir = deps.homeDir ?? getSwarmflowHomeDir();
 
   // ─── --resume <id> 短路 ───
   // 在 Commander 解析前运行，以便会话解析的 cwd 对后续所有步骤生效。
@@ -279,8 +273,7 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
     .option("-c, --config <key=value>", "Override a setting for this process", (value, previous: string[]) => {
       previous.push(value);
       return previous;
-    }, [])
-    .option("--verbose", "Enable debug logging");
+    }, []);
 
   let ranSubcommand = false;
 
@@ -464,31 +457,15 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
   const opts = program.opts<{
     templates?: string;
     config?: string[];
-    verbose?: boolean;
   }>();
 
   parseConfigOverridesOrExit(opts.config ?? []);
 
-  // 调试日志
-  if (opts.verbose) {
-    const origDebug = console.debug;
-    console.debug = (...args: unknown[]) => origDebug("[DEBUG]", ...args);
-  }
-
-  const globalSettings = await ensureProvidersConfigured(homeDir, deps);
-
-  // 诊断日志（文件日志 + OpenTUI JSONL）默认开启，只由 settings.diagnostics 关闭。
-  const diagnosticsEnabled = globalSettings.diagnostics !== false;
-  if (diagnosticsEnabled) {
-    configureLogging({ mode: "file", dir: join(homeDir, LOGS_DIR_NAME) });
-  }
+  await ensureProvidersConfigured(homeDir, deps);
 
   await (deps.launchTui ?? launchTuiFromDefaultEntry)({
     resumeSessionDir,
-    diagnostics: {
-      enabled: diagnosticsEnabled,
-      path: join(homeDir, OPENTUI_DIAG_FILENAME),
-    },
+    diagnosticPath: join(homeDir, OPENTUI_DIAG_FILENAME),
   });
 }
 

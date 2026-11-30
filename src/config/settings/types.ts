@@ -63,15 +63,6 @@ export interface SwarmflowSettings {
   // -- MCP 服务器（全局 + 本地合并）--
   mcp_servers?: Record<string, MCPServerSettingsEntry>;
 
-  // -- 诊断 --
-  /**
-   * 详细诊断日志。默认：true。
-   * - true：把 OpenTUI 的 JSONL 诊断写到 ~/.swarmflow/opentui-diag.jsonl，
-   *   并启用 ~/.swarmflow/.logs 运行日志（上次运行自动归档）
-   * - false：全部关闭
-   */
-  diagnostics?: boolean;
-
 }
 
 /**

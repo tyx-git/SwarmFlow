@@ -55,7 +55,6 @@ import { StdinParser, type StdinEvent, type StdinParserProtocolContext } from ".
 import { matchesKeyBinding } from "./lib/keybinding.internal.js"
 import { RendererThemeMode } from "./renderer-theme-mode.js"
 import {
-  isOpenTuiDiagEnabled,
   previewLatin1Hex,
   previewLatin1Sequence,
   writeOpenTuiDiag,
@@ -3558,7 +3557,6 @@ export class CliRenderer extends EventEmitter implements RenderContext {
   }
 
   private maybeDumpDiagStateForScrollBurst(mouseEvent: RawMouseEvent): void {
-    if (!isOpenTuiDiagEnabled()) return
     if (mouseEvent.type !== "scroll") return
 
     const now = this.clock.now()

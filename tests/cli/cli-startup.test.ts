@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -39,6 +39,7 @@ describe("CLI startup", () => {
   it("reads existing settings without rerunning the wizard when ~/.swarmflow exists", async () => {
     const events: string[] = [];
     const homeDir = mkdtempSync(join(tmpdir(), "swarmflow-existing-home-"));
+    writeFileSync(join(homeDir, "settings.json"), "{}", "utf8");
     try {
       await main(["node", "swarmflow"], {
         homeDir,

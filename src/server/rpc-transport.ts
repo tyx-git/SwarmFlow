@@ -66,7 +66,7 @@ export function createRpcServer(
   let closed = false;
   let lineCount = 0;
 
-  // 诊断日志：由 settings.diagnostics 控制；用于排查 RPC 边界 panic。
+  // 诊断日志始终开启；用于排查 RPC 边界 panic。
   const log = getLogger("rpc");
 
   const writeFrame = (frame: unknown): void => {

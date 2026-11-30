@@ -88,7 +88,6 @@ export interface OpenTuiRuntime {
   session: Session;
   store: SessionStore;
   commandRegistry: CommandRegistry;
-  verbose: boolean;
   /** Persisted user preference for theme mode. main.tsx feeds this into the resolver. */
   themeModePref: ThemeModePref;
   /** Persisted global preference for inline write/edit diff display. */
@@ -98,7 +97,6 @@ export interface OpenTuiRuntime {
 export async function bootstrapOpenTuiRuntime(opts?: {
   templates?: string;
   configOverrides?: readonly string[];
-  verbose?: boolean;
   homeDir?: string;
   projectPath?: string;
   initHighlighter?: boolean;
@@ -106,7 +104,6 @@ export async function bootstrapOpenTuiRuntime(opts?: {
   const homeDir = opts?.homeDir ?? getSwarmflowHomeDir();
   loadDotenv(homeDir);
 
-  const verbose = opts?.verbose ?? false;
   const projectPath = opts?.projectPath ?? process.cwd();
   const store = new SessionStore({ projectPath, baseDir: homeDir });
 
@@ -259,7 +256,6 @@ export async function bootstrapOpenTuiRuntime(opts?: {
     session,
     store,
     commandRegistry,
-    verbose,
     themeModePref,
     diffDisplay,
   };

@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import {
   configureOpenTuiDiagnostics,
   getOpenTuiDiagPath,
-  isOpenTuiDiagEnabled,
   resetOpenTuiDiagLog,
   writeOpenTuiDiag,
 } from "./forked/core/lib/diagnostic.js";
@@ -24,7 +23,6 @@ import { installConsoleCleanupHooks, restoreConsoleState } from "./forked/patch-
 interface ParsedArgs {
   templates?: string;
   configOverrides: string[];
-  verbose: boolean;
 }
 
 const SESSION_CLOSE_TIMEOUT_MS = 4000;
@@ -32,8 +30,8 @@ const SESSION_CLOSE_TIMEOUT_MS = 4000;
 export interface LaunchTuiOptions {
   /** 由 `--resume` 解析出的会话目录；为空时正常启动。 */
   resumeSessionDir?: string;
-  /** 由宿主按 settings.diagnostics 决定。 */
-  diagnostics?: { enabled: boolean; path?: string };
+  /** 诊断 JSONL 的输出路径；省略时使用默认位置。 */
+  diagnosticPath?: string;
 }
 
 function resolveRendererThreadSetting(): boolean {
@@ -42,14 +40,10 @@ function resolveRendererThreadSetting(): boolean {
 }
 
 function parseArgs(argv: string[]): ParsedArgs {
-  const parsed: ParsedArgs = { configOverrides: [], verbose: false };
+  const parsed: ParsedArgs = { configOverrides: [] };
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === "--verbose") {
-      parsed.verbose = true;
-      continue;
-    }
     if (arg === "--templates") {
       parsed.templates = argv[index + 1];
       index += 1;
@@ -76,9 +70,7 @@ export async function launchTui(options: LaunchTuiOptions = {}): Promise<void> {
   const { OpenTuiApp } = await import("./app.js");
   const { parseSettingsOverrides } = await import("../../src/config/settings/io.js");
 
-  if (options.diagnostics) {
-    configureOpenTuiDiagnostics(options.diagnostics);
-  }
+  configureOpenTuiDiagnostics(options.diagnosticPath);
 
   const args = parseArgs(process.argv.slice(2));
   await registerSwarmFlowTreeSitterParsers();
@@ -95,13 +87,11 @@ export async function launchTui(options: LaunchTuiOptions = {}): Promise<void> {
   const resumeDir = options.resumeSessionDir;
   const resumeAnimCleanup: (() => void) | null = (process as any).__resumeAnimCleanup ?? null;
 
-  if (isOpenTuiDiagEnabled()) {
-    resetOpenTuiDiagLog({
-      cwd: process.cwd(),
-      diagPath: getOpenTuiDiagPath(),
-      platform: process.platform,
-    });
-  }
+  resetOpenTuiDiagLog({
+    cwd: process.cwd(),
+    diagPath: getOpenTuiDiagPath(),
+    platform: process.platform,
+  });
 
   // 装上 FFI 数字参数边界兜底（必须在 renderer/renderable 创建之前）
   installFfiBoundsPatch();
@@ -157,7 +147,6 @@ export async function launchTui(options: LaunchTuiOptions = {}): Promise<void> {
 
   const useThread = resolveRendererThreadSetting();
   writeOpenTuiDiag("main.bootstrap", {
-    verbose: args.verbose,
     templates: args.templates ?? null,
     useThread,
   });
@@ -337,7 +326,6 @@ export async function launchTui(options: LaunchTuiOptions = {}): Promise<void> {
         session: runtime.session,
         commandRegistry: runtime.commandRegistry,
         store: runtime.store,
-        verbose: runtime.verbose,
         onExit: exit,
         onNewSession: restartRuntime,
         themeMode: currentThemeMode,

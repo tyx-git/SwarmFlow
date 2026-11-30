@@ -179,11 +179,7 @@ npm run typecheck      # 类型检查
 
 ## 诊断日志
 
-排查崩溃用的临时诊断工具，默认开启，只由 `~/.swarmflow/settings.json` 的 `diagnostics` 关闭：
-
-```json
-{ "diagnostics": false }
-```
+诊断日志始终开启，没有关闭开关。启动时即写入，用于排查崩溃与卡死。
 
 输出位置：
 
@@ -193,7 +189,7 @@ npm run typecheck      # 类型检查
 
 记录的关键节点：cli 入口与 `--server` 短路、`runServerMode` 入口、NDJSON 帧解析与连接关闭、`Session` 构造、`turn()` 进入/退出/异常、`asyncRunToolLoop` 入口。
 
-崩溃复现后需要提供：崩溃前最后一个 `.logs/swarmflow-*.log`（可能为空但要保留）、`.logs/last-heartbeat.json`、终端上的完整 panic 输出和 Node.js 堆栈。
+崩溃复现后需要提供：崩溃前最后一个 `logs/swarmflow-*.log`（可能为空但要保留）、`logs/last-heartbeat.json`、终端上的完整 panic 输出和 Node.js 堆栈。
 
 ## 许可证
 

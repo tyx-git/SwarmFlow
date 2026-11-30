@@ -67,7 +67,6 @@ import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { setShikiTheme } from "./forked/shiki-highlighter.js";
 import { setSyntaxHighlightTheme } from "./components/syntax-highlighter.js";
 import {
-  isOpenTuiDiagEnabled,
   writeOpenTuiDiag,
 } from "./forked/core/lib/diagnostic.js";
 import { usePresentationEntries } from "./presentation/use-presentation.js";
@@ -131,7 +130,6 @@ export interface OpenTuiAppProps {
   session: TuiSession;
   commandRegistry: CommandRegistry;
   store: SessionStore | null;
-  verbose?: boolean;
   onExit: (farewell?: string) => Promise<void> | void;
   onNewSession?: () => Promise<void>;
   /** Resolved theme mode. Required: there is no canonical default theme. */
@@ -298,7 +296,6 @@ export function OpenTuiApp({
   session,
   commandRegistry,
   store,
-  verbose = false,
   onExit,
   onNewSession,
   themeMode: initialThemeMode,
@@ -1054,7 +1051,6 @@ export function OpenTuiApp({
     return unsubscribe;
   }, [session]);
   useEffect(() => {
-    if (!isOpenTuiDiagEnabled()) return;
     const assistantPEs = presentationEntries.filter((pe) => pe.kind === "assistant");
     const lastAssistant = assistantPEs.length > 0 ? assistantPEs[assistantPEs.length - 1] : null;
     writeOpenTuiDiag("app.entries", {
@@ -1123,7 +1119,6 @@ export function OpenTuiApp({
   };
   useEffect(() => {
     const reporter = new ProgressReporter({
-      level: verbose ? "verbose" : "normal",
       callback: (event) => {
         handleProgressRef.current(event);
       },
@@ -1132,7 +1127,7 @@ export function OpenTuiApp({
     return () => {
       session.clearProgressReporter?.(reporter);
     };
-  }, [session, verbose]);
+  }, [session]);
   // Stable ref for the textarea's expected character width — used by syncComposerState
   // when getComputedWidth() returns 0 (layout not yet computed inside scrollbox).
   const syncComposerState = useCallback(() => {
