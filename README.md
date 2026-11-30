@@ -124,7 +124,6 @@ src/
 ├── commands/         # 斜杠命令注册表与处理器
 ├── agents/           # Agent 与工具循环
 ├── providers/        # Anthropic / OpenAI / DeepSeek 等适配器
-├── swarm/            # 多智能体编排（DAG、池、消息总线）
 ├── session/          # 会话生命周期、rewind、子代理
 ├── context/          # 上下文视图、摘要、日志投影
 ├── tools/            # bash、edit、read、web search、MCP

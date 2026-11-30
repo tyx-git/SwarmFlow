@@ -7,13 +7,13 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSwarmflowHomeDir } from "./home-dir.js";
 import {
-  HOOKS_DIR_NAME,
-  PROJECTS_DIR_NAME,
-  PROJECT_MCP_CONFIG_FILENAME,
-  PROMPTS_DIR_NAME,
-  SKILLS_DIR_NAME,
-  SWARMFLOW_DIR_NAME,
-  TEMPLATES_DIR_NAME,
+  HOOKS_DIR,
+  PROJECTS_DIR,
+  PROJECT_MCP,
+  PROMPTS_DIR,
+  SKILLS_DIR,
+  HOME_DIR,
+  TEMPLATES_DIR,
 } from "../env.js";
 import { projectSlug } from "./storage-layout.js";
 
@@ -80,11 +80,11 @@ export function resolveAssetPaths(opts?: {
 
   // 计算项目哈希目录：~/.swarmflow/projects/<name>_<hash>/
   const slug = projectSlug(projectPath);
-  const projectStoreDir = join(home, PROJECTS_DIR_NAME, slug);
+  const projectStoreDir = join(home, PROJECTS_DIR, slug);
 
   // 四个扩展层根目录
-  const workspaceRoot = join(projectPath, SWARMFLOW_DIR_NAME);
-  const projectRoot = join(projectStoreDir, SWARMFLOW_DIR_NAME);
+  const workspaceRoot = join(projectPath, HOME_DIR);
+  const projectRoot = join(projectStoreDir, HOME_DIR);
   const globalRoot = home;
 
   const extensions = {
@@ -99,8 +99,8 @@ export function resolveAssetPaths(opts?: {
   if (opts?.templatesFlag) {
     templatesPath = isDir(opts.templatesFlag) ? opts.templatesFlag : null;
   } else {
-    const homeTemplates = join(home, PROMPTS_DIR_NAME, TEMPLATES_DIR_NAME);
-    const cwdTemplates = join(projectPath, PROMPTS_DIR_NAME, TEMPLATES_DIR_NAME);
+    const homeTemplates = join(home, PROMPTS_DIR, TEMPLATES_DIR);
+    const cwdTemplates = join(projectPath, PROMPTS_DIR, TEMPLATES_DIR);
     if (isDir(homeTemplates)) {
       templatesPath = homeTemplates;
     } else if (isDir(cwdTemplates)) {
@@ -111,12 +111,12 @@ export function resolveAssetPaths(opts?: {
   // --- 提示词 ---
   let promptsPath: string | null = null;
   if (templatesPath) {
-    const siblingPrompts = join(dirname(templatesPath), PROMPTS_DIR_NAME);
+    const siblingPrompts = join(dirname(templatesPath), PROMPTS_DIR);
     if (isDir(siblingPrompts)) promptsPath = siblingPrompts;
   }
   if (!promptsPath) {
-    const homePrompts = join(home, PROMPTS_DIR_NAME);
-    const cwdPrompts = join(projectPath, PROMPTS_DIR_NAME);
+    const homePrompts = join(home, PROMPTS_DIR);
+    const cwdPrompts = join(projectPath, PROMPTS_DIR);
     if (isDir(homePrompts)) promptsPath = homePrompts;
     else if (isDir(cwdPrompts)) promptsPath = cwdPrompts;
   }
@@ -124,33 +124,33 @@ export function resolveAssetPaths(opts?: {
   // --- 技能根目录（bundled > global > project > workspace）---
   const skillRoots: string[] = [];
   // bundled 由调用者添加
-  const globalSkills = join(globalRoot, SKILLS_DIR_NAME);
+  const globalSkills = join(globalRoot, SKILLS_DIR);
   if (isDir(globalSkills)) skillRoots.push(globalSkills);
-  const projectSkills = join(projectStoreDir, SWARMFLOW_DIR_NAME, SKILLS_DIR_NAME);
+  const projectSkills = join(projectStoreDir, HOME_DIR, SKILLS_DIR);
   if (isDir(projectSkills)) skillRoots.push(projectSkills);
-  const workspaceSkills = join(workspaceRoot, SKILLS_DIR_NAME);
+  const workspaceSkills = join(workspaceRoot, SKILLS_DIR);
   if (isDir(workspaceSkills)) skillRoots.push(workspaceSkills);
 
   // --- 钩子根目录（global > project > workspace）---
   const hookRoots: { dir: string; scope: "global" | "project" | "workspace" }[] = [];
-  const globalHooks = join(globalRoot, HOOKS_DIR_NAME);
+  const globalHooks = join(globalRoot, HOOKS_DIR);
   if (isDir(globalHooks)) hookRoots.push({ dir: globalHooks, scope: "global" });
-  const projectHooks = join(projectStoreDir, SWARMFLOW_DIR_NAME, HOOKS_DIR_NAME);
+  const projectHooks = join(projectStoreDir, HOME_DIR, HOOKS_DIR);
   if (isDir(projectHooks)) hookRoots.push({ dir: projectHooks, scope: "project" });
-  const workspaceHooks = join(workspaceRoot, HOOKS_DIR_NAME);
+  const workspaceHooks = join(workspaceRoot, HOOKS_DIR);
   if (isDir(workspaceHooks)) hookRoots.push({ dir: workspaceHooks, scope: "workspace" });
 
   // --- 模板根目录（用于 loadTemplates 分层加载）---
   const templateRoots: string[] = [];
   // bundled 由调用者添加
   if (templatesPath) templateRoots.push(templatesPath);
-  const projectTemplates = join(projectStoreDir, SWARMFLOW_DIR_NAME, PROMPTS_DIR_NAME, TEMPLATES_DIR_NAME);
+  const projectTemplates = join(projectStoreDir, HOME_DIR, PROMPTS_DIR, TEMPLATES_DIR);
   if (isDir(projectTemplates)) templateRoots.push(projectTemplates);
-  const workspaceTemplates = join(workspaceRoot, PROMPTS_DIR_NAME, TEMPLATES_DIR_NAME);
+  const workspaceTemplates = join(workspaceRoot, PROMPTS_DIR, TEMPLATES_DIR);
   if (isDir(workspaceTemplates)) templateRoots.push(workspaceTemplates);
 
   // --- 项目 MCP 配置 ---
-  const mcpPath = join(projectPath, PROJECT_MCP_CONFIG_FILENAME);
+  const mcpPath = join(projectPath, PROJECT_MCP);
   const projectMcpConfigPath = existsSync(mcpPath) ? mcpPath : null;
 
   // workspace 层的模板/技能路径

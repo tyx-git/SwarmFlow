@@ -120,7 +120,7 @@ import { type GlobalTuiPreferences } from "./config/settings/tui-preferences.js"
 import { type LogSessionMeta } from "./config/session-meta.js";
 import { saveSessionSidecars } from "./config/log-serialization.js";
 import {
-  LOG_JSONL_FILENAME,
+  LOG_JSONL,
   LOG_JSONL_VERSION,
   appendRecords,
   loadLogJsonl,
@@ -148,7 +148,7 @@ import {
 import { capPersistedEntry, shouldPersistEntry } from "./config/log-write-policy.js";
 
 import type { SwarmflowSettings } from "./config/settings/types.js";
-import { AGENTS_DIR_NAME, HISTORY_PAGE_DEFAULT_ENTRIES, SHELLS_DIR_NAME, SWARMFLOW_DIR_NAME, TURN_INDEX_AUTOCREATE_MAX_ENTRIES } from "./env.js";
+import { AGENTS_DIR, HISTORY_PAGE_DEFAULT_ENTRIES, SHELLS_DIR, HOME_DIR, TURN_INDEX_AUTOCREATE_MAX_ENTRIES } from "./env.js";
 
 interface TurnMutationAggregate {
   livePaths: Set<string>;
@@ -1575,7 +1575,6 @@ export class Session implements SessionLike {
     this._inbox = [];
     this._currentWorkId = null;
     this._currentWorkStartedAt = 0;
-    // _waitHandle 已移除 —— await_event 改为轮询
     this._activeAsk = null;
     this._askHistory = [];
     this._pendingTurnState = null;
@@ -2952,7 +2951,7 @@ export class Session implements SessionLike {
       this._persistenceFailure = error instanceof Error ? error.message : String(error);
       return false;
     }
-    const jsonlPath = join(dir, LOG_JSONL_FILENAME);
+    const jsonlPath = join(dir, LOG_JSONL);
     const writeSnapshot = (): boolean => {
       try {
         const stats = this._computeUsageStats();
@@ -3367,9 +3366,8 @@ export class Session implements SessionLike {
   /**
    * 用户显式重载（/reload 命令）的唯一实现。
    *
-   * 历史上还有一个 `reload` 工具把同一函数暴露给模型，已移除：重载会重建
-   * system prompt 并使会话的提示缓存前缀失效，这必须由用户显式触发。此函数
-   * 现在只经由 reloadConfigurationFromCommand() 到达，因此调用方负责持锁。
+   * 重载会重建 system prompt 并使会话的提示缓存前缀失效，这必须由用户显式触发。
+   * 此函数只经 reloadConfigurationFromCommand() 到达，因此调用方负责持锁。
    */
   private async _execReload(): Promise<string> {
     const report: string[] = [];
@@ -4494,25 +4492,12 @@ export class Session implements SessionLike {
   /**
    * 为失败的回合写入用户可见的错误日志条目 —— 每次回合锁执行最多一次，
    * 且用户中断时从不写入。错误可见性由 runtime 负责：所有 UI 都通过日志
-   * 投影看到该条目。（历史上由 TUI 的 catch 写这条，导致 server 模式的
-   * UI 看不到回合错误。）
-   */
-  /**
-   * 为失败的回合写入用户可见的错误日志条目 —— 每次回合锁执行最多一次，
-   * 且用户中断时从不写入。错误可见性由 runtime 负责：所有 UI 都通过日志
-   * 投影看到该条目。（历史上由 TUI 的 catch 写这条，导致 server 模式的
-   * UI 看不到回合错误。）
+   * 投影看到该条目。
    */
   _recordTurnErrorEntry(err: unknown, signal?: AbortSignal): void {
     recordTurnErrorEntry(this, err, signal);
   }
 
-  /**
-   * 回合在锁内（或紧邻锁外）任意位置失败时的完整失败面：错误日志条目，
-   * 以及激活循环来不及发出时补发的生命周期 ended(error) 事件（循环前
-   * 失败：存储、MCP、附件、回合前压缩、手动命令校验）。两部分都按锁
-   * 执行保持幂等，因此每个 catch 层都可以无条件调用。
-   */
   /**
    * 回合在锁内（或紧邻锁外）任意位置失败时的完整失败面：错误日志条目，
    * 以及激活循环来不及发出时补发的生命周期 ended(error) 事件（循环前
@@ -4866,12 +4851,12 @@ export class Session implements SessionLike {
    */
   private _resolveShellLogDir(): string {
     if (this._shellLogDirOverride) return this._shellLogDirOverride;
-    return join(this._projectRoot, SWARMFLOW_DIR_NAME, this._resolveRootSessionId(), SHELLS_DIR_NAME);
+    return join(this._projectRoot, HOME_DIR, this._resolveRootSessionId(), SHELLS_DIR);
   }
 
   /** 子会话的 shell 日志目录（挂在该根会话的 agents/<child-id> 下）。 */
   private _resolveChildShellLogDir(childId: string): string {
-    return join(this._projectRoot, SWARMFLOW_DIR_NAME, this._resolveRootSessionId(), AGENTS_DIR_NAME, childId, SHELLS_DIR_NAME);
+    return join(this._projectRoot, HOME_DIR, this._resolveRootSessionId(), AGENTS_DIR, childId, SHELLS_DIR);
   }
 
   /**
@@ -5145,9 +5130,8 @@ export class Session implements SessionLike {
   //
   // 设计约定（2026-10-19）：本工具不接受时长参数。它阻塞到「runtime 事件落进
   // inbox」为止，唯一的退出条件是：事件到达 / 用户中断 / 无可等对象 / 防卡死
-  // 上限。历史上模型每次传 seconds=30，导致每 30 秒超时返回一次、每返回一次
-  // 就触发一轮 provider 调用，模型于是反复重发同一份计划（实测一次 turn 内 61
-  // 次等待、38 次调用、61 分钟）。等待本身不花钱，返回后的调用才花钱。
+  // 上限。按固定时长返回会触发新的 provider 调用，模型会反复重发同一份计划。
+  // 等待本身不花钱，返回后的调用才花钱。
   // ------------------------------------------------------------------
 
   /**
@@ -5159,8 +5143,7 @@ export class Session implements SessionLike {
 
   /**
    * 是否还有「值得等下去」的对象：活跃子 agent、运行中的后台 shell，或已在
-   * inbox 排队的消息。三者皆空时阻塞毫无意义——只会白耗到上限，这正是历史上
-   * 模型对着一个已经结束的子 agent 反复 await_event 的典型场景。
+   * inbox 排队的消息。三者皆空时阻塞毫无意义，只会白耗到上限。
    */
   private _hasWaitables(): boolean {
     return this._hasActiveAgents() || this._hasRunningShells() || this._hasInboxMessages();
@@ -5223,7 +5206,7 @@ export class Session implements SessionLike {
     // 阻塞循环：只由「用户中断 / 事件到达 / 无可等对象 / 防卡死上限」退出。
     // 顺序定为中断优先：子代理持续投递消息不得掩盖用户的中断，否则 signal 已
     // aborted 时本调用会以 exitReason="event" 正常返回，回合被当成还在跑。
-    // 这里刻意没有 schedule timeout——按固定时长返回是历史故障的根因。
+    // 这里刻意不设置时长超时。
     for (;;) {
       if (signal?.aborted) {
         this._agentState = "working";
@@ -5409,8 +5392,6 @@ export class Session implements SessionLike {
     return this._subAgentFactoryInstance.buildSubAgentSystemPrompt(basePrompt, persistent);
   }
 
-  // _waitForAnyAgent 已移除 —— await_event 现在用 1s 轮询，激活循环也不再
-  // 做隐式等待。模型应显式调用 await_event 等待子代理完成。
 
   // ==================================================================
   // 图片文件存储（v2 —— image_ref）
@@ -5461,8 +5442,7 @@ export class Session implements SessionLike {
   // 持久化
   // ==================================================================
 
-  // getStateForPersistence() 与 restoreFromPersistence() 已移除。
-  // 现在所有持久化都走 getLogForPersistence() / restoreFromLog()。
+  // 所有持久化都走 getLogForPersistence() / restoreFromLog()。
 
   _generateSummary(): string {
     for (const entry of this._log) {

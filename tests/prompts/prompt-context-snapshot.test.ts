@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  GLOBAL_MEMORY_FILE,
+  GLOBAL_MEMORY,
   SYSTEM_CONTEXT_BUDGET_BYTES,
   assembleFullSystemPrompt,
   ensureGlobalMemoryFile,
@@ -25,7 +25,7 @@ describe("system prompt snapshot", () => {
     const root = makeTempDir("swarmflow-snapshot-project-");
     const home = makeTempDir("swarmflow-snapshot-home-");
     try {
-      writeFileSync(join(home, GLOBAL_MEMORY_FILE), "GLOBAL-RULE", "utf-8");
+      writeFileSync(join(home, GLOBAL_MEMORY), "GLOBAL-RULE", "utf-8");
       writeFileSync(join(root, "AGENTS.md"), "PROJECT-RULE", "utf-8");
 
       const prompt = assembleFullSystemPrompt({
@@ -104,7 +104,7 @@ describe("system prompt snapshot", () => {
     const root = makeTempDir("swarmflow-snapshot-project-");
     const home = makeTempDir("swarmflow-snapshot-home-");
     try {
-      writeFileSync(join(home, GLOBAL_MEMORY_FILE), "G".repeat(10 * 1024), "utf-8");
+      writeFileSync(join(home, GLOBAL_MEMORY), "G".repeat(10 * 1024), "utf-8");
       writeFileSync(join(root, "AGENTS.md"), "P".repeat(20 * 1024) + "\nPROJECT-END", "utf-8");
       const skills = Array.from({ length: 20 }, (_, i) => ({
         name: `skill-${String(i).padStart(2, "0")}`,
@@ -185,7 +185,7 @@ describe("system prompt snapshot", () => {
     const home = makeTempDir("swarmflow-memory-home-");
     try {
       ensureGlobalMemoryFile(home);
-      const path = join(home, GLOBAL_MEMORY_FILE);
+      const path = join(home, GLOBAL_MEMORY);
       expect(existsSync(path)).toBe(true);
       expect(readFileSync(path, "utf-8")).toBe("");
 

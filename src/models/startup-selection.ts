@@ -8,8 +8,7 @@
  *   2. currentProvider → providers[currentProvider].currentModel
  *   3. settings.default_model
  *
- * thinking depth 必须跟随实际选中的 currentModel；不再读取
- * state/model-selection.json，也不使用供应商内部的推导默认值。
+ * thinking depth 必须跟随实际选中的 currentModel，也不使用供应商内部的推导默认值。
  */
 
 import type { Config } from "../config/loader.js";

@@ -98,7 +98,6 @@ describe("线路牌选择器渲染", () => {
     // 只看标题行：选项标签里本来就有“常用供应商”，不能替标题作证。
     const head = frameLines(setup).find((line) => /项\s+\d+\//.test(line));
 
-    // 曾经是硬编码英文 "Providers"，中文界面也显示英文。
     expect(head, "标题行缺失").toBeDefined();
     expect(head).toContain("供应商");
     expect(head).not.toContain("/provider");

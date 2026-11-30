@@ -15,7 +15,7 @@ import * as readline from "node:readline";
 import { select, input } from "@inquirer/prompts";
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
 import { getDotenvKey, setDotenvKey } from "../lifecycle/dotenv.js";
-import { PROMPTS_DIR_NAME, SKILLS_DIR_NAME, SWARMFLOW_DIR_NAME, TEMPLATES_DIR_NAME } from "../env.js";
+import { PROMPTS_DIR, SKILLS_DIR, HOME_DIR, TEMPLATES_DIR } from "../env.js";
 import {
   DEFAULT_UI_LANGUAGE,
   createUiText,
@@ -361,9 +361,9 @@ export async function runInitWizard(homeDir = getSwarmflowHomeDir()): Promise<Wi
   }
 
   // 确保目录存在
-  mkdirSync(join(homeDir, PROMPTS_DIR_NAME, TEMPLATES_DIR_NAME), { recursive: true });
-  mkdirSync(join(homeDir, SKILLS_DIR_NAME), { recursive: true });
-  mkdirSync(join(process.cwd(), SWARMFLOW_DIR_NAME), { recursive: true });
+  mkdirSync(join(homeDir, PROMPTS_DIR, TEMPLATES_DIR), { recursive: true });
+  mkdirSync(join(homeDir, SKILLS_DIR), { recursive: true });
+  mkdirSync(join(process.cwd(), HOME_DIR), { recursive: true });
 
   console.log(t.get(["Init", "wizard", "complete"]));
   console.log(t.get(["Init", "wizard", "hintProviders"]));

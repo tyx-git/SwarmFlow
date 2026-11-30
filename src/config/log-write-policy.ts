@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { LogEntry } from "../context/entry/types.js";
 import { truncateUtf8 } from "../prompts/assembler.js";
 import { extractAndSaveImages, type AttachmentContext } from "../session/attachments.js";
-import { PERSISTED_IMAGES_DIR, PERSISTED_TOOL_OUTPUT_DIR, PERSISTED_TOOL_OUTPUT_MAX_BYTES, ARTIFACTS_DIR_NAME } from "../env.js";
+import { PERSISTED_IMAGES_DIR, PERSISTED_TOOL_OUTPUT_DIR, PERSISTED_TOOL_OUTPUT_MAX_BYTES, ARTIFACTS_DIR } from "../env.js";
 
 export { PERSISTED_IMAGES_DIR, PERSISTED_TOOL_OUTPUT_DIR, PERSISTED_TOOL_OUTPUT_MAX_BYTES } from "../env.js";
 
@@ -106,7 +106,7 @@ export function capPersistedEntry(entry: LogEntry, opts: CapPersistedEntryOption
     const context: AttachmentContext = {
       projectRoot: opts.sessionDir,
       sessionDir: () => opts.sessionDir,
-      artifactsDir: () => join(opts.sessionDir, ARTIFACTS_DIR_NAME),
+      artifactsDir: () => join(opts.sessionDir, ARTIFACTS_DIR),
       supportsMultimodal: () => true,
       nextImageNumber: () => nextImage++,
     };

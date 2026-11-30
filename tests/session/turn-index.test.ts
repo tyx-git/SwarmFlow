@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
-  TURN_INDEX_FILENAME,
+  TURN_INDEX,
   TURN_INDEX_VERSION,
   appendTurnIndex,
   buildTurnIndex,
@@ -70,7 +70,7 @@ describe("turn 索引", () => {
   it("写入后 source_seq 一致才可读；不一致返回 null", () => {
     const dir = makeDir();
     writeTurnIndex(dir, buildTurnIndex(makeEntries()), 12);
-    expect(existsSync(join(dir, TURN_INDEX_FILENAME))).toBe(true);
+    expect(existsSync(join(dir, TURN_INDEX))).toBe(true);
     expect(readTurnIndex(dir, 12)?.turns).toHaveLength(2);
     expect(readTurnIndex(dir, 11)).toBeNull();
   });
@@ -162,7 +162,7 @@ describe("turn 索引", () => {
         turnIndex: 3, entryId: "ts-3", entryIndex: 6, kind: "user", preview: "(turn 3)", timestamp: 3,
       }},
     ], 7);
-    const file = join(dir, TURN_INDEX_FILENAME);
+    const file = join(dir, TURN_INDEX);
     const fs = require("node:fs") as typeof import("node:fs");
     fs.appendFileSync(file, "{ broken\n");
     expect(readTurnIndex(dir, 7)?.turns).toHaveLength(3);

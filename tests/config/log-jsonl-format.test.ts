@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { sessionMetaFromSnake } from "../../src/config/log-codec.js";
 import {
-  LOG_JSONL_FILENAME,
+  LOG_JSONL,
   LOG_JSONL_VERSION,
   parseRecordLine,
   readLogHeader,
@@ -77,7 +77,7 @@ afterEach(() => {
 
 describe("log.jsonl 常量", () => {
   it("文件名与版本固定", () => {
-    expect(LOG_JSONL_FILENAME).toBe("log.jsonl");
+    expect(LOG_JSONL).toBe("log.jsonl");
     expect(LOG_JSONL_VERSION).toBe(5);
   });
 });
@@ -146,7 +146,7 @@ describe("header 读取", () => {
     const dir = makeDir();
     mkdirSync(dir, { recursive: true });
     writeFileSync(
-      join(dir, LOG_JSONL_FILENAME),
+      join(dir, LOG_JSONL),
       `${serializeRecord(sessionRecord())}\nnot-json-at-all\n`,
       "utf-8",
     );
@@ -159,14 +159,14 @@ describe("header 读取", () => {
 
   it("第一行不是 session 记录时拒绝", () => {
     const dir = makeDir();
-    writeFileSync(join(dir, LOG_JSONL_FILENAME), `${serializeRecord(upsertRecord(2))}\n`, "utf-8");
+    writeFileSync(join(dir, LOG_JSONL), `${serializeRecord(upsertRecord(2))}\n`, "utf-8");
     expect(() => readLogHeader(dir)).toThrow();
   });
 
   it("文件不存在时报错，而不是返回空 header", () => {
     // 正例先行。
     const validDir = makeDir();
-    writeFileSync(join(validDir, LOG_JSONL_FILENAME), `${serializeRecord(sessionRecord())}\n`, "utf-8");
+    writeFileSync(join(validDir, LOG_JSONL), `${serializeRecord(sessionRecord())}\n`, "utf-8");
     expect(readLogHeader(validDir).sessionId).toBe("01900000-0000-7000-8000-000000000001");
 
     const dir = makeDir();

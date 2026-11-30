@@ -134,9 +134,9 @@ describe("comm tool capabilities", () => {
 
   it("gives child sessions await_event and kill_shell", () => {
     // Worker 的同步 bash 超时后会得到自己的后台 shell：await_event 等待它退出，
-    // kill_shell 负责清理。bash_output 已移除，所有会话读取日志都走 read_file。
+    // kill_shell 负责清理。所有会话读取日志都走 read_file。
     // 该断言锁的是 ensureCommTools 的装配机制，避免 capability 与
-    // COMM_TOOL_NAMES 再次脱节。
+    // COMM_TOOL_NAMES 脱节。
     expect(CHILD_SESSION_CAPABILITIES.includeAwaitEventTool).toBe(true);
     expect(CHILD_SESSION_CAPABILITIES.includeKillShellTool).toBe(true);
     const tools: ToolDef[] = [];
@@ -161,9 +161,9 @@ describe("comm tool capabilities", () => {
 });
 
 describe("reload is user-only", () => {
-  // 两层机制防护（能力位字段已删除，不再参与）：
-  //   1. ensureCommTools 的装配逻辑（曾有 if (includeReloadTool) 分支）
-  //   2. 工具定义本身（曾导出 RELOAD_TOOL，让执行器注册可被模型触达）
+  // 两层机制防护：
+  //   1. ensureCommTools 的装配逻辑不得追加 reload
+  //   2. 工具定义本身不得导出 RELOAD_TOOL
   // 用户链路 /reload 走 reloadConfigurationFromCommand()，不经工具执行器，必须保持可用。
 
   it("never registers a reload tool for any capability set", () => {
@@ -175,11 +175,9 @@ describe("reload is user-only", () => {
     }
   });
 
-  it("no longer ships a reload tool definition", async () => {
-    // 回归锁：装配逻辑可能被改坏，但工具定义本身也应当消失。
-    // 曾有一个 `reload` 工具把 _execReload 暴露给模型，与用户的 /reload 命令
-    // 共用同一实现——那让模型能绕过用户确认触发缓存前缀失效。定义已删除，
-    // 若这里失败，说明有人把它加回来了。
+  it("ships no reload tool definition", async () => {
+    // 回归锁：装配逻辑可能被改坏，但工具定义本身也不应存在。
+    // 若这里失败，说明有人把模型可触达的 reload 工具加回来了。
     const comm = await import("../../src/tools/comm.js");
     expect(Object.keys(comm)).not.toContain("RELOAD_TOOL");
   });

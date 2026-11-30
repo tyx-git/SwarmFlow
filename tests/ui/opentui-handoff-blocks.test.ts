@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { splitTaskHandoffForDisplay } from "../../external/opentui/presentation/handoff-blocks.js";
 
 /**
- * 机器交接块的展示拆分契约（原先挂在 src/swarm/task-handoff.ts，随编排层删除搬到这里）。
+ * 机器交接块的展示拆分契约。
  * 只断言可观察的展示文本与摘要，不锁实现。
  */
 describe("handoff display splitter", () => {

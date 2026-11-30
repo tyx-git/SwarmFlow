@@ -251,8 +251,7 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
     const retainedUrl = newUrl || entry.base_url || "";
     const norm = normalizeEndpointUrl(retainedUrl, protocol);
     const newBaseUrl = norm.baseUrl;
-    // 只有真的改动才落盘：新密钥，或规范化后的 base_url 与存的不一致
-    // （历史里写成完整端点的值就是靠这一步纠正的）。
+    // 只有真的改动才落盘：新密钥，或规范化后的 base_url 与存的不一致。
     if (!newKey && newBaseUrl === (entry.base_url ?? "")) {
       ctx.showMessage(t.get(["Commands", "/provider", "manage", "nothingChanged"]));
       return;

@@ -2,9 +2,9 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { rotateLogFile } from "../../../../../src/logging/rotation.js"
-import { OPENTUI_DIAG_FILENAME, SWARMFLOW_DIR_NAME } from "../../../../../src/env.js"
+import { DIAG, HOME_DIR } from "../../../../../src/env.js"
 
-let diagPath = join(homedir(), SWARMFLOW_DIR_NAME, OPENTUI_DIAG_FILENAME)
+let diagPath = join(homedir(), HOME_DIR, DIAG)
 
 /** 诊断日志始终开启，仅允许宿主覆盖输出路径。 */
 export function configureOpenTuiDiagnostics(path?: string): void {

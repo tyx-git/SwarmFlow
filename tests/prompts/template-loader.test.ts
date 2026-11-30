@@ -124,7 +124,7 @@ describe("template type validation", () => {
     expect(templates.scout?.systemPrompt).toContain("read-only investigation agent");
     expect(templates.worker?.systemPrompt).toContain("Never spawn, delegate to, or create another agent");
     expect(templates.reviewer?.systemPrompt).toContain("independent quality and safety reviewer");
-    // Guard 与 Merger 已删除：安全面并入 Reviewer，汇总留在 Queen。
+    // 安全面由 Reviewer 承担，汇总由 Queen 承担。
     expect(templates.reviewer?.systemPrompt).toContain("Check the safety surface");
     expect(templates.reviewer?.systemPrompt).toContain("A stray backup file is not a rollback strategy");
     expect(templates.reviewer?.systemPrompt).toContain("branch synthesis and the acceptance decision belong to Queen");

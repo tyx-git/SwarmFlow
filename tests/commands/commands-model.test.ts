@@ -908,7 +908,7 @@ describe("/model command", () => {
         currentProvider: "deepseek",
       });
 
-      // 模型选择只落 settings.json；旧的 state/model-selection.json 不再生成。
+      // 模型选择只落 settings.json。
       expect(existsSync(join(swarmflowHome, "state", "model-selection.json"))).toBe(false);
     } finally {
       rmSync(tempHome, { recursive: true, force: true });

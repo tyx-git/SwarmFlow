@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     SwarmFlow 构建脚本（Windows / PowerShell）。
 
@@ -85,7 +85,7 @@ $ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyI
 $Root = Split-Path -Parent $ScriptDir
 $ExeDir = Join-Path $Root "release\SwarmFlow-win32-x64"
 $ExePath = Join-Path $ExeDir "SwarmFlow.exe"
-$IconScript = Join-Path $Root "scripts\set-exe-icon.ps1"
+$IconScript = Join-Path $Root "scripts\setIcon.ps1"
 if (-not $IcoPath) { $IcoPath = Join-Path $Root "icons\swarmflow.ico" }
 
 $ColorConfigPath = Join-Path $Root "assets\ui-colors\color.json"
@@ -236,7 +236,7 @@ function Invoke-Task([string]$Name) {
             $node = Resolve-Node $MinimumNodeForDist "dist"
             Write-Step "node: $node"
             Invoke-Tool $node @((Join-Path $Root "node_modules\typescript\bin\tsc"), "-p", "tsconfig.build.json") "编译到 dist\"
-            Invoke-Tool $node @((Join-Path $Root "scripts\copy-node-assets.mjs")) "拷贝 assets/prompts/skills"
+            Invoke-Tool $node @((Join-Path $Root "scripts\copy.mjs")) "拷贝 assets/prompts/skills"
             Write-Ok "dist\ 就绪"
         }
         "exe" {
@@ -244,7 +244,7 @@ function Invoke-Task([string]$Name) {
             $node = Resolve-Node $MinimumNodeForExe "build:exe"
             $fullVersion = (& $node -v).Trim()
             Write-Step "node: $node ($fullVersion)"
-            Invoke-Tool $node @((Join-Path $Root "scripts\build-sea-exe.mjs")) "构建 SEA 可执行文件"
+            Invoke-Tool $node @((Join-Path $Root "scripts\sea.mjs")) "构建 SEA 可执行文件"
             if (-not (Test-Path $ExePath)) { throw "构建结束但没有产物：$ExePath" }
             $sizeMb = [Math]::Round((Get-Item $ExePath).Length / 1MB, 1)
             Write-Ok "产物：$ExePath ($sizeMb MB)"
@@ -271,7 +271,7 @@ function Invoke-Task([string]$Name) {
         "icon" {
             Write-Head "icon（把 ICO 写入 exe）"
             if (-not (Test-Path $IcoPath)) {
-                throw "缺少图标文件：$IcoPath。ICO 需自行生成（Photoshop 等）；本项目不再由 PNG 自动生成 ICO。"
+                throw "缺少图标文件：$IcoPath。ICO 需自行生成（Photoshop 等）；构建不生成 ICO。"
             }
             Write-Step "使用 ICO：$IcoPath"
             if (-not (Test-Path $ExePath)) { throw "尚未构建 exe，无法注入图标：$ExePath（先跑 -Task exe）" }

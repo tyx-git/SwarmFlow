@@ -5,7 +5,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { SWARMFLOW_DIR_NAME } from "../env.js";
+import { HOME_DIR } from "../env.js";
 
 /** 生成 plan.md 所需的最小 store 面（真实 SessionStore 与测试替身都满足）。 */
 export interface PlanSessionStore {
@@ -27,7 +27,7 @@ export function swarmflowSessionDir(
   sessionName: string,
   section: "plan" | "reviewer",
 ): string {
-  return join(cwd, SWARMFLOW_DIR_NAME, sessionName, section);
+  return join(cwd, HOME_DIR, sessionName, section);
 }
 
 /** 确保目录存在并返回它。 */

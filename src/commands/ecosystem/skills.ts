@@ -59,7 +59,7 @@ async function persistSkillAvailability(ctx: CommandContext, name: string, enabl
     { disabled_skills: disabledSkills.length > 0 ? disabledSkills : undefined },
     ctx.swarmflowHomeDir,
   );
-  // /skills 是用户显式操作：立即重扫并让当前会话使用新列表，不再等待 /reload。
+  // /skills 是用户显式操作：立即重扫并让当前会话使用新列表。
   await applySkillState(ctx, oldSkills);
   return enabled;
 }

@@ -1,10 +1,9 @@
 /**
  * grep 的 rg 二进制优先行为测试。
  *
- * 背景：grep 此前只在模型传入 rg 特有参数时才启用二进制，普通调用完全走 JS。
- * 改为恒启用后，必须确认 native 路径仍然遵守 head_limit 与 limit_per_file ——
+ * grep 恒启用 rg 二进制，native 路径必须遵守 head_limit 与 limit_per_file：
  * rg 的 --max-count 是每文件上限，漏传会让模型一次拿到远超预期的匹配量。
- * glob 已全部走 JS 回退，不再依赖随包二进制。
+ * glob 全部走 JS 回退，不依赖随包二进制。
  */
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";import { tmpdir } from "node:os";

@@ -16,7 +16,7 @@ import type { LogEntry } from "../../src/context/entry/types.js";
 
 /**
  * 10% action + 10% 需要重戳的 reasoning + 80% 填充：
- * 旧实现会为每条 reasoning 扫完整份日志（无 early-break 路径）。
+ * 夹具用于验证内层扫描不会退化为全表遍历。
  */
 function makeEntries(total: number): LogEntry[] {
   const actionCount = Math.floor(total / 10);
@@ -54,15 +54,14 @@ describe("validateAndRepairLog 复杂度", () => {
       const t20 = timeMinOfThree(makeEntries(20_000));
       const t40 = timeMinOfThree(makeEntries(40_000));
       const t80 = timeMinOfThree(makeEntries(80_000));
-      // ×2 期望 ≈2×、×4 期望 ≈4×。旧实现 16.96×；新实现 ×4 实测 2.4–4.8×
-      // （小基数抖动）。计时只做粗上界，确定性读取计数才是主断言。
+      // ×2 期望 ≈2×、×4 期望 ≈4×；实测 ×4 在 2.4–4.8×（小基数抖动）。
       expect(t40 / Math.max(t20, 0.01)).toBeLessThan(3.5);
       expect(t80 / Math.max(t20, 0.01)).toBeLessThan(8);
     },
     180_000,
   );
 
-  it("确定性计数：第 4 步不再触发内层全表扫描", () => {
+  it("确定性计数：第 4 步不触发内层全表扫描", () => {
     const entries = makeEntries(2_000);
     let reads = 0;
     const countedProps = new Set(["type", "roundIndex", "turnIndex", "discarded"]);
@@ -78,7 +77,7 @@ describe("validateAndRepairLog 复杂度", () => {
 
     validateAndRepairLog(tracked);
 
-    // 新实现约 10–15×N；旧实现为 R×N 量级（本夹具约 200×N）。
+    // 读取次数应保持线性上界。
     expect(reads).toBeLessThanOrEqual(40 * entries.length);
   });
 });

@@ -77,12 +77,10 @@ describe("isRetryableNetworkError — transient upstream wording", () => {
 // ------------------------------------------------------------------
 // 回归保护：中转把上游故障包在 4xx 里、以及纯对象错误
 //
-// 曾经的三个 bug：
-//  1. extractHttpStatus 看到第一个 status 字段就 return，导致外层 400 里裹着
-//     的上游 503 永远看不到 —— 错误被判定为不可重试，一次报错就停摆。
-//  2. 消息匹配用 String(err)，纯对象错误得到的是 "[object Object]"，
-//     中转直接抛对象时重试从不触发。
-//  3. SDK 内置重试在流式路径上完全不生效，把退避策略交给它等于没有策略。
+// 三项不变量：
+//  1. extractHttpStatus 必须继续向内查找，外层 400 里裹着的上游 503 仍应判为可重试。
+//  2. 消息匹配不能依赖 String(err)，纯对象错误也要能取到 status/message。
+//  3. 重试策略由本层负责，不依赖 SDK 内置重试（流式路径上不生效）。
 // ------------------------------------------------------------------
 
 describe("isRetryableNetworkError - upstream failure wrapped in a 4xx", () => {

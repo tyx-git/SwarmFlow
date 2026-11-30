@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { LOG_JSONL_FILENAME } from "../../src/config/log-jsonl.js";
+import { LOG_JSONL } from "../../src/config/log-jsonl.js";
 import { makeScriptedSession, stageApprovalGate, testToolDef } from "../helpers/session-harness.js";
 
 /**
@@ -128,7 +128,7 @@ describe("batch tool results reach the model context", () => {
 
       h.session.persistToDisk();
       const dir = h.internals._resolvePersistDir() as string;
-      const entries = readFileSync(join(dir, LOG_JSONL_FILENAME), "utf8")
+      const entries = readFileSync(join(dir, LOG_JSONL), "utf8")
         .split("\n")
         .filter(Boolean)
         .flatMap((line) => {

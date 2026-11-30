@@ -2,7 +2,7 @@
  * Config——把 settings.json 投影为运行时 ModelConfig 与 MCP 服务器配置。
  *
  * 只有两层：settings 的文件形状（settings/types.ts）与投影结果（ModelConfig）。
- * 不再维护 raw 注册表；getModel 时按需解析凭据并缓存。
+ * getModel 时按需解析凭据并缓存。
  */
 
 import { normalizeEndpointUrl } from "../commands/provider/endpoint.js";

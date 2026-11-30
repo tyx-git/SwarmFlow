@@ -18,9 +18,9 @@ import { dirname, join } from "node:path";
 
 import {
   GLOBAL_MEMORY_BUDGET_BYTES,
-  GLOBAL_MEMORY_FILE,
+  GLOBAL_MEMORY,
   PROJECT_MEMORY_BUDGET_BYTES,
-  PROJECT_MEMORY_FILE,
+  PROJECT_MEMORY,
   SECTION_OVERHEAD_RESERVE_BYTES,
   SKILLS_LISTING_BUDGET_BYTES,
   SYSTEM_CONTEXT_BUDGET_BYTES,
@@ -29,9 +29,9 @@ import { getSwarmflowHomeDir } from "../config/home-dir.js";
 
 export {
   GLOBAL_MEMORY_BUDGET_BYTES,
-  GLOBAL_MEMORY_FILE,
+  GLOBAL_MEMORY,
   PROJECT_MEMORY_BUDGET_BYTES,
-  PROJECT_MEMORY_FILE,
+  PROJECT_MEMORY,
   SKILLS_LISTING_BUDGET_BYTES,
   SYSTEM_CONTEXT_BUDGET_BYTES,
 } from "../env.js";
@@ -81,7 +81,7 @@ function readTrimmed(path: string): string {
 
 /** 全局记忆路径（~/.swarmflow/MEMORY.md）。 */
 export function globalMemoryPath(homeDir: string = getSwarmflowHomeDir()): string {
-  return join(homeDir, GLOBAL_MEMORY_FILE);
+  return join(homeDir, GLOBAL_MEMORY);
 }
 
 /**
@@ -112,7 +112,7 @@ export function readMemoryFiles(
 ): { globalContent: string; projectContent: string } {
   return {
     globalContent: readTrimmed(globalMemoryPath(homeDir)),
-    projectContent: readTrimmed(join(projectRoot, PROJECT_MEMORY_FILE)),
+    projectContent: readTrimmed(join(projectRoot, PROJECT_MEMORY)),
   };
 }
 

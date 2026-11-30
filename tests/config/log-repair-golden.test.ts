@@ -1,5 +1,5 @@
 /**
- * R-5/D7：repair 等价性 golden（变更前捕获，不保留旧实现）。
+ * R-5/D7：repair 等价性 golden。
  */
 
 import { readFileSync } from "node:fs";

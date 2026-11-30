@@ -75,10 +75,10 @@ export interface TurnControlHost {
  *（abort 之后通常很快）。
  */
 export async function withTurnLock<T>(host: TurnControlHost, fn: () => Promise<T>): Promise<T> {
-  // 同步抢占锁（在任何 await 之前）：旧实现在 await 前后各检查一次再抢占，
-  // 同一 tick 的两个调用方会同时看到空闲锁并并发执行——例如同一个 stdin
-  // 块里到达的两帧 fire-and-forget submitTurn。依赖这把锁的所有机制
-  //（轮次串行化、错误条目的一次性标志、生命周期配对）都以真正的互斥为前提。
+  // 同步抢占锁（在任何 await 之前）：同一 tick 的两个调用方若先检查再抢占，
+  // 会同时看到空闲锁并并发执行——例如同一个 stdin 块里到达的两帧
+  // fire-and-forget submitTurn。依赖这把锁的所有机制（轮次串行化、错误条目
+  // 的一次性标志、生命周期配对）都以真正的互斥为前提。
   const prev = host._turnInFlight;
   let release!: () => void;
   const myGate = new Promise<void>((resolve) => { release = resolve; });
@@ -300,8 +300,7 @@ export function isTurnAbortError(host: TurnControlHost, err: unknown, signal?: A
 /**
  * 为失败的轮次写用户可见的错误日志条目——每次轮次锁执行最多一次，
  * 且用户中断时从不写。错误可见性由 runtime 负责：所有 UI 都通过日志
- * 投影看到该条目。（历史上这条目由 TUI 的 catch 写入，导致 server 模式的
- * UI 完全看不到轮次错误。）
+ * 投影看到该条目。
  */
 export function recordTurnErrorEntry(host: TurnControlHost, err: unknown, signal?: AbortSignal): void {
   if (host._turnErrorEntryWritten) return;

@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { asOptionalString, compareIdStrings, normalizeTask, sameStrings } from "./normalize.js";
 import { asNonNegativeInt, asResumeHint } from "./resume.js";
 import { compareById, edgeWarning } from "./snapshot.js";
-import { RESUME_MAX_ATTEMPTS, TASK_STORE_FILENAME, TASK_STORE_VERSION } from "./types.js";
+import { RESUME_MAX_ATTEMPTS, TASK_STORE, TASK_STORE_VERSION } from "./types.js";
 import type {
   Task,
   TaskStoreData,
@@ -31,7 +31,7 @@ export { TASK_SNAPSHOT_MAX_COMPLETED } from "../env.js";
 
 /** 会话工件目录下的任务文件路径。 */
 export function taskStorePath(artifactsDir: string): string {
-  return join(artifactsDir, TASK_STORE_FILENAME);
+  return join(artifactsDir, TASK_STORE);
 }
 
 // ------------------------------------------------------------------

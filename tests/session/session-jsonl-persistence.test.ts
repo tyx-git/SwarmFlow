@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync, statSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { LOG_JSONL_FILENAME, readRecords } from "../../src/config/log-jsonl.js";
+import { LOG_JSONL, readRecords } from "../../src/config/log-jsonl.js";
 import { loadLog } from "../../src/config/log-serialization.js";
 import { applySessionRestore } from "../../src/session/resume.js";
 import { shouldPersistEntry } from "../../src/config/log-write-policy.js";
@@ -39,7 +39,7 @@ describe("真实 turn 的 JSONL 持久化", () => {
       const dir = h.internals._store.sessionDir as string;
       expect(h.session.persistToDisk()).toBe(true);
 
-      const file = join(dir, LOG_JSONL_FILENAME);
+      const file = join(dir, LOG_JSONL);
       expect(existsSync(file)).toBe(true);
 
       const firstLoaded = loadLog(dir);
@@ -101,11 +101,11 @@ describe("真实 turn 的 JSONL 持久化", () => {
       await h.session.turn("first");
       const dir = h.internals._store.sessionDir as string;
       expect(h.session.persistToDisk()).toBe(true);
-      const sizeAfterTurn = statSync(join(dir, LOG_JSONL_FILENAME)).size;
+      const sizeAfterTurn = statSync(join(dir, LOG_JSONL)).size;
 
       await h.session.runManualCompact();
       expect(h.session.persistToDisk()).toBe(true);
-      expect(statSync(join(dir, LOG_JSONL_FILENAME)).size).toBeGreaterThan(sizeAfterTurn);
+      expect(statSync(join(dir, LOG_JSONL)).size).toBeGreaterThan(sizeAfterTurn);
 
       const records = readRecords(dir).records;
       expect(records.some((record) => record.op === "compact_checkpoint")).toBe(true);
@@ -144,7 +144,7 @@ describe("真实 turn 的 JSONL 持久化", () => {
       await h.session.turn("second");
       const dir = h.internals._store.sessionDir as string;
       expect(h.session.persistToDisk()).toBe(true);
-      const file = join(dir, LOG_JSONL_FILENAME);
+      const file = join(dir, LOG_JSONL);
       const before = readFileSync(file);
       const sizeBefore = statSync(file).size;
 

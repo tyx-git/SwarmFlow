@@ -7,10 +7,10 @@ import { launchDesignHelper } from "../../browser-preview/index.js";
 
 import { type CommandContext } from "../types.js";
 import { getSessionId } from "./session-files.js";
-import { PROJECT_MEMORY_FILE } from "../../env.js";
+import { PROJECT_MEMORY } from "../../env.js";
 
 export async function cmdInit(ctx: CommandContext, _args: string): Promise<void> {
-  const agentsPath = join(process.cwd(), PROJECT_MEMORY_FILE);
+  const agentsPath = join(process.cwd(), PROJECT_MEMORY);
   if (existsSync(agentsPath)) {
     ctx.showMessage("AGENTS.md already exists at the project root. /init will not overwrite it.");
     return;

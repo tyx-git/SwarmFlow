@@ -7,7 +7,7 @@ import { appendFileSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { LOG_JSONL_FILENAME, LOG_JSONL_VERSION, appendRecords, loadLogJsonl, loadModelContext } from "../../src/config/log-jsonl.js";
+import { LOG_JSONL, LOG_JSONL_VERSION, appendRecords, loadLogJsonl, loadModelContext } from "../../src/config/log-jsonl.js";
 import { entryToSnake } from "../../src/config/log-codec.js";
 import { openTuiHistoryPager } from "../../src/config/log-history.js";
 import { createLogSessionMeta, saveSessionMeta } from "../../src/config/session-meta.js";
@@ -159,7 +159,7 @@ describe("TUI 历史分页器", () => {
       createAssistantText(`asst-${i + 1}`, 1, i, "x".repeat(400), "x".repeat(400)),
     );
     seed(dir, big);
-    const size = statSync(join(dir, LOG_JSONL_FILENAME)).size;
+    const size = statSync(join(dir, LOG_JSONL)).size;
 
     const { pages, scanned } = readPages(dir, 200);
     expect(pages[0]).toHaveLength(200);
@@ -239,7 +239,7 @@ describe("TUI 历史分页器", () => {
   it("尾部半条记录：忽略并标记 repairedTail", () => {
     const dir = makeDir();
     seed(dir, makeEntries(4));
-    appendFileSync(join(dir, LOG_JSONL_FILENAME), `{"v":${LOG_JSONL_VERSION},"op":"upsert","seq":99`);
+    appendFileSync(join(dir, LOG_JSONL), `{"v":${LOG_JSONL_VERSION},"op":"upsert","seq":99`);
 
     const pager = openTuiHistoryPager(dir, { maxEntries: 10 });
     try {

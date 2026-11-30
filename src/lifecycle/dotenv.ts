@@ -8,14 +8,14 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
-import { ENV_FILENAME } from "../env.js";
+import { ENV } from "../env.js";
 
 const ENV_REF_PATTERN = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/;
 
 const registry = new Map<string, string>();
 
 function envFilePath(homeDir?: string): string {
-  return join(homeDir ?? getSwarmflowHomeDir(), ENV_FILENAME);
+  return join(homeDir ?? getSwarmflowHomeDir(), ENV);
 }
 
 /**

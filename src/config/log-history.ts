@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { LogEntry } from "../context/entry/types.js";
 import { entryFromSnake, entryToSnake } from "./log-codec.js";
 import {
-  LOG_JSONL_FILENAME,
+  LOG_JSONL,
   parseRecordLine,
   type EntryFlags,
   type JsonlRecord,
@@ -110,7 +110,7 @@ export class TuiHistoryPager {
   private readonly headerEndOffset: number;
 
   constructor(dir: string, opts?: TuiHistoryPagerOptions) {
-    const file = join(dir, LOG_JSONL_FILENAME);
+    const file = join(dir, LOG_JSONL);
     this.fd = openSync(file, "r");
     const size = statSync(file).size;
     this.cursor = Math.min(Math.max(0, opts?.startOffset ?? size), size);

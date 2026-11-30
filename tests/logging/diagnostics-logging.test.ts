@@ -12,8 +12,7 @@ describe("诊断日志保留策略", () => {
     const source = readFileSync("external/opentui/forked/core/lib/diagnostic.ts", "utf8");
     // 不能再是 POSIX 的 /tmp/...，也不能重复硬编码目录/文件名
     expect(source).not.toContain('default: "/tmp/opentui-diag.jsonl"');
-    expect(source).toContain("SWARMFLOW_DIR_NAME");
-    expect(source).toContain("OPENTUI_DIAG_FILENAME");
+    expect(source).toContain('import { DIAG, HOME_DIR } from "../../../../../src/env.js"');
     expect(source).not.toContain('".swarmflow"');
     expect(source).not.toContain('"opentui-diag.jsonl"');
   });

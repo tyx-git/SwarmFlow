@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
-  LOG_JSONL_FILENAME,
+  LOG_JSONL,
   LOG_JSONL_VERSION,
   appendRecords,
   loadLogJsonl,
@@ -102,7 +102,7 @@ describe("追加语义", () => {
   it("第二次追加不重写已有字节", () => {
     const dir = makeDir();
     seed(dir);
-    const file = join(dir, LOG_JSONL_FILENAME);
+    const file = join(dir, LOG_JSONL);
     const before = readFileSync(file);
 
     const result = appendRecords(dir, [upsert(3, [rawEntry("asst-2")])]);
@@ -117,7 +117,7 @@ describe("追加语义", () => {
   it("已有文件时再追加 session 记录：拒绝", () => {
     const dir = makeDir();
     seed(dir);
-    const file = join(dir, LOG_JSONL_FILENAME);
+    const file = join(dir, LOG_JSONL);
     const before = readFileSync(file);
 
     expect(() => appendRecords(dir, [sessionRecord(3)])).toThrow();
@@ -127,7 +127,7 @@ describe("追加语义", () => {
   it("文件中间出现 session 记录：读取告警并忽略该记录", () => {
     const dir = makeDir();
     writeFileSync(
-      join(dir, LOG_JSONL_FILENAME),
+      join(dir, LOG_JSONL),
       [
         serializeRecord(sessionRecord(1)),
         serializeRecord(upsert(2, [rawEntry("asst-1")])),
@@ -145,7 +145,7 @@ describe("追加语义", () => {
   it("空批次不写盘", () => {
     const dir = makeDir();
     seed(dir);
-    const file = join(dir, LOG_JSONL_FILENAME);
+    const file = join(dir, LOG_JSONL);
     const before = readFileSync(file);
 
     const result = appendRecords(dir, []);
@@ -156,10 +156,10 @@ describe("追加语义", () => {
   it("一次批次只产生一次文件增长，且记录数正确", () => {
     const dir = makeDir();
     seed(dir);
-    const before = statSync(join(dir, LOG_JSONL_FILENAME)).size;
+    const before = statSync(join(dir, LOG_JSONL)).size;
 
     appendRecords(dir, [upsert(3, [rawEntry("a"), rawEntry("b")]), upsert(4, [rawEntry("c")])]);
-    const after = statSync(join(dir, LOG_JSONL_FILENAME)).size;
+    const after = statSync(join(dir, LOG_JSONL)).size;
     expect(after).toBeGreaterThan(before);
 
     const read = readRecords(dir);
@@ -173,7 +173,7 @@ describe("崩溃与坏行", () => {
   it("半条尾行被忽略并标记 repairedTail；下一次追加先补齐换行", () => {
     const dir = makeDir();
     seed(dir);
-    appendFileSync(join(dir, LOG_JSONL_FILENAME), '{"v":4,"op":"ups', "utf-8");
+    appendFileSync(join(dir, LOG_JSONL), '{"v":4,"op":"ups', "utf-8");
 
     const first = readRecords(dir);
     expect(first.repairedTail).toBe(true);
@@ -189,7 +189,7 @@ describe("崩溃与坏行", () => {
   it("最后一行是完整 JSON 但缺换行：照常读取，下一次追加补齐换行", () => {
     const dir = makeDir();
     writeFileSync(
-      join(dir, LOG_JSONL_FILENAME),
+      join(dir, LOG_JSONL),
       [
         serializeRecord(sessionRecord(1)),
         serializeRecord(upsert(2, [rawEntry("asst-1")])),
@@ -208,7 +208,7 @@ describe("崩溃与坏行", () => {
   it("中间坏行跳过并告警，后续记录仍可读", () => {
     const dir = makeDir();
     writeFileSync(
-      join(dir, LOG_JSONL_FILENAME),
+      join(dir, LOG_JSONL),
       [
         serializeRecord(sessionRecord(1)),
         "not-a-json-line",
@@ -244,7 +244,7 @@ describe("崩溃与坏行", () => {
     const dir = makeDir();
     // 直接落盘构造 gap：写入器本身应拒绝非连续 seq，读取器则要容忍已存在的缺口。
     writeFileSync(
-      join(dir, LOG_JSONL_FILENAME),
+      join(dir, LOG_JSONL),
       [
         serializeRecord(sessionRecord(1)),
         serializeRecord(upsert(3, [rawEntry("asst-1")])),
@@ -260,7 +260,7 @@ describe("崩溃与坏行", () => {
   it("seq 重复只告警；同一 id 以文件顺序后者为准", () => {
     const dir = makeDir();
     writeFileSync(
-      join(dir, LOG_JSONL_FILENAME),
+      join(dir, LOG_JSONL),
       [
         serializeRecord(sessionRecord(1)),
         serializeRecord(upsert(2, [rawEntry("asst-1", { content: "first" })])),
@@ -375,7 +375,7 @@ describe("写放大", () => {
     );
     appendRecords(dir, [sessionRecord(1), upsert(2, entries)]);
 
-    const file = join(dir, LOG_JSONL_FILENAME);
+    const file = join(dir, LOG_JSONL);
     const before = readFileSync(file);
     const beforeSize = before.length;
 

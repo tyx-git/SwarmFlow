@@ -27,7 +27,7 @@ import {
 } from "../../src/context/entry/factories.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 import { pruneSessionDirectory } from "../../src/session/session-prune.js";
-import { TURN_INDEX_FILENAME } from "../../src/session/turn-index.js";
+import { TURN_INDEX } from "../../src/session/turn-index.js";
 
 const tempDirs: string[] = [];
 
@@ -82,7 +82,7 @@ function seedPrunable(dir: string): { entries: LogEntry[]; before: number } {
     entry.content = null;
   }
   writeLogJsonlSnapshot(dir, meta(3), entries);
-  writeFileSync(join(dir, TURN_INDEX_FILENAME), "{}\n");
+  writeFileSync(join(dir, TURN_INDEX), "{}\n");
   mkdirSync(join(dir, "artifacts"), { recursive: true });
   writeFileSync(join(dir, "artifacts", "big.bin"), "x".repeat(2_000));
   mkdirSync(join(dir, "sealed"), { recursive: true });
@@ -105,7 +105,7 @@ describe("显式 prune", () => {
       logBytesBefore: before,
     });
     expect(statSync(join(dir, "log.jsonl")).size).toBe(before);
-    expect(existsSync(join(dir, TURN_INDEX_FILENAME))).toBe(true);
+    expect(existsSync(join(dir, TURN_INDEX))).toBe(true);
 
     const result = pruneSessionDirectory(dir);
     expect(result).toMatchObject({
@@ -121,7 +121,7 @@ describe("显式 prune", () => {
       expect(result.artifactsBytes).toBe(2_000);
       expect(result.sealedBytes).toBe(500);
     }
-    expect(existsSync(join(dir, TURN_INDEX_FILENAME))).toBe(false);
+    expect(existsSync(join(dir, TURN_INDEX))).toBe(false);
     expect(existsSync(join(dir, "archive", "window-0.jsonl.gz"))).toBe(true);
     expect(loadLogJsonl(dir).entries.map((entry) => entry.id)).toEqual([
       "sys-1", "cm-live", "ts-new", "u-new", "a-new", "te-new",

@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import {
-  LOG_JSONL_FILENAME,
+  LOG_JSONL,
   LOG_JSONL_VERSION,
   appendRecords,
   loadLogJsonl,
@@ -319,7 +319,7 @@ describe("fork 与 JSONL", () => {
     const forked = forkSessionDirectory(sessionDir);
 
     expect(forked.sessionId).not.toBe("s-parent");
-    expect(existsSync(join(forked.sessionDir, LOG_JSONL_FILENAME))).toBe(true);
+    expect(existsSync(join(forked.sessionDir, LOG_JSONL))).toBe(true);
 
     const header = readLogHeader(forked.sessionDir);
     expect(header.sessionId).toBe(forked.sessionId);
@@ -333,8 +333,8 @@ describe("fork 与 JSONL", () => {
   it("fork 后两个文件独立增长，互不影响", () => {
     const { sessionDir } = seedParent();
     const forked = forkSessionDirectory(sessionDir);
-    const parentFile = join(sessionDir, LOG_JSONL_FILENAME);
-    const forkFile = join(forked.sessionDir, LOG_JSONL_FILENAME);
+    const parentFile = join(sessionDir, LOG_JSONL);
+    const forkFile = join(forked.sessionDir, LOG_JSONL);
 
     const parentBefore = readFileSync(parentFile);
     const forkBefore = readFileSync(forkFile);

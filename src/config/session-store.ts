@@ -18,7 +18,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
-import { ARTIFACTS_DIR_NAME, PROJECTS_DIR_NAME } from "../env.js";
+import { ARTIFACTS_DIR, PROJECTS_DIR } from "../env.js";
 import { basename, dirname, join, resolve } from "node:path";
 import { looksLikeSessionId, projectSlug, randomSessionId, resolvePreferredBaseDir } from "./storage-layout.js";
 import {
@@ -64,7 +64,7 @@ export class SessionStore {
       ? projectSlug(this._projectPath)
       : "general";
     this._preferredBaseDir = resolvePreferredBaseDir(opts?.baseDir);
-    this._projectDir = join(this._preferredBaseDir, PROJECTS_DIR_NAME, this._projectSlug);
+    this._projectDir = join(this._preferredBaseDir, PROJECTS_DIR, this._projectSlug);
   }
 
   // -- 生命周期 --
@@ -123,7 +123,7 @@ export class SessionStore {
     const errors: string[] = [];
 
     for (const baseDir of this._candidateBaseDirs()) {
-      const projectDir = join(baseDir, PROJECTS_DIR_NAME, this._projectSlug);
+      const projectDir = join(baseDir, PROJECTS_DIR, this._projectSlug);
       try {
         mkdirSync(projectDir, { recursive: true });
         this._ensureProjectMetadata(projectDir);
@@ -133,7 +133,7 @@ export class SessionStore {
           : SessionStore._findUniqueSessionDir(projectDir);
         if (materialize) {
           mkdirSync(sessionDir, { recursive: true });
-          mkdirSync(join(sessionDir, ARTIFACTS_DIR_NAME), { recursive: true });
+          mkdirSync(join(sessionDir, ARTIFACTS_DIR), { recursive: true });
         }
         // 新目录是刚分配的唯一 id，不存在并发写者；单写者锁由第一次 turn
         // 之前的异步 claim 获取（见 Session._claimSessionWriter）。
@@ -240,7 +240,7 @@ export class SessionStore {
     this._projectDir = dirname(sessionDir);
 
     const projectsDir = dirname(this._projectDir);
-    if (basename(projectsDir) === PROJECTS_DIR_NAME) {
+    if (basename(projectsDir) === PROJECTS_DIR) {
       this._activeBaseDir = dirname(projectsDir);
     }
   }
@@ -287,7 +287,7 @@ export class SessionStore {
 
   private _findLiveSessionDir(sessionId: string): string | undefined {
     for (const baseDir of this._candidateBaseDirs()) {
-      const dir = join(baseDir, PROJECTS_DIR_NAME, this._projectSlug, sessionId);
+      const dir = join(baseDir, PROJECTS_DIR, this._projectSlug, sessionId);
       try {
         if (statSync(dir).isDirectory()) return dir;
       } catch { /* 该候选目录不存在 */ }
@@ -318,7 +318,7 @@ export class SessionStore {
 
   /** 预测下一个工件目录路径 */
   predictNextArtifactsDir(): string {
-    return join(this.predictNextSessionDir(), ARTIFACTS_DIR_NAME);
+    return join(this.predictNextSessionDir(), ARTIFACTS_DIR);
   }
 
   /** 列出当前项目的所有会话，按最后活跃时间降序排列（委托单一列表实现）。 */
@@ -339,7 +339,7 @@ export class SessionStore {
     createdAt: string;
     lastActiveAt: string;
   }> {
-    const projectsDir = join(this._preferredBaseDir, PROJECTS_DIR_NAME);
+    const projectsDir = join(this._preferredBaseDir, PROJECTS_DIR);
     if (!existsSync(projectsDir)) return [];
 
     const result: Array<{
@@ -388,7 +388,7 @@ export class SessionStore {
   /** 获取工件目录路径，不存在时自动创建 */
   get artifactsDir(): string | undefined {
     if (!this._sessionDir) return undefined;
-    const d = join(this._sessionDir, ARTIFACTS_DIR_NAME);
+    const d = join(this._sessionDir, ARTIFACTS_DIR);
     try {
       mkdirSync(d, { recursive: true });
     } catch (exc) {
@@ -413,7 +413,7 @@ export class SessionStore {
    * 为用量统计页设计——优雅地容忍损坏/缺失的文件。
    */
   computeGlobalTokenStats(): GlobalTokenStats {
-    const projectsDir = join(this._preferredBaseDir, PROJECTS_DIR_NAME);
+    const projectsDir = join(this._preferredBaseDir, PROJECTS_DIR);
     const empty: GlobalTokenStats = {
       cumulativeInput: 0,
       cumulativeOutput: 0,

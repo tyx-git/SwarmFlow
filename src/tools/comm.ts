@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 通信和编排工具。
  *
  * 以上下文为中心的运行时的工具定义。
@@ -164,8 +164,8 @@ export const CHECK_STATUS_TOOL: ToolDef = {
  * 阻塞等待运行时事件。
  *
  * 不接受时长参数：阻塞到事件落进 inbox 为止，防卡死上限（2 小时）由
- * Session._execAwaitEvent 的保险丝兜底。历史教训：暴露 seconds 会让模型在
- * 每次超时返回后重新调用一轮 provider，导致同一份计划被反复重发。
+ * Session._execAwaitEvent 的保险丝兜底。按固定时长返回会触发重复 provider
+ * 调用，导致同一份计划被反复重发。
  */
 export const AWAIT_EVENT_TOOL: ToolDef = {
   name: "await_event",

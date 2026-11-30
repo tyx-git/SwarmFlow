@@ -25,14 +25,14 @@ import { loadDotenv } from "./lifecycle/dotenv.js";
 import { applySystemProxyToEnv } from "./platform/system-proxy/apply-to-env.js";
 import { getSwarmflowHomeDir } from "./config/home-dir.js";
 
-import { LOGS_DIR_NAME, OPENTUI_DIAG_FILENAME, SETTINGS_FILENAME, VERSION } from "./env.js";
+import { LOGS_DIR, DIAG, SETTINGS, VERSION } from "./env.js";
 import { findSessionById } from "./session/resume.js";
 import { interactiveGlobalSessionManager, maybeHandleResumeFlag } from "./cli/session-picker.js";
 
 /**
  * OpenTUI 的原生渲染器把 UTF-8 字节直接写入 Windows 控制台。
  * Node 常规的 console 方法会自行处理 Unicode，但原生路径的字节
- * 由当前 Windows 控制台代码页解码。旧版控制台通常以 CP936 启动，
+ * 由当前 Windows 控制台代码页解码。控制台通常以 CP936 启动，
  * 会把所有非 ASCII 字形变成乱码。
  * 只切换交互式控制台；重定向输出本身就是字节流，
  * 必须保持 UTF-8 供调用方解码。
@@ -49,7 +49,7 @@ export function ensureWindowsUtf8Console(argv: string[] = process.argv): void {
 
   // 直接调用 chcp.com，而不是 `cmd /d /s /c chcp 65001`：绕开 cmd.exe 的
   // 解释器启动，实测单次派生由约 296ms 降到约 181ms。stdout 被忽略，
-  // 因此不再需要 `> nul` 重定向。
+  // 无需 `> nul` 重定向。
   const systemRoot = process.env["SYSTEMROOT"] ?? process.env["SystemRoot"] ?? "C:\\Windows";
   const chcpPath = join(systemRoot, "System32", "chcp.com");
 
@@ -124,7 +124,7 @@ async function ensureProvidersConfigured(
 ): Promise<ReturnType<typeof loadGlobalSettings>> {
   const loadSettings = deps.loadGlobalSettings ?? loadGlobalSettings;
 
-  if (existsSync(join(homeDir, SETTINGS_FILENAME))) {
+  if (existsSync(join(homeDir, SETTINGS))) {
     return loadSettings(homeDir);
   }
 
@@ -197,7 +197,7 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
   // 使入口阶段（参数解析、向导、设置加载）的日志也能落盘。
   const homeDir = deps.homeDir ?? getSwarmflowHomeDir();
   initLogger();
-  configureLogging({ mode: "file", dir: join(homeDir, LOGS_DIR_NAME) });
+  configureLogging({ mode: "file", dir: join(homeDir, LOGS_DIR) });
   const log = getLogger("cli");
   log.info("main:enter", { argv: argv.slice(0, 8) });
 
@@ -416,7 +416,7 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
 
   await (deps.launchTui ?? launchTuiFromDefaultEntry)({
     resumeSessionDir,
-    diagnosticPath: join(homeDir, OPENTUI_DIAG_FILENAME),
+    diagnosticPath: join(homeDir, DIAG),
   });
 }
 

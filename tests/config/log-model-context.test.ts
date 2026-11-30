@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
-  LOG_JSONL_FILENAME,
+  LOG_JSONL,
   LOG_JSONL_VERSION,
   appendRecords,
   loadLogJsonl,
@@ -105,7 +105,7 @@ describe("loadModelContext", () => {
     expect(ctx.entries).toEqual(expected);
     expect(ctx.entries[0].id).toBe("cm-001");
     expect(ctx.warnings).toEqual([]);
-    const raw = readFileSync(join(dir, LOG_JSONL_FILENAME), "utf-8");
+    const raw = readFileSync(join(dir, LOG_JSONL), "utf-8");
     expect(ctx.windowStartOffset).toBeGreaterThan(0);
     expect(raw.slice(ctx.windowStartOffset, ctx.windowStartOffset + 300)).toContain("cm-001");
   });
@@ -236,7 +236,7 @@ describe("loadModelContext", () => {
     seed(dir, [...big, MARKER, ...WINDOW]);
 
     const ctx = loadModelContext(dir);
-    const fileBytes = statSync(join(dir, LOG_JSONL_FILENAME)).size;
+    const fileBytes = statSync(join(dir, LOG_JSONL)).size;
     expect(ctx.bounded).toBe(true);
     expect(ctx.scannedBytes).toBeLessThan(fileBytes / 2);
     expect(ctx.scannedBytes).toBeLessThanOrEqual(256 * 1024);
@@ -246,7 +246,7 @@ describe("loadModelContext", () => {
   it("尾部半条记录：忽略并标记 repairedTail", () => {
     const dir = makeDir();
     seed(dir, [...PRE, MARKER, ...WINDOW]);
-    appendFileSync(join(dir, LOG_JSONL_FILENAME), `{"v":${LOG_JSONL_VERSION},"op":"upsert","seq":99`);
+    appendFileSync(join(dir, LOG_JSONL), `{"v":${LOG_JSONL_VERSION},"op":"upsert","seq":99`);
 
     const ctx = loadModelContext(dir);
     expect(ctx.bounded).toBe(true);

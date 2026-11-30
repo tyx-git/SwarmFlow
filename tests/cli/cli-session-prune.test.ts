@@ -28,7 +28,7 @@ import {
 } from "../../src/context/entry/factories.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 import { main } from "../../src/cli.js";
-import { TURN_INDEX_FILENAME } from "../../src/session/turn-index.js";
+import { TURN_INDEX } from "../../src/session/turn-index.js";
 
 const PROJECT_PATH = "F:/work/prune-demo";
 const SLUG = projectSlug(PROJECT_PATH);
@@ -74,7 +74,7 @@ function seed(base: string): { dir: string; before: number } {
     compactCount: 1,
     thinkingLevel: "off",
   }), entries);
-  writeFileSync(join(dir, TURN_INDEX_FILENAME), "{}\n");
+  writeFileSync(join(dir, TURN_INDEX), "{}\n");
   mkdirSync(join(dir, "artifacts"), { recursive: true });
   writeFileSync(join(dir, "artifacts", "big.bin"), "x".repeat(1000));
   return { dir, before: statSync(join(dir, "log.jsonl")).size };
@@ -96,13 +96,13 @@ describe("CLI sessions prune", () => {
     await main(["node", "swarmflow", "sessions", "prune", SESSION_ID, "--dry-run", "--work-dir", PROJECT_PATH], { homeDir: baseDir });
     expect(outputText()).toContain("dry-run");
     expect(statSync(join(dir, "log.jsonl")).size).toBe(before);
-    expect(existsSync(join(dir, TURN_INDEX_FILENAME))).toBe(true);
+    expect(existsSync(join(dir, TURN_INDEX))).toBe(true);
 
     await main(["node", "swarmflow", "sessions", "prune", SESSION_ID, "--max-log-bytes", "1", "--work-dir", PROJECT_PATH], { homeDir: baseDir });
     expect(outputText()).toContain("已清理");
     expect(outputText()).toContain("丢失回退 turn: 1");
     expect(statSync(join(dir, "log.jsonl")).size).toBeLessThan(before);
-    expect(existsSync(join(dir, TURN_INDEX_FILENAME))).toBe(false);
+    expect(existsSync(join(dir, TURN_INDEX))).toBe(false);
     expect(existsSync(join(dir, "archive", "window-0.jsonl.gz"))).toBe(true);
   });
 });

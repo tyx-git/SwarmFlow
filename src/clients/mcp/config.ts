@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MCPServerConfig } from "../../config/types.js";
 import { getDotenvKey } from "../../lifecycle/dotenv.js";
-import { MCP_CONFIG_FILENAME } from "../../env.js";
+import { MCP } from "../../env.js";
 
 /** 解析 ${ENV_VAR} 形式的环境变量占位符；密钥只从 ~/.swarmflow/.env 读取。 */
 function resolveEnv(value: string): string {
@@ -32,7 +32,7 @@ function resolveEnv(value: string): string {
  * 文件不存在时返回空数组。
  */
 export function loadMcpServers(homeDir: string): MCPServerConfig[] {
-  const mcpPath = join(homeDir, MCP_CONFIG_FILENAME);
+  const mcpPath = join(homeDir, MCP);
   return parseMcpFile(mcpPath);
 }
 

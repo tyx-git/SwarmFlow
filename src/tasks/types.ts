@@ -2,7 +2,7 @@
 
 
 /** 任务文件名（位于会话工件目录下）。 */
-export { TASKS_FILENAME as TASK_STORE_FILENAME } from "../env.js";
+export { TASKS as TASK_STORE } from "../env.js";
 
 /** 落盘格式版本，供未来迁移使用。 */
 export const TASK_STORE_VERSION = 1;

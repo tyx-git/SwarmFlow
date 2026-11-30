@@ -6,19 +6,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDirectEntry } from "../../external/opentui/main.js";
 
 /**
- * 回归保护：TUI 入口的自启动判定 + Node 运行图里不允许再出现 Bun 编译路径。
+ * 回归保护：TUI 入口的自启动判定 + Node 运行图里不允许出现 Bun 编译路径。
  *
- * 现场背景：
- *   main.tsx 原先有一段 `prewarmCompiledOpenTuiCore()`，只在 Bun --compile 产物
- *   （模块挂在 /$bunfs/ 或 B:\~BUN\root 虚拟盘）里执行，用一串动态 import 预热
- *   fork 的 renderer 与全部 renderable。本项目已经只跑 Node（tsx 开发态 + SEA exe），
- *   这段代码永远不会执行，但 esbuild 会因为动态 import 可静态解析而把整个 vendored
- *   fork 打进产物：实测 TUI bundle 3186.4 KB / fork 输入 113 个 → 清理后
- *   1930.8 KB / 26 个（renderer、zig、platform/ffi、renderables 全部归零）。
- *
- * 入口判定同样是 Bun 遗留：`import.meta.main` 是运行时注入的开关，旧的 Node 兜底
- * 又用 `require()` 取内置模块 —— tsx 与打包后的 ESM 里 `require` 根本不存在，
- * 那条路只会静默返回 false。现在只保留 realpath 比对，并且这里直接测到它。
+ * 入口只保留 realpath 比对；Node 运行图不得出现 Bun 编译路径，否则 esbuild
+ * 会把 vendored fork 整体打进产物。
  */
 
 const testDir = dirname(fileURLToPath(import.meta.url));
@@ -141,7 +132,7 @@ describe("Node 运行图里不允许 Bun 编译路径", () => {
       const lines = readFileSync(file, "utf-8").split(/\r?\n/);
       lines.forEach((line, index) => {
         const text = line.trimStart();
-        // 允许留注释说明“这里原先是什么、为什么删”；代码行一律不许出现。
+        // 注释不参与判定；代码行一律不许出现。
         if (text.startsWith("//") || text.startsWith("*") || text.startsWith("/*")) return;
         for (const [label, pattern] of patterns) {
           if (pattern.test(line)) {

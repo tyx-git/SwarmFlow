@@ -2,7 +2,7 @@
  * read_file 的 tail_lines 行为测试。
  *
  * 期望值来自 20 行夹具本身；头部范围与正文逐行精确断言，
- * 不再只检查子串是否出现。
+ * 不做子串存在性检查。
  */
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

@@ -2,13 +2,13 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
-import { LOG_JSONL_FILENAME, loadModelContext } from "../config/log-jsonl.js";
+import { LOG_JSONL, loadModelContext } from "../config/log-jsonl.js";
 import { validateAndRepairLog } from "../config/log-repair.js";
 import { listSessionsInProject, type SessionInfo } from "../config/session-list.js";
 import type { SessionStore } from "../config/session-store.js";
 import type { Session } from "../session.js";
 import { createUiText, getUiLanguage } from "../ui/text.js";
-import { PROJECTS_DIR_NAME } from "../env.js";
+import { PROJECTS_DIR } from "../env.js";
 
 export type { SessionInfo };
 export { listSessionsInProject as listSessionsForProject };
@@ -40,7 +40,7 @@ export function formatSize(bytes: number): string {
  */
 export function findSessionById(sessionId: string, homeDir?: string): FoundSession | null {
   const base = homeDir ?? getSwarmflowHomeDir();
-  const projectsRoot = join(base, PROJECTS_DIR_NAME);
+  const projectsRoot = join(base, PROJECTS_DIR);
   if (!existsSync(projectsRoot)) return null;
 
   for (const projectName of readdirSync(projectsRoot)) {
@@ -127,7 +127,7 @@ export async function applySessionRestore(
   sessionDir: string,
   opts: { fork?: boolean } = {},
 ): Promise<RestoreResult> {
-  if (!existsSync(join(sessionDir, LOG_JSONL_FILENAME))) {
+  if (!existsSync(join(sessionDir, LOG_JSONL))) {
     return { ok: false, warnings: [], error: "No log.jsonl found for this session." };
   }
 

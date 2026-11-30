@@ -27,7 +27,7 @@ function endingText(ending: LineEnding): string {
 
 /**
  * 按逻辑行保存原文，并逐行保留各自的 EOL；插入行使用文件首个 EOL。
- * 更新后所有缺 EOL 的行都会补上 preferred EOL（codex 的历史行为）。
+ * 更新后所有缺 EOL 的行都会补上 preferred EOL（与 codex 一致）。
  */
 export class SourceFile {
   private lines: SourceLine[];

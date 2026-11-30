@@ -13,9 +13,9 @@ import { basename, dirname, join } from "node:path";
 
 import { randomSessionId } from "../config/storage-layout.js";
 import { buildLogHead } from "../config/log-codec.js";
-import { LOG_JSONL_FILENAME, parseRecordLine, readLogHeader, serializeRecord } from "../config/log-jsonl.js";
+import { LOG_JSONL, parseRecordLine, readLogHeader, serializeRecord } from "../config/log-jsonl.js";
 import { discardRewindArtifacts } from "./rewind/artifacts.js";
-import { ARTIFACTS_DIR_NAME } from "../env.js";
+import { ARTIFACTS_DIR } from "../env.js";
 
 export interface ForkedSession {
   sessionId: string;
@@ -28,7 +28,7 @@ export function forkSessionDirectory(
   sourceDir: string,
   opts?: { inheritPromptCacheKey?: boolean },
 ): ForkedSession {
-  if (!existsSync(join(sourceDir, LOG_JSONL_FILENAME))) {
+  if (!existsSync(join(sourceDir, LOG_JSONL))) {
     throw new Error("fork: cannot fork an empty session");
   }
 
@@ -52,12 +52,12 @@ export function forkSessionDirectory(
   }
 
   // fork 不应继承父会话的崩溃恢复事务；写锁是进程级内核对象，新目录路径本就无锁。
-  discardRewindArtifacts(join(newDir, ARTIFACTS_DIR_NAME));
+  discardRewindArtifacts(join(newDir, ARTIFACTS_DIR));
 
   try {
     const nowIso = new Date().toISOString();
     const metaPath = join(newDir, "meta.json");
-    const jsonlPath = join(newDir, LOG_JSONL_FILENAME);
+    const jsonlPath = join(newDir, LOG_JSONL);
     const header = readLogHeader(newDir);
     // 首次快照与 meta.json 之间存在崩溃窗口：meta 缺失时从日志头重建完整元数据，
     // 否则 fork 会因 turn_count 缺失而从会话列表消失。

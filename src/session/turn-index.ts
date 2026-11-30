@@ -22,9 +22,9 @@ import { join } from "node:path";
 import type { ArchivedMutationInfo, ArchivedTurnInfo } from "../config/archive.js";
 import type { LogEntry, TurnKind } from "../context/entry/types.js";
 import { SessionLog } from "./log.js";
-import { TURN_INDEX_FILENAME } from "../env.js";
+import { TURN_INDEX } from "../env.js";
 
-export { TURN_INDEX_FILENAME } from "../env.js";
+export { TURN_INDEX } from "../env.js";
 export const TURN_INDEX_VERSION = 1;
 
 export interface TurnIndexTurn {
@@ -188,7 +188,7 @@ function applyOps(parsed: ParsedIndex, lines: readonly string[]): void {
 }
 
 function parseIndexFile(dir: string): ParsedIndex | null {
-  const file = join(dir, TURN_INDEX_FILENAME);
+  const file = join(dir, TURN_INDEX);
   if (!existsSync(file)) return null;
   try {
     const parsed: ParsedIndex = { seq: -1, data: { turns: [], mutations: [] } };
@@ -265,7 +265,7 @@ export function buildTurnIndex(
 
 /** 原子写一份完整索引。 */
 export function writeTurnIndex(dir: string, data: TurnIndexData, sourceSeq: number): void {
-  const file = join(dir, TURN_INDEX_FILENAME);
+  const file = join(dir, TURN_INDEX);
   const tmp = `${file}.tmp-${process.pid}-${Date.now()}`;
   const lines = [
     JSON.stringify({ v: TURN_INDEX_VERSION, op: "header", source_seq: sourceSeq }),
@@ -301,7 +301,7 @@ export function appendTurnIndex(
     JSON.stringify({ v: TURN_INDEX_VERSION, op: "checkpoint", source_seq: nextSeq }),
   ];
   try {
-    appendFileSync(join(dir, TURN_INDEX_FILENAME), `${lines.join("\n")}\n`, "utf-8");
+    appendFileSync(join(dir, TURN_INDEX), `${lines.join("\n")}\n`, "utf-8");
     return true;
   } catch {
     return false;
@@ -311,7 +311,7 @@ export function appendTurnIndex(
 /** 删除索引（快照/截断/补丁后下次读取重建）。 */
 export function deleteTurnIndex(dir: string): void {
   try {
-    rmSync(join(dir, TURN_INDEX_FILENAME), { force: true });
+    rmSync(join(dir, TURN_INDEX), { force: true });
   } catch {
     // best effort
   }

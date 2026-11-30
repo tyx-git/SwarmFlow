@@ -159,7 +159,7 @@ describe("session storage lifecycle", () => {
 
       expect(store.sessionDir).toBeUndefined();
       expect(systemContent).toContain("Primary system prompt.");
-      // 运行路径不再进入 system prompt：模型通过工具获取工作目录。
+      // 工作目录不进入 system prompt，模型通过工具获取。
       expect(systemContent).not.toContain(projectRoot);
       expect(systemContent).not.toContain("{PROJECT_ROOT}");
       expect(systemContent).not.toContain("{SESSION_ARTIFACTS}");

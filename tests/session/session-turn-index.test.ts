@@ -21,7 +21,7 @@ import {
 import type { LogEntry } from "../../src/context/entry/types.js";
 import { applySessionRestore } from "../../src/session/resume.js";
 import {
-  TURN_INDEX_FILENAME,
+  TURN_INDEX,
   readTurnIndex,
   writeTurnIndex,
 } from "../../src/session/turn-index.js";
@@ -201,7 +201,7 @@ describe("D20 回退菜单 turn 索引", () => {
 
       const boundedTargets = bounded.session.getRewindTargets();
       expect(boundedTargets).toEqual(full.session.getRewindTargets());
-      expect(existsSync(join(boundedDir, TURN_INDEX_FILENAME))).toBe(true);
+      expect(existsSync(join(boundedDir, TURN_INDEX))).toBe(true);
       expect(readTurnIndex(boundedDir, readLastSeq(boundedDir))?.turns.map((turn) => turn.turnIndex)).toEqual([1, 2, 3]);
       // 第二次打开只读索引（文件仍在，seq 未变）。
       expect(bounded.session.getRewindTargets()).toEqual(boundedTargets);
@@ -325,7 +325,7 @@ describe("D20 回退菜单 turn 索引", () => {
     try {
       expect((await applySessionRestore(h.session, h.internals._store, dir)).ok).toBe(true);
       expect(h.session.getRewindTargets().map((target) => target.turnIndex)).toEqual([2, 1]);
-      expect(existsSync(join(dir, TURN_INDEX_FILENAME))).toBe(true);
+      expect(existsSync(join(dir, TURN_INDEX))).toBe(true);
 
       expect(h.session.rewindConversation(2).error).toBeUndefined();
       expect(h.session.persistToDisk()).toBe(true);
@@ -463,15 +463,15 @@ describe("D20 回退菜单 turn 索引", () => {
     try {
       expect((await applySessionRestore(h.session, h.internals._store, dir)).ok).toBe(true);
       expect(h.session.getRewindTargets().map((target) => target.turnIndex)).toEqual([2, 1]);
-      expect(existsSync(join(dir, TURN_INDEX_FILENAME))).toBe(true);
+      expect(existsSync(join(dir, TURN_INDEX))).toBe(true);
 
       h.internals._logStore.patchFlags(["ts-2"], { discarded: false });
       expect(h.session.persistToDisk()).toBe(false);
       expect(h.session.getPersistenceStatus()).toMatchObject({ dirty: true });
-      expect(existsSync(join(dir, TURN_INDEX_FILENAME))).toBe(false);
+      expect(existsSync(join(dir, TURN_INDEX))).toBe(false);
 
       expect(h.session.getRewindTargets().map((target) => target.turnIndex)).toEqual([2, 1]);
-      expect(existsSync(join(dir, TURN_INDEX_FILENAME))).toBe(true);
+      expect(existsSync(join(dir, TURN_INDEX))).toBe(true);
       expect(h.session.persistToDisk()).toBe(true);
       expect(h.session.getPersistenceStatus()).toMatchObject({ dirty: false });
     } finally {
@@ -487,7 +487,7 @@ describe("D20 回退菜单 turn 索引", () => {
     try {
       expect((await applySessionRestore(h.session, h.internals._store, dir)).ok).toBe(true);
       expect(h.session.getRewindTargets().map((target) => target.turnIndex)).toEqual([2, 1]);
-      expect(existsSync(join(dir, TURN_INDEX_FILENAME))).toBe(true);
+      expect(existsSync(join(dir, TURN_INDEX))).toBe(true);
 
       expect(h.session.rewindConversation(2).error).toBeUndefined();
       expect(h.session.persistToDisk()).toBe(true);

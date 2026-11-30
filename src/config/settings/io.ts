@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getSwarmflowHomeDir } from "../home-dir.js";
-import { SETTINGS_FILENAME, SWARMFLOW_DIR_NAME } from "../../env.js";
+import { SETTINGS, HOME_DIR } from "../../env.js";
 import { parseJsonc } from "../../lib/jsonc.js";
 import type { SwarmflowSettings } from "./types.js";
 
@@ -16,7 +16,7 @@ import type { SwarmflowSettings } from "./types.js";
 /** 从 ~/.swarmflow/settings.json（JSONC）加载全局设置 */
 export function loadGlobalSettings(homeDir?: string): SwarmflowSettings {
   const dir = homeDir ?? getSwarmflowHomeDir();
-  const path = join(dir, SETTINGS_FILENAME);
+  const path = join(dir, SETTINGS);
   if (!existsSync(path)) return {};
   try {
     const text = readFileSync(path, "utf-8");
@@ -40,7 +40,7 @@ export function loadLocalSettings(projectPath: string, projectStoreDir?: string)
   let base: SwarmflowSettings = {};
 
   if (projectStoreDir) {
-    const storePath = join(projectStoreDir, SWARMFLOW_DIR_NAME, SETTINGS_FILENAME);
+    const storePath = join(projectStoreDir, HOME_DIR, SETTINGS);
     if (existsSync(storePath)) {
       try {
         base = parseJsonc<SwarmflowSettings>(readFileSync(storePath, "utf-8")) ?? {};
@@ -48,7 +48,7 @@ export function loadLocalSettings(projectPath: string, projectStoreDir?: string)
     }
   }
 
-  const workspacePath = join(projectPath, SWARMFLOW_DIR_NAME, SETTINGS_FILENAME);
+  const workspacePath = join(projectPath, HOME_DIR, SETTINGS);
   if (!existsSync(workspacePath)) return base;
   try {
     const workspace = parseJsonc<SwarmflowSettings>(readFileSync(workspacePath, "utf-8")) ?? {};
@@ -204,6 +204,6 @@ export function persistCurrentModelSelection(
 
 /** 获取全局 settings.json 路径 */
 export function globalSettingsPath(homeDir?: string): string {
-  return join(homeDir ?? getSwarmflowHomeDir(), SETTINGS_FILENAME);
+  return join(homeDir ?? getSwarmflowHomeDir(), SETTINGS);
 }
 

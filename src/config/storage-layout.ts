@@ -11,7 +11,7 @@ import { getSwarmflowHomeDir } from "./home-dir.js";
  * 生成项目路径的 slug 格式：<name>_<sha256前6位>。
  *
  * 先解析成绝对路径，避免 `.`、`a/..`、末尾分隔符等写法产生不同的项目目录。
- * Windows 上不同大小写盘符仍会产生不同 slug；这是历史既有行为，改动会让
+ * Windows 上不同大小写盘符仍会产生不同 slug；保持既有行为，改动会让
  * 已有会话失联，故不做大小写折叠。
  */
 export function projectSlug(projectPath: string): string {

@@ -5,11 +5,11 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { SWARMFLOW_DIR_NAME } from "../env.js";
+import { HOME_DIR } from "../env.js";
 
-export { SWARMFLOW_DIR_NAME as SWARMFLOW_HOME_DIR } from "../env.js";
+export { HOME_DIR };
 
 /** 获取 SwarmFlow 主目录路径（~/.swarmflow） */
 export function getSwarmflowHomeDir(): string {
-  return join(homedir(), SWARMFLOW_DIR_NAME);
+  return join(homedir(), HOME_DIR);
 }

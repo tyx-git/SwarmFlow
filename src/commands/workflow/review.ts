@@ -5,13 +5,13 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
 import { getBundledAssetsDir } from "../../config/asset-paths.js";
-import { PROMPTS_DIR_NAME, REVIEW_GIT_SHORT_TIMEOUT_MS, REVIEW_GIT_TIMEOUT_MS } from "../../env.js";
+import { PROMPTS_DIR, REVIEW_GIT_SHORT_TIMEOUT_MS, REVIEW_GIT_TIMEOUT_MS } from "../../env.js";
 
 import { type CommandContext, type CommandOption, type CommandOptionsContext } from "../types.js";
 import { writeReviewerScaffold } from "./session-files.js";
 
 function loadReviewPromptTemplate(): string {
-  const promptPath = join(getBundledAssetsDir(), PROMPTS_DIR_NAME, "review.md");
+  const promptPath = join(getBundledAssetsDir(), PROMPTS_DIR, "review.md");
   try {
     return readFileSync(promptPath, "utf-8");
   } catch {

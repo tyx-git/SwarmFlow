@@ -13,7 +13,7 @@ export { Config } from "./config/loader.js";
 export type { ModelConfig, MCPServerConfig } from "./config/types.js";
 export { type ResolvedPaths, resolveAssetPaths, getBundledAssetsDir } from "./config/asset-paths.js";
 export { getContextLength, getMultimodalSupport, getWebSearchSupport } from "./config/model-capabilities.js";
-export { SWARMFLOW_HOME_DIR } from "./config/home-dir.js";
+export { HOME_DIR } from "./config/home-dir.js";
 
 // -- Dotenv ---------------------------------------------------------------
 /** 加载 ~/.swarmflow/.env 到进程内注册表；密钥不写入 process.env。 */
@@ -180,8 +180,8 @@ export type { FileAttachResult, FileInfo } from "./attachments/types.js";
 // -- TUI ------------------------------------------------------------------
 /**
  * TUI 契约类型：ConversationEntry 是会话条目的类型化表示。
- * 注意：launchTui 已移至 external/opentui/main.tsx，
- * 不再从此 barrel 导出，需要时直接从 external/opentui/main.js（构建产物）导入。
+ * 注意：launchTui 由 external/opentui/main.tsx 提供；这里只导出 UI 契约类型，
+ * 需要时直接从 external/opentui/main.js（构建产物）导入。
  */
 export type {
   ConversationEntry,

@@ -7,13 +7,13 @@
 
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { REWIND_JOURNAL_FILENAME } from "../../env.js";
+import { REWIND_JOURNAL } from "../../env.js";
 
-export { REWIND_JOURNAL_FILENAME } from "../../env.js";
+export { REWIND_JOURNAL } from "../../env.js";
 const BACKUP_SUFFIX_PREFIX = ".data-";
 
 export function rewindJournalPath(artifactsDir: string): string {
-  return join(artifactsDir, REWIND_JOURNAL_FILENAME);
+  return join(artifactsDir, REWIND_JOURNAL);
 }
 
 export function rewindJournalBackupDir(journalPath: string, id: string): string {
@@ -22,7 +22,7 @@ export function rewindJournalBackupDir(journalPath: string, id: string): string 
 
 /** `name` 是否为 journal 的备份目录/文件（只看 basename）。 */
 export function isRewindJournalBackupName(name: string): boolean {
-  return name.startsWith(`${REWIND_JOURNAL_FILENAME}${BACKUP_SUFFIX_PREFIX}`);
+  return name.startsWith(`${REWIND_JOURNAL}${BACKUP_SUFFIX_PREFIX}`);
 }
 
 /** fork 等场景：丢弃继承来的 journal 与 `.data-*`；best effort，不抛错。 */

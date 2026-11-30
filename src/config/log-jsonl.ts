@@ -31,10 +31,10 @@ import {
   type LoadLogResult,
 } from "./log-codec.js";
 import type { LogSessionMeta } from "./session-meta.js";
-import { LOG_JSONL_FILENAME, SCAN_BLOCK_BYTES } from "../env.js";
+import { LOG_JSONL, SCAN_BLOCK_BYTES } from "../env.js";
 
 export const LOG_JSONL_VERSION = 5;
-export { LOG_JSONL_FILENAME } from "../env.js";
+export { LOG_JSONL } from "../env.js";
 
 /** 允许通过 patch 记录更新的闭集字段。 */
 export interface EntryFlags {
@@ -282,7 +282,7 @@ export function appendRecords(dir: string, records: readonly JsonlRecord[]): App
   for (const record of records) validateRecord(record);
 
   mkdirSync(dir, { recursive: true });
-  const file = join(dir, LOG_JSONL_FILENAME);
+  const file = join(dir, LOG_JSONL);
   const size = existsSync(file) ? statSync(file).size : 0;
   const hasHeader = size > 0;
 
@@ -388,7 +388,7 @@ function readRecordsFromFile(file: string): ReadRecordsResult {
 
 /** 从文件读取全部记录；坏行跳过并告警，半条尾行忽略。 */
 export function readRecords(dir: string): ReadRecordsResult {
-  return readRecordsFromFile(join(dir, LOG_JSONL_FILENAME));
+  return readRecordsFromFile(join(dir, LOG_JSONL));
 }
 
 /** header 是不可变身份；可变字段（title/turnCount/model/children/inbox）以 meta.json 为准。 */
@@ -407,7 +407,7 @@ function mergeMetaFromSidecar(dir: string, meta: LogSessionMeta): LogSessionMeta
 
 /** 只读第一行原始文本（header），不解析正文。 */
 function readFirstLine(dir: string): string {
-  const file = join(dir, LOG_JSONL_FILENAME);
+  const file = join(dir, LOG_JSONL);
   const fd = openSync(file, "r");
   try {
     const buffer = Buffer.alloc(64 * 1024);
@@ -737,7 +737,7 @@ function scanBackwardForWindow(file: string): WindowScan {
  * 旧会话缺这两个字段时退回整读，下一次保存会自动补写。
  */
 export function loadModelContext(dir: string): ModelContextLoadResult {
-  const file = join(dir, LOG_JSONL_FILENAME);
+  const file = join(dir, LOG_JSONL);
   const size = statSync(file).size;
   const header = readHeaderRecord(dir);
   const meta = mergeMetaFromSidecar(dir, sessionMetaFromSnake(header.session));
@@ -782,7 +782,7 @@ export function nextSeq(records: readonly JsonlRecord[]): number {
 
 /** 只读文件尾，取最后一条有效记录的 seq（不整读 200 MB 日志）。 */
 export function readLastSeq(dir: string): number {
-  const file = join(dir, LOG_JSONL_FILENAME);
+  const file = join(dir, LOG_JSONL);
   const fd = openSync(file, "r");
   try {
     const size = statSync(file).size;
@@ -838,7 +838,7 @@ export function writeLogJsonlSnapshot(
   usage?: UsageTotals,
 ): SnapshotResult {
   mkdirSync(dir, { recursive: true });
-  const jsonlPath = join(dir, LOG_JSONL_FILENAME);
+  const jsonlPath = join(dir, LOG_JSONL);
   const now = new Date().toISOString();
   const records: JsonlRecord[] = [{
     v: LOG_JSONL_VERSION,

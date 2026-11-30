@@ -3,15 +3,14 @@
  *
  * 名册就是 `prompts/templates/` 下的四个内置模板：Queen 统筹并自己汇总分支结果，
  * Scout 用 bash 取证但不写，Worker 是唯一有写权限的角色，Reviewer 用全新上下文
- * 对一份改动做对抗复核兼安全面裁决。曾经还有 Guard（与 Reviewer 同一份工具面、
- * 检查项已被 Reviewer 覆盖）与 Merger（无独立能力，输入靠未接线的 DAG 层注入），
- * 两者已删除。这里同时是配置读写方，所以角色校验与配置文件共用一份权威名册。
+ * 对一份改动做对抗复核兼安全面裁决。这里同时是配置读写方，所以角色校验与配置
+ * 文件共用一份权威名册。
  */
 
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
-import { AGENTS_DIR_NAME, SUBAGENT_SETTINGS_FILENAME, SWARMFLOW_DIR_NAME } from "../env.js";
+import { AGENTS_DIR, SUBAGENT_SETTINGS, HOME_DIR } from "../env.js";
 
 /** 内置 Agent 角色。 */
 export enum AgentRole {
@@ -68,7 +67,7 @@ export class SubagentSettingsLoadError extends Error {
 
 /** 项目目录下当前会话的子代理配置路径。 */
 export function subagentSettingsPath(projectRoot: string, sessionDir: string): string {
-  return join(projectRoot, SWARMFLOW_DIR_NAME, basename(sessionDir), AGENTS_DIR_NAME, SUBAGENT_SETTINGS_FILENAME);
+  return join(projectRoot, HOME_DIR, basename(sessionDir), AGENTS_DIR, SUBAGENT_SETTINGS);
 }
 
 function isRoleSettings(value: unknown): value is SubagentRoleSettings {

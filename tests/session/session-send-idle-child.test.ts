@@ -114,7 +114,7 @@ describe("send to child sessions", () => {
     }
   });
 
-  // #1: 压缩期投递被拒时，旧实现仍然返回 "Message sent"，父会话据此认为消息已送达。
+  // #1: 压缩期投递被拒时必须报告 rejection，不能返回成功。
   it("send to a compacting child reports the rejection instead of success", async () => {
     const { h, childProvider, handle } = makeParentWithChild();
     try {

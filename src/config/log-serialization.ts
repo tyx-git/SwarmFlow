@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { LOG_JSONL_FILENAME, loadLogJsonl } from "./log-jsonl.js";
+import { LOG_JSONL, loadLogJsonl } from "./log-jsonl.js";
 import { saveSessionMeta, type LogSessionMeta } from "./session-meta.js";
 import { nowTimestamps, isSameUtcMinute } from "./timestamps.js";
 
@@ -49,8 +49,8 @@ export function saveSessionSidecars(dir: string, meta: LogSessionMeta): boolean 
 
 /** 读取会话日志：只认 log.jsonl，缺失即抛错。 */
 export function loadLog(dir: string) {
-  if (!existsSync(join(dir, LOG_JSONL_FILENAME))) {
-    throw new Error(`No ${LOG_JSONL_FILENAME} found in ${dir}`);
+  if (!existsSync(join(dir, LOG_JSONL))) {
+    throw new Error(`No ${LOG_JSONL} found in ${dir}`);
   }
   return loadLogJsonl(dir);
 }

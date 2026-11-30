@@ -135,7 +135,6 @@ export async function processImage(
   }
 
   // 3. 最低质量仍超限，照样返回
-  //    （与此前基于 sips 的行为一致）。
   const finalBuf = lastJpegBuf ?? pngBuf;
   return {
     base64: finalBuf.toString("base64"),

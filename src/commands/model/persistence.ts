@@ -25,7 +25,6 @@ export function currentSessionModelDisplayName(session: SessionLike): string {
  * 将会话的模型/思考深度持久化到 settings.json。
  *
  * 唯一数据源：currentProvider + providers[currentProvider].currentModel。
- * 不再写 state/model-selection.json。
  */
 export function persistModelSelection(ctx: CommandContext): void {
   try {
@@ -100,7 +99,7 @@ export function persistRuntimeModelConfig(ctx: CommandContext, selection: Resolv
 
 /**
  * 提示用户为当前模型选择思考深度。
- * 在模型切换后调用（取代已移除的 /thinking 命令）。
+ * 在模型切换后调用。
  *
  * 返回选中的深度字符串；用户取消时返回 undefined。
  */
