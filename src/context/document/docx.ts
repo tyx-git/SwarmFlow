@@ -2,10 +2,6 @@
  * DOCX 投影：段落、列表、超链接与表格转 Markdown。
  */
 
-﻿import { createHash } from "node:crypto";
-
-import path from "node:path";
-
 export async function convertDocx(filePath: string): Promise<string> {
   const [{ default: mammoth }, { default: TurndownService }, { gfm }] = await Promise.all([
     import("mammoth"),

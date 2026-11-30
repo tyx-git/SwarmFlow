@@ -33,7 +33,7 @@ export interface CommandContext {
   /**
    * 输入区左下角的简短非持久提示（TUI），用于 "Copied"、
    * "Wait until the agent finishes." 这类不带复制值的确认。
-   * 未接线时（如测试、服务模式）回退到 `showMessage`。
+   * 未接线时（如测试或纯文本宿主）回退到 `showMessage`。
    */
   showHint?: (message: string) => void;
 

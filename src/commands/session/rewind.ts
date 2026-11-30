@@ -1,6 +1,5 @@
 /** /rewind 回退点列表构建与回退执行。 */
 
-import { join } from "node:path";
 
 import { type CommandContext, type CommandOption, type CommandOptionsContext } from "../types.js";
 

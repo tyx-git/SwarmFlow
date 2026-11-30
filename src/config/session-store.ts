@@ -58,7 +58,7 @@ export class SessionStore {
   private readonly _lockedDirs = new Set<string>();
 
   constructor(opts?: { projectPath?: string; baseDir?: string }) {
-    // 元数据与 slug 都保存绝对路径，避免 GUI 传入 `.` 时与 TUI 的 cwd 不一致。
+    // 元数据与 slug 都保存绝对路径，避免调用方传入 `.` 时与 TUI 的 cwd 不一致。
     this._projectPath = opts?.projectPath ? resolve(opts.projectPath) : undefined;
     this._projectSlug = this._projectPath
       ? projectSlug(this._projectPath)

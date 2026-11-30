@@ -1,6 +1,5 @@
 /** /permission 权限模式设置与持久化。 */
 
-import { join } from "node:path";
 
 import { createUiText, getUiLanguage, type UiText } from "../../ui/text.js";
 

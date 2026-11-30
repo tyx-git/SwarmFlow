@@ -5,7 +5,6 @@ import { existsSync, statSync } from "node:fs";
 
 import path from "node:path";
 
-import { shell } from "../platform/index.js";
 
 import { getSensitiveFileReadReason } from "../security/sensitive-files.js";
 

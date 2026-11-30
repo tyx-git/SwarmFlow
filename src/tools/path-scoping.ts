@@ -1,6 +1,5 @@
 ﻿/** 工具路径作用域：把相对路径解析到工作区根，并按读/写访问类型执行安全边界。 */
 
-import fs from "node:fs/promises";
 
 import path from "node:path";
 

@@ -15,7 +15,6 @@ import { validateAndRepairLog } from "../../config/log-repair.js";
 import type { LogSessionMeta } from "../../config/session-meta.js";
 import type { ProgressLevel } from "../../logging/progress.js";
 import { ToolResult } from "../../providers/response.js";
-import type { Session } from "../../session.js";
 import { getAgentRoleLabel } from "../subagent-settings.js";
 import { AGENTS_DIR_NAME, ARTIFACTS_DIR_NAME, CHILD_SETTLE_TIMEOUT_MS } from "../../env.js";
 import {

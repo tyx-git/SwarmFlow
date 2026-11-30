@@ -2,8 +2,6 @@
  * PPTX 投影：按幻灯片顺序抽取文本框与表格。
  */
 
-﻿import { createHash } from "node:crypto";
-
 import path from "node:path";
 import {
   byLocalName,

@@ -36,29 +36,6 @@ export function loadMcpServers(homeDir: string): MCPServerConfig[] {
   return parseMcpFile(mcpPath);
 }
 
-/**
- * 从全局 + 项目配置加载 MCP 服务器。
- * 项目服务器按名称覆盖全局服务器，并标记 _projectServer=true 以便审批门禁。
- */
-export function loadMcpServersWithProject(
-  homeDir: string,
-  projectMcpPath: string | null,
-): MCPServerConfig[] {
-  const global = parseMcpFile(join(homeDir, MCP_CONFIG_FILENAME));
-  const byName = new Map<string, MCPServerConfig>();
-  for (const s of global) byName.set(s.name, s);
-
-  if (projectMcpPath) {
-    const project = parseMcpFile(projectMcpPath);
-    for (const s of project) {
-      (s as any)._projectServer = true;
-      byName.set(s.name, s);
-    }
-  }
-
-  return [...byName.values()];
-}
-
 /** 解析 mcp.json 文件（支持 flat 和嵌套 mcpServers 两种格式）。 */
 function parseMcpFile(filePath: string): MCPServerConfig[] {
   if (!existsSync(filePath)) return [];

@@ -43,7 +43,3 @@ export function getSensitiveFileReadReason(filePath: string): string | null {
 
   return null;
 }
-
-export function isSensitiveFileForRead(filePath: string): boolean {
-  return getSensitiveFileReadReason(filePath) !== null;
-}

@@ -9,7 +9,7 @@ import { normalizeEndpointUrl } from "../commands/provider/endpoint.js";
 import { readOAuthAccessToken, hasOAuthTokens } from "../auth/openai/token-store.js";
 import { getProviderDefaultBaseUrl } from "../providers/defaults.js";
 import { findProviderPreset } from "../providers/presets.js";
-import { providerApiKeyName, FACTORY_PROVIDER_SPECS } from "../providers/provider-specs.js";
+import { providerApiKeyName } from "../providers/provider-specs.js";
 import { getDotenvKey, resolveDotenvRef } from "../lifecycle/dotenv.js";
 import type { CustomModelEntry, ProviderEntry, SwarmflowSettings } from "./settings/types.js";
 import {
@@ -25,7 +25,7 @@ import {
   runtimeTransportProtocol,
 } from "./model-capabilities.js";
 
-import { DEFAULT_CONTEXT_LENGTH, DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE } from "../env.js";
+import { DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE } from "../env.js";
 
 /** 凭据解析结果：不解析密钥值，只描述来源与是否可用。 */
 interface CredentialDescription {
@@ -77,23 +77,6 @@ export class Config {
   /** 获取所有 MCP 服务器配置 */
   get mcpServerConfigs(): MCPServerConfig[] {
     return this._mcpServers;
-  }
-
-  /** 是否至少有一个可用的提供商入口（用于服务端 needs_init 判断）。 */
-  get hasConfiguredProvider(): boolean {
-    if (Object.keys(this._settings.providers ?? {}).length > 0) return true;
-    return this._hasAnyProviderApiKey();
-  }
-
-  private _hasAnyProviderApiKey(): boolean {
-    for (const spec of FACTORY_PROVIDER_SPECS) {
-      if (spec.credential.kind !== "api_key") continue;
-      if (getDotenvKey(providerApiKeyName(spec.id))?.trim()) return true;
-    }
-    for (const providerId of Object.keys(this._settings.providers ?? {})) {
-      if (getDotenvKey(providerApiKeyName(providerId))?.trim()) return true;
-    }
-    return false;
   }
 
   /**

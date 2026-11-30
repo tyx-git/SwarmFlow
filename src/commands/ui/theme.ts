@@ -1,6 +1,6 @@
 /** /theme 主题模式设置。 */
 
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 
 import { loadGlobalSettings } from "../../config/settings/io.js";
 

@@ -2,7 +2,6 @@
 
 import type { LogEntry } from "../../context/entry/types.js";
 
-import { SUB_AGENT_OUTPUT_LIMIT } from "../../env.js";
 
 export { SUB_AGENT_OUTPUT_LIMIT } from "../../env.js";
 

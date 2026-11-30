@@ -1,5 +1,4 @@
 /** 选择器节点的标签渲染与凭据状态判定。 */
-﻿import { hasOAuthTokens } from "../../auth/openai/token-store.js";
 
 import {
   findProviderPreset,

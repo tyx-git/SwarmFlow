@@ -42,21 +42,6 @@ export function getThinkingLevels(_model: string): string[] {
   return [...THINKING_LEVEL_LIST];
 }
 
-/**
- * 子代理专用思考深度列表：过滤掉 "off"。
- *
- * 子代理模型 pin 必须始终启用思维链。主代理流程仍可通过 getThinkingLevels 选择 "off"
- * （用户覆盖在那里的优先级最高）。
- */
-export function getSubAgentThinkingLevels(model: string): string[] {
-  return getThinkingLevels(model).filter((l) => l !== "off");
-}
-
-/** 返回模型最高（最后一个）思维链级别，非思维链模型返回 undefined */
-export function getHighestThinkingLevel(model: string): string | undefined {
-  const levels = getThinkingLevels(model);
-  return levels.length > 0 ? levels[levels.length - 1] : undefined;
-}
 /** 解析有效的上下文长度：只认显式配置，未配置时为 0。 */
 export function getContextLength(_model: string, contextLength = 0): number {
   return contextLength > 0 ? contextLength : 0;

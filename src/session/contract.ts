@@ -108,8 +108,8 @@ export type ModelResolutionSession = Pick<SessionLike, "config" | "primaryAgent"
 /**
  * 模型/凭据选择器树需要的视图。
  *
- * 独立声明而不是 `Pick<SessionLike, …>`：init 向导在没有 Session 的情况下
- * 自造一个只带 `config` 的对象喂给选择器树（`lifecycle/init-service.ts`），
+ * 独立声明而不是 `Pick<SessionLike, …>`：初始化向导在没有 Session 的情况下
+ * 自造一个只带 `config` 的对象喂给选择器树，
  * 那里的 `primaryAgent` 不是真的 `Agent` 实例。
  */
 export interface ModelPickerSessionView {

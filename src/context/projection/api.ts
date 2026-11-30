@@ -48,7 +48,6 @@ export interface ApiProjectionOptions {
 }
 
 /** 用户消息头部文本 */
-const USER_MESSAGE_HEADER = "[User Message]";
 
 /**
  * 将日志条目投影为 InternalMessage[] 供提供商使用。
@@ -392,32 +391,4 @@ function buildAssistantMessage(
   }
 
   return msg;
-}
-
-/** 合并消息内容（处理字符串和数组格式） */
-function mergeMessageContent(
-  prefix: string,
-  existing: unknown,
-  opts?: { ensureUserBoundary?: boolean },
-): string | Array<Record<string, unknown>> {
-  const appendBoundary = (text: string): string => {
-    if (opts?.ensureUserBoundary !== true) return text;
-    const startsWithBoundary = text.startsWith(`${USER_MESSAGE_HEADER}\n`);
-    return startsWithBoundary ? text : `${USER_MESSAGE_HEADER}\n${text}`;
-  };
-
-  if (typeof existing === "string") {
-    return `${prefix}\n\n${appendBoundary(existing)}`;
-  }
-  if (Array.isArray(existing)) {
-    const blocks: Array<Record<string, unknown>> = [{ type: "text", text: prefix }];
-    if (opts?.ensureUserBoundary === true) {
-      blocks.push({ type: "text", text: `${USER_MESSAGE_HEADER}\n` });
-    }
-    return [
-      ...blocks,
-      ...existing as Array<Record<string, unknown>>,
-    ];
-  }
-  return `${prefix}\n\n${appendBoundary(String(existing ?? ""))}`;
 }

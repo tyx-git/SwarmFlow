@@ -38,7 +38,7 @@
 
 ## 已定案不做（别再提）
 
-resume 期修复不落盘（每次加载重新推导，确定性）、迁移 + 归一化双快照（一次性开销）、`readLogHeader` 64 KiB 上限（超限 legacy 会回退整读）、未使用导出（`nextSeq`/`collectSealedRefs`/`prepareEntryForPersistence`）。
+resume 期修复不落盘（每次加载重新推导，确定性）、迁移 + 归一化双快照（一次性开销）、`readLogHeader` 64 KiB 上限（超限 legacy 会回退整读）。
 
 ## 门禁与红线（每项任务的收尾口径）
 

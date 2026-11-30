@@ -1,6 +1,5 @@
 /** 压缩上下文用的任务清单快照：全部未完成项 + 最近完成的若干条。 */
 
-import { join } from "node:path";
 import type { Task } from "./types.js";
 import { readResumeHint } from "./resume.js";
 import { TASK_SNAPSHOT_MAX_COMPLETED } from "../env.js";

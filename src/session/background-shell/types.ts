@@ -2,7 +2,6 @@
 
 import { type ChildProcess } from "node:child_process";
 
-import { shell } from "../../platform/index.js";
 
 import type { MessageEnvelope } from "../tree-types.js";
 

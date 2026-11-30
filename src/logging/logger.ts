@@ -218,11 +218,6 @@ export function getLogger(component: string): Logger {
   return makeLogger({ component });
 }
 
-/** 诊断：返回当前日志文件路径，未启用时返回 null。 */
-export function getCurrentLogFile(): string | null {
-  return currentLogFile;
-}
-
 /** 诊断：由调用方按配置开启/关闭日志。 */
 export function configureLogging(opts: { mode: "off" | "stderr+file" | "file"; level?: LogLevel; dir?: string }): void {
   currentMode = opts.mode;

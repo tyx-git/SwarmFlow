@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { forkSessionDirectory } from "../../server/session-fork.js";
+import { forkSessionDirectory } from "../../session/fork.js";
 import { applySessionRestore } from "../../session/resume.js";
 import type { Session } from "../../session.js";
 

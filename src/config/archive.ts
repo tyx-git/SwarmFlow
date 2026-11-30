@@ -346,23 +346,6 @@ export function loadArchivedContentIds(dir: string): Set<string> {
   return ids;
 }
 
-/** 读取全部归档窗口的 display 映射（诊断用，不用于启动恢复）。 */
-export function loadArchivedDisplays(dir: string): Map<string, string> {
-  const displays = new Map<string, string>();
-  for (const name of listArchiveNames(dir)) {
-    let records: ArchivedEntryRecord[];
-    try {
-      records = readGzipJsonlEnvelope<ArchivedEntryRecord, ArchivedWindowIndex>(archivePath(dir, name)).entries;
-    } catch (error) {
-      throw archiveReadError(name, error);
-    }
-    for (const record of records) {
-      if (typeof record.display === "string") displays.set(record.id, record.display);
-    }
-  }
-  return displays;
-}
-
 /** 显式历史页加载：只为调用方传入的条目回填 display。 */
 export function hydrateArchivedDisplay(dir: string, entries: LogEntry[]): number {
   if (!entries.some((entry) => entry.archived && entry.display === "")) return 0;
@@ -441,16 +424,6 @@ export function loadArchiveFile(dir: string, fileName: string): ArchivedEntryRec
   }
 }
 
-export async function loadArchiveFileAsync(dir: string, fileName: string): Promise<ArchivedEntryRecord[] | null> {
-  const file = archivePath(dir, fileName);
-  if (!existsSync(file)) return null;
-  try {
-    return (await readGzipJsonlEnvelopeSelectedAsync<ArchivedEntryRecord, ArchivedWindowIndex>(file)).entries;
-  } catch (error) {
-    throw archiveReadError(fileName, error);
-  }
-}
-
 function readArchiveIndexes(dir: string): ArchivedWindowIndex[] {
   const result: ArchivedWindowIndex[] = [];
   for (const name of listArchiveNames(dir)) {
@@ -505,37 +478,6 @@ export async function loadArchiveMutationIndexesAsync(dir: string): Promise<Map<
   const result = new Map<string, ArchivedMutationInfo>();
   for (const index of await readArchiveIndexesAsync(dir)) {
     for (const info of index.mutations) result.set(info.id, info);
-  }
-  return result;
-}
-
-export async function loadPresentationCapableEntryIdsAsync(dir: string): Promise<Set<string>> {
-  const ids = new Set<string>();
-  for (const index of await readArchiveIndexesAsync(dir)) {
-    for (const id of index.entryIds) ids.add(id);
-  }
-  return ids;
-}
-
-/** 读取指定 turn 之后、已归档条目的 meta；筛选先用 envelope 尾索引完成。 */
-export function loadArchivedMetaForTurns(
-  dir: string,
-  fromTurnIndex: number,
-): Map<string, Record<string, unknown>> {
-  const result = new Map<string, Record<string, unknown>>();
-  for (const name of listArchiveNames(dir)) {
-    let envelope: ReturnType<typeof readGzipJsonlEnvelope<ArchivedEntryRecord, ArchivedWindowIndex>>;
-    try {
-      envelope = readGzipJsonlEnvelope<ArchivedEntryRecord, ArchivedWindowIndex>(archivePath(dir, name));
-    } catch (error) {
-      throw archiveReadError(name, error);
-    }
-    const relevant = envelope.index.turns.length === 0
-      || envelope.index.turns.some((info) => info.turnIndex >= fromTurnIndex);
-    if (!relevant) continue;
-    for (const record of envelope.entries) {
-      if (record.meta?.["toolMetadata"]) result.set(record.id, record.meta);
-    }
   }
   return result;
 }

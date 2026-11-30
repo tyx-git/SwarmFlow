@@ -185,11 +185,6 @@ export function formatResetRemaining(resetAtMs?: number, now?: number): string |
 // 轮询器
 // ------------------------------------------------------------------
 
-export interface UsagePollerEvents {
-  update: [snapshot: UsageSnapshot];
-  error: [error: Error];
-}
-
 /** 给定某个凭据 token 后获取用量快照的函数。 */
 export type UsageFetchFn = (token: string) => Promise<UsageSnapshot>;
 
@@ -262,29 +257,4 @@ export class UsagePoller extends EventEmitter {
       this.emit("error", err instanceof Error ? err : new Error(String(err)));
     }
   }
-}
-
-// ------------------------------------------------------------------
-// 输入区域用量指示器的格式化
-// ------------------------------------------------------------------
-
-/**
- * 将用量快照格式化为输入区域指示器的一行字符串。
- * 如果没有可用数据则返回 null（调用方应完全隐藏指示器）。
- *
- * 示例：
- *   "5h: 90% left | wk: 80% left"        （Codex，基于百分比）
- */
-export function formatUsageLine(
-  snapshot: UsageSnapshot | null | undefined,
-): string | null {
-  if (!snapshot) return null;
-  if (snapshot.error) return null;
-  if (snapshot.windows.length === 0) return null;
-
-  const parts = snapshot.windows.map((w) => {
-    return `${w.label}: ${w.remainPercent.toFixed(0)}% left`;
-  });
-
-  return parts.join(" | ");
 }

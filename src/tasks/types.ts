@@ -1,6 +1,5 @@
 /** 任务清单的数据结构、落盘格式与续跑阈值。 */
 
-import { TASKS_FILENAME } from "../env.js";
 
 /** 任务文件名（位于会话工件目录下）。 */
 export { TASKS_FILENAME as TASK_STORE_FILENAME } from "../env.js";
@@ -82,6 +81,5 @@ export interface TaskMutationResult {
   saveError?: string;
 }
 
-import { RESUME_MAX_ATTEMPTS, RESUME_MIN_TOOL_CALLS, RESUME_MIN_TOKENS_IN } from "../env.js";
 
 export { RESUME_MAX_ATTEMPTS, RESUME_MIN_TOOL_CALLS, RESUME_MIN_TOKENS_IN } from "../env.js";

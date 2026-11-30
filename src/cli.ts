@@ -9,7 +9,6 @@
  *   swarmflow --templates ./tpls    # 指定模板路径
  *   swarmflow --resume <id>         # 恢复指定会话
  *   swarmflow --session             # 管理全局历史会话
- *   swarmflow --server              # 服务模式（Electron GUI 派生）
  */
 
 import { existsSync, realpathSync } from "node:fs";
@@ -80,15 +79,6 @@ export interface MainDeps {
   loadDotenv?: (homeDir?: string) => void;
   loadGlobalSettings?: typeof loadGlobalSettings;
   runInitWizard?: (homeDir?: string) => Promise<unknown>;
-  /** 服务模式入口（Electron 主进程调用）。 */
-  runServerMode?: (opts: {
-    workDir: string;
-    sessionId?: string;
-    selectedModel?: string;
-    selectedAgent?: string;
-    templates?: string;
-    configOverrides?: readonly string[];
-  }) => Promise<void>;
   findSessionById?: typeof findSessionById;
 }
 
@@ -99,9 +89,6 @@ const VALUE_FLAGS = new Set([
   "--config",
   "-c",
   "--work-dir",
-  "--session-id",
-  "--model",
-  "--agent",
 ]);
 
 /**
@@ -176,7 +163,7 @@ async function launchTuiFromDefaultEntry(options: LaunchTuiOptions = {}): Promis
   const entry = resolveOpenTuiEntry();
   if (!entry) {
     throw new Error(
-      "OpenTUI entry not found. Run with --server or install the full UI distribution.",
+      "OpenTUI entry not found. Install the full UI distribution.",
     );
   }
   const entryUrl = pathToFileURL(entry).href;
@@ -195,13 +182,12 @@ async function launchTuiFromDefaultEntry(options: LaunchTuiOptions = {}): Promis
  *
  * 处理流程：
  *   1. 解析 --resume（全局会话恢复）
- *   2. 检测 --server（服务模式，跳过 TUI）
- *   3. 注册子命令（init / oauth / update / sessions / fix）
- *   4. 加载 .env、设置系统代理
- *   5. 应用待生效的更新
- *   6. 检查更新（后台）
- *   7. 确保 Provider 已配置
- *   8. 启动 TUI
+ *   2. 注册子命令（init / oauth / update / sessions / fix）
+ *   3. 加载 .env、设置系统代理
+ *   4. 应用待生效的更新
+ *   5. 检查更新（后台）
+ *   6. 确保 Provider 已配置
+ *   7. 启动 TUI
  */
 export async function main(argv: string[] = process.argv, deps: MainDeps = {}): Promise<void> {
   stripSeaFlags(argv);
@@ -225,41 +211,6 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
   if (argv.includes("--session")) {
     process.stdout.write("\x1Bc");
     await interactiveGlobalSessionManager(homeDir);
-    return;
-  }
-
-  // ─── 服务模式短路 ───
-  // GUI（Electron 主进程）以此参数派生进程。
-  if (argv.includes("--server")) {
-    log.info("server:short-circuit", { workDirFlag: argv.includes("--work-dir") });
-    const args = argv.slice(2);
-    const getFlag = (name: string): string | undefined => {
-      const idx = args.indexOf(name);
-      return idx >= 0 ? args[idx + 1] : undefined;
-    };
-    const workDir = getFlag("--work-dir") ?? process.cwd();
-    const sessionId = getFlag("--session-id");
-    const selectedModel = getFlag("--model");
-    const selectedAgent = getFlag("--agent");
-    const templates = getFlag("--templates");
-    const configOverrides: string[] = [];
-    for (let i = 0; i < args.length; i += 1) {
-      if ((args[i] === "--config" || args[i] === "-c") && args[i + 1]) {
-        configOverrides.push(args[i + 1]!);
-        i += 1;
-      }
-    }
-    // 提前验证配置覆盖，使错误信息清晰而非崩溃堆栈。
-    parseConfigOverridesOrExit(configOverrides);
-    const runServerMode = deps.runServerMode ?? (await import("./server/server-mode.js")).runServerMode;
-    try {
-      await runServerMode({ workDir, sessionId, selectedModel, selectedAgent, templates, configOverrides });
-    } catch (err) {
-      process.stderr.write(
-        `[swarmflow --server] fatal: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`,
-      );
-      process.exit(1);
-    }
     return;
   }
 

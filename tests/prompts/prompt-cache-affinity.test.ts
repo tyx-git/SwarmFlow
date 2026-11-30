@@ -9,7 +9,7 @@ import { loadLog } from "../../src/config/log-serialization.js";
 import { saveLog } from "../helpers/log-fixture.js";
 import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";
 import { childPromptCacheKey } from "../../src/session/children/formatting.js";
-import { forkSessionDirectory } from "../../src/server/session-fork.js";
+import { forkSessionDirectory } from "../../src/session/fork.js";
 import { OpenAIChatProvider } from "../../src/providers/openai-chat.js";
 import type { ModelConfig } from "../../src/config/types.js";
 import { makeScriptedSession } from "../helpers/session-harness.js";

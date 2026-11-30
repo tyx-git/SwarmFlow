@@ -17,7 +17,7 @@ import { SessionStore } from "../../src/config/session-store.js";
 import { acquireSessionLock, releaseSessionLock } from "../../src/config/session-lock.js";
 import { writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
 import { createLogSessionMeta } from "../../src/config/session-meta.js";
-import { forkSessionDirectory } from "../../src/server/session-fork.js";
+import { forkSessionDirectory } from "../../src/session/fork.js";
 
 const tempDirs: string[] = [];
 const children: ChildProcess[] = [];

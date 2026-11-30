@@ -2,9 +2,7 @@
  * PDF 投影：文本抽取并拼成 Markdown。
  */
 
-﻿import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import path from "node:path";
 
 export async function convertPdf(filePath: string): Promise<string> {
   const { extractText, getDocumentProxy } = await import("unpdf");

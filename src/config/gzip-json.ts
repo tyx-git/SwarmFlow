@@ -11,18 +11,6 @@ export function writeGzipJson(file: string, value: unknown): void {
   writeFileSync(file, gzipSync(Buffer.from(JSON.stringify(value))));
 }
 
-/** 原子写：tmp + rename；失败清理 tmp，目标文件要么旧版完整、要么新版完整。 */
-export function writeGzipJsonAtomic(file: string, value: unknown): void {
-  const tmp = `${file}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  try {
-    writeFileSync(tmp, gzipSync(Buffer.from(JSON.stringify(value))));
-    renameSync(tmp, file);
-  } catch (error) {
-    try { rmSync(tmp, { force: true }); } catch { /* best effort */ }
-    throw error;
-  }
-}
-
 /** 通用 gzip JSONL writer（测试夹具与非归档数据）。 */
 export function writeGzipJsonlAtomic(file: string, values: readonly unknown[]): void {
   const tmp = `${file}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -272,14 +260,4 @@ export function readGzipJsonlEnvelope<TEntry, TIndex>(file: string): GzipJsonlEn
 
 export function readGzipJson<T>(file: string): T {
   return JSON.parse(gunzipSync(readFileSync(file)).toString("utf-8")) as T;
-}
-
-export function readGzipJsonl<T>(file: string): T[] {
-  const text = gunzipSync(readFileSync(file)).toString("utf-8");
-  const values: T[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    values.push(JSON.parse(line) as T);
-  }
-  return values;
 }

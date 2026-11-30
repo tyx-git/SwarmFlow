@@ -14,3 +14,4 @@ external/*
 docs/*
 **.png**
 !external/opentui/
+.dsh/

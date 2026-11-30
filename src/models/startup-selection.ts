@@ -4,7 +4,7 @@
  * 唯一数据源：settings.json。
  *
  * 优先级：
- *   1. 显式 selectedModel（CLI/GUI 覆盖）
+ *   1. 显式 selectedModel（调用方覆盖）
  *   2. currentProvider → providers[currentProvider].currentModel
  *   3. settings.default_model
  *
@@ -29,7 +29,7 @@ type ModelCatalog = Pick<Config, "modelNames" | "findModelConfigName">;
 /**
  * 解析新会话启动时应使用的模型与思考深度。
  *
- * `selectedModel` 是显式的 CLI/GUI 覆盖，优先级最高；此时不沿用
+ * `selectedModel` 是调用方传入的显式覆盖，优先级最高；此时不沿用
  * currentModel 的 thinking depth，避免把上一个模型的档位带到新模型上。
  */
 export function resolveStartupModelSelection(

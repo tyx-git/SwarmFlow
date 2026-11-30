@@ -1,6 +1,5 @@
 /** 把附加文件渲染成注入消息的 `<context>` 块。 */
 
-import path from "node:path";
 import type { FileInfo } from "./types.js";
 import { PREVIEW_CHAR_LIMIT, CODE_LINE_LIMIT } from "./file-kinds.js";
 

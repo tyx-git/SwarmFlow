@@ -1,6 +1,5 @@
 /** /hooks 钩子列表与启停。 */
 
-import { join } from "node:path";
 
 import { resolveAssetPaths } from "../../config/asset-paths.js";
 

@@ -5,13 +5,6 @@ import path from "node:path";
 import { isProjectedDocumentPath } from "../context/document/view.js";
 import { EXCLUDE_DIRS } from "../tools/scan-exclusions.js";
 
-import {
-  CODE_LINE_LIMIT,
-  MAX_IMAGE_FILE_SIZE,
-  MAX_TEXT_FILE_SIZE,
-  PREVIEW_CHAR_LIMIT,
-} from "../env.js";
-
 export {
   CODE_LINE_LIMIT,
   MAX_IMAGE_FILE_SIZE,

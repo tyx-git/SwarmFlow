@@ -104,8 +104,8 @@ export function deliverInboxMessage(host: InboxHost, msg: MessageEnvelope): Deli
 }
 
 /**
- * 供 TUI / GUI 投递消息的公开包装。
- * 保留原有的 (source, content) 签名，方便外部调用方。
+ * 供 TUI 投递消息的公开包装。
+ * 保留原有的 (source, content) 签名。
  */
 export function deliverMessage(host: InboxHost, source: "user" | "system", content: string): DeliverMessageResult {
   return host._deliverMessage({

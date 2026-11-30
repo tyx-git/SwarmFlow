@@ -41,10 +41,6 @@ export interface CredentialSlot {
   label: string;
 }
 
-function providerLabel(providerId: string): string {
-  return findProviderPreset(providerId)?.name ?? providerId;
-}
-
 /**
  * 解析提供者的凭据槽位，如果没有可管理的密钥则返回 undefined
  *（OAuth/本地）。自定义（非注册表）提供者使用同一套派生命名。

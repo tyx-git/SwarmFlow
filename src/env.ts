@@ -363,9 +363,6 @@ export const OPENAI_DEVICE_VERIFY_URL = `${OPENAI_AUTH_ISSUER}/codex/device`;
 /** OpenAI 设备授权回调地址。 */
 export const OPENAI_DEVICE_REDIRECT_URI = `${OPENAI_AUTH_ISSUER}/deviceauth/callback`;
 
-/** Codex API 基础地址。 */
-export const OPENAI_CODEX_BASE_URL = "https://chatgpt.com/backend-api/codex";
-
 /** PKCE 回调监听端口。 */
 export const PKCE_CALLBACK_PORT = 1455;
 
@@ -401,9 +398,6 @@ export const USAGE_POLL_INTERVAL_MS = 60_000;
 
 /** Codex 用量请求超时。 */
 export const USAGE_REQUEST_TIMEOUT_MS = 10_000;
-
-/** 剪贴板脚本等待超时。 */
-export const CLIPBOARD_SCRIPT_TIMEOUT_MS = 2_000;
 
 /** 剪贴板工具进程超时。 */
 export const CLIPBOARD_TOOL_TIMEOUT_MS = 5_000;

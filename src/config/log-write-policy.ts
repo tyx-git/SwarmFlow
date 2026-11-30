@@ -12,10 +12,6 @@ import { PERSISTED_IMAGES_DIR, PERSISTED_TOOL_OUTPUT_DIR, PERSISTED_TOOL_OUTPUT_
 
 export { PERSISTED_IMAGES_DIR, PERSISTED_TOOL_OUTPUT_DIR, PERSISTED_TOOL_OUTPUT_MAX_BYTES } from "../env.js";
 
-/** 截断后追加在正文末尾的标记。 */
-export const TOOL_OUTPUT_TRUNCATION_MARKER =
-  "\n... output truncated for persistence; read the full copy with read_file ...\n";
-
 export interface CapPersistedEntryOptions {
   sessionDir: string;
 }
@@ -122,13 +118,4 @@ export function capPersistedEntry(entry: LogEntry, opts: CapPersistedEntryOption
   }
 
   return cloned;
-}
-
-/** 持久化统一入口：先判是否该写，再做截断/图片外置。 */
-export function prepareEntryForPersistence(
-  entry: LogEntry,
-  sessionDir: string,
-): LogEntry | null {
-  if (!shouldPersistEntry(entry)) return null;
-  return capPersistedEntry(entry, { sessionDir });
 }

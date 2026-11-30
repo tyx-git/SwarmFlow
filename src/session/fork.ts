@@ -1,5 +1,5 @@
 /**
- * `session.fork`：把源会话目录复制成一个新的独立会话目录。
+ * 把源会话目录复制成一个新的独立会话目录。
  */
 
 import {
@@ -14,17 +14,22 @@ import { basename, dirname, join } from "node:path";
 import { randomSessionId } from "../config/storage-layout.js";
 import { buildLogHead } from "../config/log-codec.js";
 import { LOG_JSONL_FILENAME, parseRecordLine, readLogHeader, serializeRecord } from "../config/log-jsonl.js";
-import { discardRewindArtifacts } from "../session/rewind/artifacts.js";
+import { discardRewindArtifacts } from "./rewind/artifacts.js";
 import { ARTIFACTS_DIR_NAME } from "../env.js";
 
-import type { ForkSessionPayload } from "./session-status-payloads.js";
+export interface ForkedSession {
+  sessionId: string;
+  sessionDir: string;
+  title: string;
+  sourceSessionId: string;
+}
 
 export function forkSessionDirectory(
   sourceDir: string,
   opts?: { inheritPromptCacheKey?: boolean },
-): ForkSessionPayload {
+): ForkedSession {
   if (!existsSync(join(sourceDir, LOG_JSONL_FILENAME))) {
-    throw new Error("session.fork: cannot fork an empty session");
+    throw new Error("fork: cannot fork an empty session");
   }
 
   const projectDir = dirname(sourceDir);
@@ -36,14 +41,14 @@ export function forkSessionDirectory(
     newDir = join(projectDir, newSessionId);
   }
   if (existsSync(newDir)) {
-    throw new Error("session.fork: failed to allocate a unique session directory");
+    throw new Error("fork: failed to allocate a unique session directory");
   }
 
   try {
     cpSync(sourceDir, newDir, { recursive: true, errorOnExist: true });
   } catch (err) {
     try { rmSync(newDir, { recursive: true, force: true }); } catch { /* best effort */ }
-    throw new Error(`session.fork: copy failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`fork: copy failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   // fork 不应继承父会话的崩溃恢复事务；写锁是进程级内核对象，新目录路径本就无锁。
@@ -99,7 +104,7 @@ export function forkSessionDirectory(
     const rest = newline >= 0 ? raw.slice(newline + 1) : "";
     const record = parseRecordLine(firstLine);
     if (record.op !== "session") {
-      throw new Error("session.fork: log.jsonl does not start with a session record");
+      throw new Error("fork: log.jsonl does not start with a session record");
     }
     record.session = {
       ...record.session,
@@ -121,7 +126,7 @@ export function forkSessionDirectory(
     };
   } catch (err) {
     try { rmSync(newDir, { recursive: true, force: true }); } catch { /* best effort */ }
-    throw new Error(`session.fork: metadata patch failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`fork: metadata patch failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 

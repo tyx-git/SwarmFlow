@@ -1,6 +1,5 @@
 /** /skills 技能可用性管理、技能斜杠命令注册与重载同步。 */
 
-import { join } from "node:path";
 
 import { resolveSkillContent, type SkillMeta } from "../../skills/loader.js";
 

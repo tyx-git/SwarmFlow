@@ -77,17 +77,7 @@ DeepSeek 的 Anthropic 兼容端点会自动启用 prefix cache，无需手动�
 └────────────────────────────────────────────────────────┘
 ```
 
-核心是单一 Node.js 进程承载运行时；会话由 CLI（`swarmflow --server`）以 NDJSON JSON-RPC 协议派生给 GUI 使用。桌面 GUI 壳层正在从 Electron 迁移至 Tauri（Rust），Rust 端负责子进程管理、文件系统与 Git 等系统能力，AI 核心逻辑保留在 TypeScript。
-
-## 桌面 GUI（迁移中）
-
-`gui/` 提供桌面版前端（React 19 + Tailwind v4 + Zustand + Radix UI），正在从 Electron 向 Tauri 2 迁移：
-
-- 前端组件与状态层已完成框架无关重写：`gui/components/`、`gui/state/sessionStore.ts`、`gui/styles/`
-- 渲染器经 `window.swarmflow` 桥调用原生能力（`gui/lib/api.ts`），协议为 NDJSON JSON-RPC（`gui/shared/rpc.ts`）
-- `gui/src-tauri/` 为 Tauri 2 空壳，Rust 端待实现；旧 Electron 主进程归档于 `.history/gui/electron/`
-- 开发：`cd gui && pnpm install && pnpm tauri dev`；打包：`pnpm tauri build`
-- 核心 CLI 不重写，Rust 仅承担对桌面体验提升最大的部分（子进程、文件系统、Git、系统能力）
+核心是单一 Node.js 进程承载运行时。
 
 ## 命令
 
@@ -130,7 +120,7 @@ Provider 的 API key 不写入 `settings.json`，只保存在 `~/.swarmflow/.env
 
 ```
 src/
-├── cli.ts            # 入口（--server 服务模式）
+├── cli.ts            # 入口
 ├── commands/         # 斜杠命令注册表与处理器
 ├── agents/           # Agent 与工具循环
 ├── providers/        # Anthropic / OpenAI / DeepSeek 等适配器
@@ -139,17 +129,8 @@ src/
 ├── context/          # 上下文视图、摘要、日志投影
 ├── tools/            # bash、edit、read、web search、MCP
 ├── config/           # 配置、持久化、模型注册
-├── server/           # NDJSON JSON-RPC 服务模式
 ├── platform/         # 跨平台能力（浏览器、剪贴板、shell、代理）
 └── ...
-
-gui/
-├── src-tauri/        # Tauri 2 壳（Rust，待实现）
-├── components/       # React 组件（Composer、Transcript、Sidebar 等）
-├── state/            # Zustand 会话状态
-├── lib/              # API 桥接、Shiki 高亮、路径工具
-├── shared/rpc.ts     # 渲染器 ↔ 子进程共享 RPC 类型
-└── styles/           # Tailwind v4 + 明暗主题 token
 
 prompts/              # Agent 角色模板（queen/scout/worker/reviewer）
 skills/               # 可插拔 Agent Skills（兼容 Codex / Claude Code）
@@ -165,7 +146,6 @@ npm install            # 安装依赖
 npm run dev            # 开发运行 TUI（tsx 热载入）
 npm run build          # 编译 TS 产物到 dist/ 并复制资源
 npm run build:exe      # 构建 Node.js SEA 单文件可执行
-node dist/src/cli.js --server --work-dir "$PWD"   # RPC 服务
 npm test               # vitest 测试
 npm run test:node      # Node.js 运行时冒烟测试
 npm run typecheck      # 类型检查
@@ -187,7 +167,7 @@ npm run typecheck      # 类型检查
 - `~/.swarmflow/logs/last-heartbeat.json`：每 5 秒覆盖一次，崩溃前最后 5 秒内的运行时状态
 - 进程 panic / 未捕获异常也会写入（`uncaughtException` / `unhandledRejection`）
 
-记录的关键节点：cli 入口与 `--server` 短路、`runServerMode` 入口、NDJSON 帧解析与连接关闭、`Session` 构造、`turn()` 进入/退出/异常、`asyncRunToolLoop` 入口。
+记录的关键节点：cli 入口、`Session` 构造、`turn()` 进入/退出/异常、`asyncRunToolLoop` 入口。
 
 崩溃复现后需要提供：崩溃前最后一个 `logs/swarmflow-*.log`（可能为空但要保留）、`logs/last-heartbeat.json`、终端上的完整 panic 输出和 Node.js 堆栈。
 

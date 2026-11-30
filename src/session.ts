@@ -29,7 +29,7 @@ import type { RewindPlan, RewindApplyResult } from "./ui/contracts.js";
 import { RewindEngine } from "./session/rewind/engine.js";
 import type { RewindTargetTurn } from "./session/rewind/types.js";
 import { ChildSessionManager } from "./session/children/manager.js";
-import type { ChildSessionHandle, PreparedChildRestore } from "./session/children/types.js";
+import type { ChildSessionHandle } from "./session/children/types.js";
 import {
   completeMissingToolResultsInLog,
   normalizeInterruptedTurnInLog,
@@ -102,7 +102,6 @@ import {
   loadArchiveTurnIndexesAsync,
   loadArchivedDisplaysForEntries,
   loadArchivedDisplaysForEntriesAsync,
-  loadArchivedMetaForTurns,
   loadArchivedMetaForTurnsAsync,
   loadPresentationCapableEntryIds,
   stripEntryForPersistence,
@@ -190,7 +189,6 @@ import {
   type DrainPendingToolCallsResult,
   type InlineImageInput,
   type TurnLifecycleEvent,
-  type TurnLifecycleStatus,
 } from "./session/turn-types.js";
 
 import {
@@ -329,7 +327,6 @@ import {
   withTurnLock,
 } from "./session/turn-control.js";
 import {
-  argTaskMetadata,
   ensureTaskStore,
   execTaskCreate,
   execTaskGet,
@@ -339,12 +336,9 @@ import {
   ensureTaskToolsForSession,
   getTaskPersistence,
   getTaskState,
-  indexChildOutcomesFromLog,
   notifyTaskListeners,
   onChildSettled,
   reconcileTaskListAfterRestore,
-  resumeChildSession,
-  resumeRefusalText,
   subscribeTaskState,
 } from "./session/task-list.js";
 import {
@@ -638,7 +632,7 @@ export class Session implements SessionLike {
     this._notifyAskChanged();
   }
 
-  // Ask 与回合生命周期订阅者（UI + RPC 层）。仅订阅日志观察不到子会话的
+  // Ask 与回合生命周期订阅者（UI 与进程内调用方）。仅订阅日志观察不到子会话的
   // ask（它们在子会话自己的日志里），因此 ask 状态走独立通道；子会话的
   // ask 通过 createChildSession 的接线冒泡到根会话。
   _askListeners = new Set<() => void>();
@@ -1215,7 +1209,7 @@ export class Session implements SessionLike {
   }
 
   /**
-   * 供 TUI / GUI 投递消息的公开封装。
+   * 供 TUI 投递消息的公开封装。
    */
   deliverMessage(source: "user" | "system", content: string): DeliverMessageResult {
     return deliverMessage(this, source, content);
@@ -1513,7 +1507,7 @@ export class Session implements SessionLike {
     return denyAndInterruptPendingAsk(this);
   }
 
-  /** 为 RPC 与生命周期调用方停止所有运行中的子会话。 */
+  /** 为生命周期调用方停止所有运行中的子会话。 */
   interruptAllChildAgents(): void {
     if (this._childSessions.size > 0) {
       this._cascadeKillRunningChildren("user_mass_interrupt");
@@ -1995,26 +1989,6 @@ export class Session implements SessionLike {
     const sessionDir = this._store?.sessionDir;
     if (!sessionDir) return undefined;
     return loadArchiveMutationIndexesAsync(sessionDir);
-  }
-
-  /**
-   * 为一次回退计划临时装载归档 meta：旧窗口的 fileMutation/bashMutation
-   * 已随压缩搬进 archive/，内存里只剩身份字段。返回还原函数。
-   */
-  private _installArchivedMeta(fromTurnIndex: number): () => void {
-    const previous = this._archivedMetaLookup;
-    const sessionDir = this._store?.sessionDir;
-    if (sessionDir && this._log.some((entry) => entry.archived)) {
-      // 归档不可读时必须失败：空 lookup 会让 rewind 生成“成功但没有 mutation”的计划。
-      const lookup = new Map<string, Record<string, unknown>>();
-      for (const [id, meta] of loadArchivedMetaForTurns(sessionDir, fromTurnIndex)) {
-        lookup.set(id, meta);
-      }
-      this._archivedMetaLookup = lookup;
-    }
-    return () => {
-      this._archivedMetaLookup = previous;
-    };
   }
 
   private async _installArchivedMetaAsync(fromTurnIndex: number): Promise<() => void> {
@@ -3196,7 +3170,7 @@ export class Session implements SessionLike {
   }
 
   // ==================================================================
-  // 子代理内省（供 TUI/GUI 使用）
+  // 子代理内省（供 TUI 使用）
   // ==================================================================
 
   getAgentLog(agentId: string): readonly LogEntry[] | null {
@@ -3633,15 +3607,6 @@ export class Session implements SessionLike {
     });
   }
 
-  /** 从父日志的 agent_result 条目索引每个子代理的最终结局与终止原因。 */
-  private _indexChildOutcomesFromLog(): Map<string, { outcome: ChildOutcome; cause?: TerminationCause }> {
-    return indexChildOutcomesFromLog(this);
-  }
-
-  // -- 任务工具执行器 ------------------------------------------------
-
-  // -- 任务工具执行器 ------------------------------------------------
-
   private _execTaskCreate(args: Record<string, unknown>): ToolResult {
     return execTaskCreate(this, args);
   }
@@ -3667,19 +3632,6 @@ export class Session implements SessionLike {
    */
   private _execTaskResume(args: Record<string, unknown>): ToolResult {
     return execTaskResume(this, args);
-  }
-
-  private _resumeRefusalText(reason: string): string {
-    return resumeRefusalText(reason);
-  }
-
-  private _resumeChildSession(childId: string, prompt: string): { ok: boolean; reason?: string } {
-    return resumeChildSession(this, childId, prompt);
-  }
-
-  /** `metadata` 参数解析：必须是普通对象；`null` 值保留（语义为删除该键）。 */
-  private _argTaskMetadata(raw: unknown): Record<string, unknown> | undefined | ToolResult {
-    return argTaskMetadata(raw);
   }
 
   // ==================================================================

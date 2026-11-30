@@ -18,7 +18,7 @@ import {
   type JsonlRecord,
 } from "./log-jsonl.js";
 import { retainArchivedMeta } from "./archive.js";
-import { HISTORY_PAGE_CACHE_BYTES, SCAN_BLOCK_BYTES, TUI_HISTORY_PAGE_BYTES, TUI_HISTORY_PAGE_ENTRIES } from "../env.js";
+import { SCAN_BLOCK_BYTES, TUI_HISTORY_PAGE_BYTES, TUI_HISTORY_PAGE_ENTRIES } from "../env.js";
 
 export { HISTORY_PAGE_CACHE_BYTES, TUI_HISTORY_PAGE_BYTES, TUI_HISTORY_PAGE_ENTRIES } from "../env.js";
 
@@ -289,14 +289,4 @@ export class TuiHistoryPager {
 /** 打开一个历史分页器；调用方负责 close()。 */
 export function openTuiHistoryPager(dir: string, opts?: TuiHistoryPagerOptions): TuiHistoryPager {
   return new TuiHistoryPager(dir, opts);
-}
-
-/** 一次性取一页（从文件尾开始）；连续翻页请复用 pager。 */
-export function loadLatestTuiPage(dir: string, opts?: TuiHistoryPagerOptions): TuiHistoryPage {
-  const pager = openTuiHistoryPager(dir, opts);
-  try {
-    return pager.nextPage();
-  } finally {
-    pager.close();
-  }
 }

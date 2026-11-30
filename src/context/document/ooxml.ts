@@ -2,9 +2,7 @@
  * OOXML（zip + XML）读取与 Markdown 表格拼装助手。
  */
 
-﻿import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import path from "node:path";
 
 export function escapeTableCell(text: string): string {
   return text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();

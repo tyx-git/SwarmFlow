@@ -27,7 +27,7 @@ import {
   createTurnStart,
   createUserMessage,
 } from "../../src/context/entry/factories.js";
-import { forkSessionDirectory } from "../../src/server/session-fork.js";
+import { forkSessionDirectory } from "../../src/session/fork.js";
 import { applySessionRestore } from "../../src/session/resume.js";
 
 function makeSession(projectRoot: string, store: SessionStore): Session {

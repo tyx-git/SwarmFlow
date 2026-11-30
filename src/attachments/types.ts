@@ -1,8 +1,6 @@
 /** 附件数据结构：单个文件的元数据、处理结果与便捷判定。 */
 
-import path from "node:path";
 
-import { context } from "../primitives/context.js";
 
 // ------------------------------------------------------------------
 // 数据结构

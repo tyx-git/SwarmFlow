@@ -18,7 +18,7 @@
 
 import languageTable from "../../assets/ui-texts/language.json" with { type: "json" };
 import { loadGlobalSettings } from "../config/settings/io.js";
-import { DEFAULT_UI_LANGUAGE, UI_LANGUAGES, type UiLanguage } from "../env.js";
+import { DEFAULT_UI_LANGUAGE, type UiLanguage } from "../env.js";
 
 export { DEFAULT_UI_LANGUAGE, UI_LANGUAGES, type UiLanguage } from "../env.js";
 

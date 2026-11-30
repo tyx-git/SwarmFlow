@@ -1,5 +1,4 @@
 /** 模型/凭据选择器的节点类型与上下文契约。 */
-﻿import { hasOAuthTokens } from "../../auth/openai/token-store.js";
 
 import type { ModelPickerSessionView } from "../../session/contract.js";
 

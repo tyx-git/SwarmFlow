@@ -53,9 +53,5 @@ describe("诊断日志保留策略", () => {
     expect(cli.indexOf('configureLogging({ mode: "file"')).toBeLessThan(
       cli.indexOf('log.info("main:enter"'),
     );
-
-    const server = readFileSync("src/server/server-mode.ts", "utf8");
-    expect(server).not.toContain("settings.diagnostics");
-    expect(server).toContain('configureLogging({ mode: "file"');
   });
 });

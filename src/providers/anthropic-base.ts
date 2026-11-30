@@ -580,7 +580,6 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
         const block = (event as unknown as Record<string, unknown>)[
           "content_block"
         ] as Record<string, unknown> | undefined;
-        const blockType = block?.["type"] as string | undefined;
 
         if (block?.["type"] === "thinking") {
           currentThinking = emitSignature

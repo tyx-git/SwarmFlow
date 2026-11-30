@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="SwarmFlow">
+  <rect width="128" height="128" rx="30" fill="#FFFFFF"/>
+  <path d="M34 40L62 64L34 88" fill="none" stroke="#0A0B0E" stroke-width="12" stroke-linejoin="miter" stroke-miterlimit="10"/>
+  <rect x="78" y="80" width="20" height="12" fill="#A5813F"/>
+</svg>

@@ -27,7 +27,7 @@ export type TurnLifecycleStatus = "completed" | "interrupted" | "error" | "waiti
 /**
  * Session 在每次 activation 循环运行前后发出——包括没有外部调用方的
  * auto-resume 与审批后 resume 轮次。
- * RPC 层订阅后转发为 `turn.started` / `turn.ended` 事件，
+ * 进程内 UI 订阅后按 `turn.started` / `turn.ended` 事件处理，
  * 进程内 UI 也可直接使用。
  */
 export type TurnLifecycleEvent =

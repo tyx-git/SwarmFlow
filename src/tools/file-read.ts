@@ -1,6 +1,5 @@
 /** read_file 执行器：按行窗口读取文本、图片与投影文档，处理敏感文件、大小与字符上限。 */
 
-import fs from "node:fs/promises";
 import { existsSync, statSync, readFileSync } from "node:fs";
 
 import path from "node:path";
@@ -9,7 +8,6 @@ import { shell } from "../platform/index.js";
 
 import { ToolResult } from "../providers/response.js";
 
-import { safePath } from "../security/path.js";
 import { getSensitiveFileReadReason } from "../security/sensitive-files.js";
 
 import { isLegacyBinaryDocumentPath, isProjectedDocumentPath, legacyBinaryDocumentMessage, loadProjectedDocumentView, projectedDocumentLabel } from "../context/document/view.js";

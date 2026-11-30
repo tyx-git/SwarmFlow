@@ -1,6 +1,5 @@
 /** 设备码登录流程（SSH / 无头环境备选）。 */
 
-import { browser } from "../../platform/index.js";
 
 import { OPENAI_AUTH_TIMEOUT_MS as AUTH_TIMEOUT_MS, OPENAI_CLIENT_ID as CLIENT_ID, OPENAI_DEVICE_CODE_URL as DEVICE_CODE_URL, OPENAI_DEVICE_POLL_URL as DEVICE_POLL_URL, OPENAI_DEVICE_REDIRECT_URI as DEVICE_REDIRECT_URI, OPENAI_DEVICE_VERIFY_URL as DEVICE_VERIFY_URL, OPENAI_TOKEN_URL as TOKEN_URL } from "../../env.js";
 import { fetchForm, fetchJson } from "./http.js";

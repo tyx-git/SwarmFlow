@@ -1,6 +1,5 @@
 /** /mcp MCP 服务器列表与启停。 */
 
-import { join } from "node:path";
 
 import { loadGlobalSettings } from "../../config/settings/io.js";
 

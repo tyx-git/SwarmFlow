@@ -32,7 +32,7 @@ import {
   createUserMessage,
 } from "../../src/context/entry/factories.js";
 import { SessionLog } from "../../src/session/log.js";
-import { forkSessionDirectory } from "../../src/server/session-fork.js";
+import { forkSessionDirectory } from "../../src/session/fork.js";
 
 interface Gateway {
   updateEntry(id: string, mutator: (entry: LogEntry) => void): void;

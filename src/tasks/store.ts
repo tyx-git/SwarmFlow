@@ -26,7 +26,6 @@ import type {
   TaskMutationResult,
   TaskResumeHint,
 } from "./types.js";
-import { TASK_SNAPSHOT_MAX_COMPLETED } from "../env.js";
 
 export { TASK_SNAPSHOT_MAX_COMPLETED } from "../env.js";
 

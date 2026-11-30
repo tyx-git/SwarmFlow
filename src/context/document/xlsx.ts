@@ -2,8 +2,6 @@
  * XLSX 投影：共享字符串、单元格样式日期判定与工作表转 Markdown。
  */
 
-﻿import { createHash } from "node:crypto";
-
 import path from "node:path";
 import {
   byLocalName,

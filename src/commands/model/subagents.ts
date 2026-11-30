@@ -1,6 +1,5 @@
 /** /agents 子代理角色与角色模型配置。 */
 
-import { join } from "node:path";
 
 import { createUiText, getUiLanguage, type UiText } from "../../ui/text.js";
 import {

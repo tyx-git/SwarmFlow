@@ -99,13 +99,13 @@ interface WizardRuntime {
   t: UiText;
 }
 
-async function selectStep(run: WizardRuntime, opts: { message: string; choices: SelectStepChoice[] }): Promise<string | Back> {
+async function selectStep(opts: { message: string; choices: SelectStepChoice[] }): Promise<string | Back> {
   return withEscBack((signal) =>
     select({ message: opts.message, choices: opts.choices, theme: ESC_BACK_SELECT_THEME }, { signal }),
   );
 }
 
-async function inputStep(run: WizardRuntime, opts: { message: string; default?: string }): Promise<string | Back> {
+async function inputStep(opts: { message: string; default?: string }): Promise<string | Back> {
   return withEscBack((signal) => input({ message: opts.message, default: opts.default }, { signal }));
 }
 
@@ -116,7 +116,6 @@ async function inputStep(run: WizardRuntime, opts: { message: string; default?: 
 async function stageLanguage(): Promise<UiLanguage | Back> {
   const promptText = createUiText(DEFAULT_UI_LANGUAGE);
   const choice = await selectStep(
-    { language: DEFAULT_UI_LANGUAGE, t: promptText },
     {
       message: promptText.get(["Init", "language", "title"]),
       choices: [
@@ -149,7 +148,7 @@ async function stageWebSearch(homeDir: string, run: WizardRuntime): Promise<"nex
     return "next";
   }
 
-  const choice = await selectStep(run, {
+  const choice = await selectStep({
     message: t.get(["Init", "search", "prompt"]),
     choices: [
       ...SEARCH_API_OPTIONS.map((opt) => ({
@@ -169,7 +168,7 @@ async function stageWebSearch(homeDir: string, run: WizardRuntime): Promise<"nex
   const selected = SEARCH_API_OPTIONS.find(({ keyName }) => keyName === choice)!;
   console.log(t.get(["Init", "search", "signUp"], { url: selected.url }));
 
-  const key = await inputStep(run, { message: t.get(["Init", "search", "pasteKey"], { env: selected.keyName }) });
+  const key = await inputStep({ message: t.get(["Init", "search", "pasteKey"], { env: selected.keyName }) });
   if (key === BACK) return BACK;
 
   if (key.trim()) {
@@ -196,7 +195,7 @@ function themeChoicesFor(t: UiText): SelectStepChoice[] {
 
 async function stageTheme(homeDir: string, run: WizardRuntime): Promise<"next" | Back> {
   const { t } = run;
-  const choice = await selectStep(run, {
+  const choice = await selectStep({
     message: t.get(["Init", "theme", "prompt"]),
     choices: themeChoicesFor(t),
   });
@@ -228,7 +227,7 @@ function protocolChoicesFor(t: UiText): SelectStepChoice[] {
 
 async function stageCustomProvider(homeDir: string, run: WizardRuntime): Promise<"next" | Back> {
   const { t } = run;
-  const want = await selectStep(run, {
+  const want = await selectStep({
     message: t.get(["Init", "provider", "ask"]),
     choices: [
       { name: t.get(["Init", "provider", "yes"]), value: "yes" },
@@ -239,20 +238,20 @@ async function stageCustomProvider(homeDir: string, run: WizardRuntime): Promise
   if (want === "skip") return "next";
 
   // 1. 显示名称
-  const label = await inputStep(run, { message: t.get(["Init", "provider", "label"]) });
+  const label = await inputStep({ message: t.get(["Init", "provider", "label"]) });
   if (label === BACK) return BACK;
   if (!label.trim()) return "next";
   const displayLabel = label.trim();
 
   // 2. 先选择协议，以便按所选 SDK 规范化完整端点或 base URL。
-  const protocol = await selectStep(run, {
+  const protocol = await selectStep({
     message: t.get(["Init", "provider", "protocol"], { label: displayLabel }),
     choices: protocolChoicesFor(t),
   });
   if (protocol === BACK) return BACK;
 
   // 3. 输入地址；提示会明确说明所选协议及其可接受的 URL 形式。
-  const rawUrl = await inputStep(run, {
+  const rawUrl = await inputStep({
     message: t.get(["Init", "provider", "endpointUrl"], {
       label: displayLabel,
       protocol: t.get(["Init", "provider", "protocolChoices", protocol]),
@@ -263,16 +262,16 @@ async function stageCustomProvider(homeDir: string, run: WizardRuntime): Promise
   const baseUrl = normalizeEndpointUrl(rawUrl, protocol).baseUrl;
 
   // 4. API key（可选）
-  const apiKey = await inputStep(run, { message: t.get(["Init", "provider", "apiKey"], { label: displayLabel }) });
+  const apiKey = await inputStep({ message: t.get(["Init", "provider", "apiKey"], { label: displayLabel }) });
   if (apiKey === BACK) return BACK;
 
   // 5. 模型 ID
-  const modelId = await inputStep(run, { message: t.get(["Init", "provider", "modelId"], { label: displayLabel }) });
+  const modelId = await inputStep({ message: t.get(["Init", "provider", "modelId"], { label: displayLabel }) });
   if (modelId === BACK) return BACK;
   if (!modelId.trim()) return "next";
 
   // 6. 上下文长度
-  const ctxLenStr = await inputStep(run, {
+  const ctxLenStr = await inputStep({
     message: t.get(["Init", "provider", "contextLength"], { label: displayLabel }),
     default: "128000",
   });

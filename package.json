@@ -32,17 +32,13 @@
     "build:exe": "node scripts/build-sea-exe.mjs",
     "dev": "node --import tsx external/opentui/main.tsx",
     "dev:cli": "node --import tsx src/cli.ts",
-    "dev:server": "node --import tsx src/cli.ts --server",
     "opentui:dev": "node --import tsx external/opentui/main.tsx",
     "start": "node --import tsx src/cli.ts",
-    "start:server": "node --import tsx src/cli.ts --server",
     "test": "vitest run",
     "test:node": "node --test --import tsx tests/node-runtime.test.ts",
     "test:watch": "vitest",
     "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
-    "typecheck:tui": "node node_modules/typescript/bin/tsc -p tsconfig.tui.json",
-    "docs:dev": "npm --prefix docs-site run dev",
-    "docs:build": "npm --prefix docs-site install && npm --prefix docs-site run build"
+    "typecheck:tui": "node node_modules/typescript/bin/tsc -p tsconfig.tui.json"
   },
   "engines": {
     "node": ">=22.13.0"

@@ -79,16 +79,6 @@ export function readSealed(sessionDir: string, ref: SealedRef): unknown | null {
   }
 }
 
-/** 日志里现存引用集合（供诊断/清理用）。 */
-export function collectSealedRefs(entries: readonly { meta: Record<string, unknown> }[]): Set<string> {
-  const refs = new Set<string>();
-  for (const entry of entries) {
-    const state = entry.meta?.["reasoningState"];
-    if (isSealedRef(state)) refs.add(state.sealedRef);
-  }
-  return refs;
-}
-
 /** 删除不在 live id 集合中的 sidecar；返回删除数。 */
 export function pruneSealed(sessionDir: string, live: ReadonlySet<string>): number {
   const sealedDir = join(sessionDir, SEALED_DIR);

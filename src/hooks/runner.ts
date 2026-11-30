@@ -53,8 +53,8 @@ export async function runHookCommand(
           cwd: process.cwd(),
           stdio: ["pipe", "pipe", "pipe"],
           timeout: timeoutMs,
-          // shell:true 启动 cmd.exe（控制台子系统程序）。在 GUI/服务器模式下，
-          // 父进程没有继承的控制台，因此 Windows 会为每个子进程分配新的
+          // shell:true 启动 cmd.exe（控制台子系统程序）。宿主进程没有
+          // 继承的控制台时，Windows 会为每个子进程分配新的
           // 控制台窗口，并在每次钩子触发时闪烁黑框（PreToolUse/PostToolUse
           // 在每次工具调用时运行）。隐藏它，与其他所有 win32 生成一致。
           windowsHide: true,

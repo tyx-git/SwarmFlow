@@ -445,7 +445,7 @@ export async function interactiveGlobalSessionManager(homeDir: string): Promise<
     } else {
       groups.forEach((group, project) => {
         stdout.write(projectRow(project));
-        group.sessions.forEach((session, si) => {
+        group.sessions.forEach((_session, si) => {
           stdout.write(sessionRow(project, si));
         });
       });

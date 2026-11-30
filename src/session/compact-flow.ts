@@ -17,7 +17,6 @@ import type { SessionStore } from "../config/session-store.js";
 import type { ContextManager } from "./context-manager.js";
 import type { ProgressReporter } from "../logging/progress.js";
 import type { Task } from "../tasks/types.js";
-import type { LogSurgery } from "./log-surgery.js";
 import type { SessionLog } from "./log.js";
 import type { AskRequest } from "../ask.js";
 import { appendManualInstruction, COMPACT_PROMPT_OUTPUT, COMPACT_PROMPT_TOOLCALL } from "./prompts.js";

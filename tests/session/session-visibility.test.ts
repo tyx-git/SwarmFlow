@@ -4,7 +4,7 @@
  *
  * Contract: the runtime (Session) is responsible for making failures, pending
  * asks, and turn boundaries observable. No UI compensation is required —
- * out-of-process UIs (GUI over RPC) see exactly what the TUI sees.
+ * the TUI renders exactly what the runtime records.
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -154,7 +154,7 @@ describe("runtime-owned error entries", () => {
       expect(workEnds).toHaveLength(1);
       expect((workEnds[0]!.meta as Record<string, unknown>).status).toBe("error");
 
-      // 呈现层合并只影响 TUI：持久化、API 上下文与 RPC 投影保持原有契约。
+      // 呈现层合并只影响 TUI：持久化与 API 上下文保持原有契约。
       expect(h.session.persistToDisk()).toBe(true);
       const persisted = loadLog(h.internals._store.sessionDir as string);
       expect(persisted.entries.filter((e) => e.type === "error" && !e.discarded)).toHaveLength(1);
