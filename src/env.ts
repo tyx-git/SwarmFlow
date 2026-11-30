@@ -39,3 +39,25 @@ export const READ_LINE_CHARS_CEILING = READ_MAX_CHARS - 1;
 
 // 图片 20 MB：超过直接拒绝；base64 后体积还会再涨约 1/3。
 export const READ_MAX_IMAGE_SIZE = 20 * 1024 * 1024;
+
+// ------------------------------------------------------------------
+// bash 工具限额
+// ------------------------------------------------------------------
+
+// 默认 600 秒截止：命令一旦结束就返回，这不是固定等待时间。
+export const BASH_MAX_TIMEOUT = 600;
+
+// 单条流（stdout / stderr）最多保留 200,000 字符，超出部分写入溢出文件。
+export const BASH_MAX_OUTPUT_CHARS = 200_000;
+
+// 单条流最多缓存 10 MB：防止失控命令把内存吃光；超出直接丢弃并计数。
+export const BASH_MAX_BUFFER_BYTES = 10 * 1024 * 1024;
+
+// 转后台时回填的同步阶段输出：每流最多 100,000 字符，避免结果本身过大。
+export const BASH_SEED_OUTPUT_CHARS = 100_000;
+
+// 溢出日志只保留最近 32 个，避免 `.tmp/bash-output` 无限增长。
+export const BASH_SPILL_KEEP_LAST = 32;
+
+// 后台交接失败时的兜底信号：必须杀掉进程，避免留下无人跟踪的孤儿进程。
+export const BASH_TIMEOUT_KILL_SIGNAL: NodeJS.Signals = "SIGKILL";

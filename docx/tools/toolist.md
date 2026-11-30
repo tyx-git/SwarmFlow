@@ -48,10 +48,10 @@
 ### 命令执行
 
 #### bash
-`bash(command, timeout, cwd?)`
-只运行任务所需的验证、测试、构建和检查命令。`timeout` 必填，限制为 1–600 秒；它是同步等待预算，不是终止开关。保持工作目录在项目内，并返回简洁相关输出。
+`bash(command)`
+只运行任务所需的验证、测试、构建和检查命令。命令固定在工作区根执行；默认 600 秒截止，命令结束后立即返回（事件驱动，不会等到截止时间）。
 
-如果等待预算耗尽，命令不会被杀死：它会作为受跟踪的后台 shell 继续运行。超时结果包含 shell id 及其在项目内的绝对日志路径：根会话为 `.swarmflow/<session-id>/shells/<shell-id>.log`，子 agent 为 `.swarmflow/<root-session-id>/agents/<child-id>/shells/<shell-id>.log`。用 `read_file` 读取该确切路径（`tail_lines=200` 显示最新输出），用 `await_event` 等待退出，或用 `kill_shell` 停止它。不要仅因为超时就重新运行它。过大的同步输出会溢出到会话产物 `bash-output/` 目录，结果也会包含该绝对路径。Worker 没有独立的后台启动器；必须保持运行的进程只能通过这种超时交接继续存在。
+600 秒是截止时间而不是终止开关：截止时仍未结束的命令不会被杀死，而是转为受跟踪的后台 shell 继续运行，结果返回 shell id 与其绝对日志路径（当前为 `.swarmflow/shells/<shell-id>.log`，会话目录落地后改为 `<session-id>/shells/`）。用 `read_file` 读取该确切路径（`tail_lines=200` 显示最新输出）；`await_event` 与 `kill_shell` 为第二期能力，当前尚未实现。过大的同步输出会溢出到 `.tmp/bash-output/` 目录，结果会包含该绝对路径。
 
 #### kill_shell
 `kill_shell(ids, signal?)`

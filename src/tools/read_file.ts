@@ -26,6 +26,7 @@ import {
 import { appError, err, ok, type AppError } from "../error/base.js";
 import type { ToolContext, ToolOutcome } from "./share/base.js";
 import { addLineNumbers } from "./share/linenum.js";
+import { truncateLine } from "./share/outlimit.js";
 import { resolveToolPath, toDisplayPath } from "./share/scoping.js";
 
 // 把一段文本切成展示行。
@@ -427,7 +428,7 @@ export async function executeReadFile(
     if (line.length <= resolved.maxLineChars) return line;
     truncatedLineNumbers.push(window.start + index);
     maxTruncatedLength = Math.max(maxTruncatedLength, line.length);
-    return `${line.slice(0, resolved.maxLineChars)}—(line truncated at ${resolved.maxLineChars} chars)`;
+    return truncateLine(line, resolved.maxLineChars);
   });
 
   // 2. 加行号：宽度按本次窗口的最后一行行号计算。

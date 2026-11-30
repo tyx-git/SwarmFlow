@@ -2,6 +2,7 @@
 // 执行逻辑留在各自模块，便于一处查看"有哪些工具、对模型怎么描述"。
 
 import { READ_MAX_LINES } from "../env.js";
+import { BASH_TOOL } from "./bash.js";
 import { executeEdit, type EditInput } from "./edit.js";
 import { executeReadFile, type ReadFileInput } from "./read_file.js";
 import type { ToolDefinition } from "./share/base.js";
@@ -78,4 +79,4 @@ export const EDIT_TOOL: ToolDefinition<EditInput> = {
   execute: executeEdit,
 };
 
-export const TOOL_DEFINITIONS = [READ_FILE_TOOL, EDIT_TOOL] as const;
+export const TOOL_DEFINITIONS = [READ_FILE_TOOL, EDIT_TOOL, BASH_TOOL] as const;

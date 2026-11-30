@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { BASH_TOOL } from "../../src/tools/bash.js";
 import { EDIT_TOOL, READ_FILE_TOOL, TOOL_DEFINITIONS } from "../../src/tools/regtool.js";
 
 describe("tool registry", () => {
   it("registers every tool in a stable order", () => {
-    expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual(["read_file", "edit"]);
+    expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual(["read_file", "edit", "bash"]);
   });
 
   it("gives every tool a description, an object schema and an executor", () => {
@@ -36,5 +37,18 @@ describe("tool registry", () => {
 
   it("keeps the read_file path requirement", () => {
     expect(READ_FILE_TOOL.inputSchema).toMatchObject({ type: "object", required: ["path"] });
+  });
+
+  it("keeps the bash command requirement and no extra arguments", () => {
+    expect(BASH_TOOL.inputSchema).toMatchObject({
+      type: "object",
+      additionalProperties: false,
+      required: ["command"],
+    });
+    expect(BASH_TOOL.inputSchema["properties"]).toEqual({
+      command: expect.objectContaining({ type: "string" }),
+    });
+    expect(BASH_TOOL.description).toContain("600 seconds");
+    expect(typeof BASH_TOOL.execute).toBe("function");
   });
 });
