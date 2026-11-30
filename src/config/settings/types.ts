@@ -116,7 +116,7 @@ export interface CustomModelEntry {
   web_search?: boolean;
 }
 
-/** settings.json 中的 MCP 服务器条目。与旧版 mcp.json 值形状相同 */
+/** settings.json 中的 MCP 服务器条目。与 mcp.json 值形状相同 */
 export interface MCPServerSettingsEntry {
   /** 传输类型 */
   transport?: "stdio" | "sse";

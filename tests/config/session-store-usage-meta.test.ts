@@ -31,8 +31,7 @@ function seedSession(
   const dir = join(home, "projects", project, sessionId);
   mkdirSync(dir, { recursive: true });
   if (meta) writeFileSync(join(dir, "meta.json"), JSON.stringify(meta));
-  // 旧实现会整读日志；这里写成非法 JSON，任何整读都会失败。
-  writeFileSync(join(dir, "log.json"), logContent);
+  // 日志写成非法内容，任何解析都会失败；统计只读 meta.json。
   writeFileSync(join(dir, "log.jsonl"), logContent);
   return dir;
 }

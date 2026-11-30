@@ -19,7 +19,7 @@ import { randomUUID } from "node:crypto";
 
 import { Session } from "../../src/session.js";
 import { SessionStore } from "../../src/config/session-store.js";
-import { saveLog } from "../../src/config/log-serialization.js";
+import { saveLog } from "../helpers/log-fixture.js";
 import { createLogSessionMeta } from "../../src/config/session-meta.js";
 import {
   createAssistantText,

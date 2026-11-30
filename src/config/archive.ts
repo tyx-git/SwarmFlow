@@ -147,22 +147,6 @@ export async function archiveWindowById(
   return { ids: targets.map((entry) => entry.id), archiveFile, archiveIndexFile: archiveFile };
 }
 
-export function writeArchiveEnvelopeForMigration(
-  dir: string,
-  checkpointId: string,
-  archiveFile: string,
-  entries: readonly ArchivedEntryRecord[],
-  index: ArchivedWindowIndex,
-): void {
-  mkdirSync(archiveDir(dir), { recursive: true });
-  writeGzipJsonlEnvelopeAtomicSync(
-    join(archiveDir(dir), archiveFile),
-    checkpointId,
-    entries,
-    index,
-  );
-}
-
 /** 同步归档入口，供显式 prune 与测试夹具使用；运行时压缩使用异步流式入口。 */
 export function archiveWindow(
   dir: string,
@@ -584,7 +568,7 @@ export async function loadArchivedMetaForTurnsAsync(
 /**
  * 将归档内容恢复回条目中（仅内存中）。恢复的条目会丢弃其归档标志，
  * 以便重新进入 API 投影，并可被后续的摘要/压缩重新归档。
- * 旧版归档没有 display/meta，此时保留条目当前值。
+ * 归档记录总带 display/meta。
  */
 export function restoreArchiveToEntries(
   entries: LogEntry[],

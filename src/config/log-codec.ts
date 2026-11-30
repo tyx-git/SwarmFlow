@@ -1,7 +1,7 @@
 /**
  * 日志条目的磁盘编解码（snake_case ↔ camelCase）。
  *
- * log.json（legacy）与 log.jsonl 共用这一份规则，避免两套字段口径漂移。
+ * 日志条目在 log.jsonl 中的编解码规则。
  */
 
 import type { LogIdAllocator } from "../context/entry/id-allocator.js";
@@ -9,7 +9,7 @@ import type { LogEntry, LogEntryType, TuiDisplayKind } from "../context/entry/ty
 import type { ChildSessionMetaRecord } from "../session/tree-types.js";
 import type { LogSessionMeta } from "./session-meta.js";
 
-/** 日志加载结果（log.json 与 log.jsonl 共用）。 */
+/** 日志加载结果。 */
 export interface LoadLogResult {
   meta: LogSessionMeta;
   entries: LogEntry[];
@@ -80,7 +80,6 @@ export function buildLogHead(meta: LogSessionMeta): Record<string, unknown> {
     thinking_level: meta.thinkingLevel,
     child_sessions: meta.childSessions ?? null,
     inbox: meta.inbox ?? null,
-    compaction_format: meta.compactionFormat ?? 2,
   };
 }
 
@@ -189,8 +188,6 @@ export function sessionMetaFromSnake(raw: Record<string, unknown>): LogSessionMe
     turnCount: (raw.turn_count as number) ?? 0,
     compactCount: (raw.compact_count as number) ?? 0,
     thinkingLevel: (raw.thinking_level as string) ?? "",
-    persistencePolicy: typeof raw.persistence_policy === "number" ? raw.persistence_policy : undefined,
-    compactionFormat: typeof raw.compaction_format === "number" ? raw.compaction_format : undefined,
     childSessions: Array.isArray(raw.child_sessions)
       ? (raw.child_sessions as unknown[]).map(normalizeChildSessionMeta).filter((record): record is ChildSessionMetaRecord => record !== undefined)
       : undefined,

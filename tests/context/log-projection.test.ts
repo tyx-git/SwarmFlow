@@ -755,33 +755,18 @@ describe("projectToApiMessages", () => {
     expect(msgs).toHaveLength(3);
   });
 
-  it("injects important log", () => {
-    const entries = basicLog();
-    const msgs = projectToApiMessages(entries, { importantLog: "Remember: use TypeScript" });
-    // Important log merged into first user message
-    expect(msgs).toHaveLength(3);
-    expect((msgs[1].content as string)).toContain("[IMPORTANT LOG]");
-    expect((msgs[1].content as string)).toContain("Remember: use TypeScript");
-    expect((msgs[1].content as string)).toContain("[User Message]\nHello");
-    expect((msgs[1].content as string)).toContain("Hello");
-  });
-
   it("AGENTS.md is included in system prompt via systemPrompt option, not as user message", () => {
     const entries = basicLog();
     const agentsMdContent = "## Global Memory\n\n(empty file)";
     const systemPromptWithAgentsMd = "prompt\n\n---\n\n# Persistent Memory (AGENTS.md)\n\n" + agentsMdContent;
     const msgs = projectToApiMessages(entries, {
       systemPrompt: systemPromptWithAgentsMd,
-      importantLog: "(empty file)",
     });
     expect(msgs).toHaveLength(3);
     // AGENTS.md is in system prompt, not in user message
     expect((msgs[0].content as string)).toContain("Persistent Memory (AGENTS.md)");
     expect((msgs[0].content as string)).toContain("Global Memory");
-    // Important log still in user message
-    const content = msgs[1].content as string;
-    expect(content).toContain("[IMPORTANT LOG]");
-    expect(content).toContain("[User Message]\nHello");
+    expect(msgs[1].content).toBe("Hello");
   });
 
   it("multiple rounds in same turn", () => {

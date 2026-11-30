@@ -23,17 +23,14 @@ import {
   createThinkingArtifact,
   effectiveSealedSchema,
   effectiveThinkingEncryption,
-  resolveMessageThinkingArtifact,
+  normalizeThinkingArtifact,
   selectThinkingTransmission,
   type ThinkingArtifact,
 } from "../thinking/artifact.js";
 
-type ToolArgsMode = "legacy" | "auto";
-
 export class OpenAIChatProvider extends BaseProvider {
   protected _config: ModelConfig;
   protected _client: OpenAI;
-  private _toolArgsMode: ToolArgsMode = "auto";
 
   constructor(config: ModelConfig) {
     super();
@@ -93,9 +90,6 @@ export class OpenAIChatProvider extends BaseProvider {
 
   private _mergeToolArgsChunk(previous: string, incoming: string): string {
     if (!incoming) return previous;
-    if (this._toolArgsMode === "legacy") {
-      return previous + incoming;
-    }
     if (!previous) {
       return incoming;
     }
@@ -192,7 +186,7 @@ export class OpenAIChatProvider extends BaseProvider {
           entry["content"] = text;
         }
         const transmission = selectThinkingTransmission(
-          resolveMessageThinkingArtifact(m),
+          normalizeThinkingArtifact(m["_thinking_artifact"]),
           effectiveThinkingEncryption(this._config),
           effectiveSealedSchema(this._config),
         );
@@ -209,7 +203,7 @@ export class OpenAIChatProvider extends BaseProvider {
           content: text,
         };
         const transmission = selectThinkingTransmission(
-          resolveMessageThinkingArtifact(m),
+          normalizeThinkingArtifact(m["_thinking_artifact"]),
           effectiveThinkingEncryption(this._config),
           effectiveSealedSchema(this._config),
         );
@@ -475,7 +469,6 @@ export class OpenAIChatProvider extends BaseProvider {
     const reasoningParts: string[] = [];
     const citations: Citation[] = [];
     let latestReasoningState: unknown = null;
-    const toolArgsMode = this._toolArgsMode;
     let textSoFar = "";
     let reasoningSoFar = "";
     let rawTextSoFar = "";
@@ -579,7 +572,6 @@ export class OpenAIChatProvider extends BaseProvider {
         let rawArguments = acc.argsSoFar;
         if (
           rawArguments
-          && toolArgsMode === "auto"
           && acc.lastChunk
           && acc.lastChunk !== rawArguments
         ) {

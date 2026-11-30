@@ -2,8 +2,8 @@
  * 提供者传输的共享默认 base URL。
  *
  * 由提供者注册表（FACTORY_PROVIDER_SPECS）派生；少数不是 picker 预设的有效
- * provider id（openai-chat）在这里保留显式回退。Config 解析和
- * 提供者子类都会读取这里，因此传输迁移不会漂移出重复的回退。
+ * provider id（openai-chat）在这里保留显式回退。Config 解析和提供者子类都会
+ * 读取这里，因此各子类不会出现重复的回退定义。
  */
 
 import { FACTORY_PROVIDER_SPECS } from "./provider-specs.js";

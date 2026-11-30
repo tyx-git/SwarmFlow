@@ -38,7 +38,7 @@ function listGlobalSessionGroups(homeDir: string): GlobalSessionGroup[] {
     try {
       const meta = JSON.parse(readFileSync(join(projectDir, "project.json"), "utf8"));
       if (typeof meta.original_path === "string" && meta.original_path.trim()) projectPath = meta.original_path.trim();
-    } catch { /* 旧版项目存储可能没有 project.json */ }
+    } catch { /* 项目目录可能缺少 project.json */ }
     const sessions = listSessionsForProject(projectDir);
     if (sessions.length > 0) groups.push({ projectDir, projectPath, sessions });
   }
@@ -103,7 +103,7 @@ function startResumeAnimation(): void {
  * 支持三种模式：
  *   --resume          显示当前项目的会话列表，交互式选择
  *   --resume <name>   按名称（title/summary）或 UUID 匹配会话
- *   --resume <uuid>   按 UUID 匹配（兼容原有行为）
+ *   --resume <uuid>   按 UUID 匹配
  *
  * 成功后返回会话目录，launchTui() 可在引导后调用 applySessionRestore。
  * --resume 及其参数从 argv 中拼接，以免 Commander 看到它们。

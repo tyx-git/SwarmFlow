@@ -35,8 +35,7 @@ import {
   createThinkingArtifact,
   effectiveSealedSchema,
   effectiveThinkingEncryption,
-  isAnthropicMessagesSealedPayload,
-  resolveMessageThinkingArtifact,
+  normalizeThinkingArtifact,
   selectThinkingTransmission,
   SEALED_SCHEMA_ANTHROPIC_MESSAGES,
   type ThinkingArtifact,
@@ -204,7 +203,7 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
         const m = msg as Record<string, unknown>;
         const content: Record<string, unknown>[] = [];
         const transmission = selectThinkingTransmission(
-          resolveMessageThinkingArtifact(m),
+          normalizeThinkingArtifact(m["_thinking_artifact"]),
           effectiveThinkingEncryption(this._config),
           effectiveSealedSchema(this._config),
         );
@@ -233,7 +232,7 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
         const m = msg as Record<string, unknown>;
         const content: Record<string, unknown>[] = [];
         const transmission = selectThinkingTransmission(
-          resolveMessageThinkingArtifact(m),
+          normalizeThinkingArtifact(m["_thinking_artifact"]),
           effectiveThinkingEncryption(this._config),
           effectiveSealedSchema(this._config),
         );
@@ -356,7 +355,16 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
     if (!replayText && (reasoningBlocks === undefined || reasoningBlocks === null)) {
       return null;
     }
-    if (targetEncryption === "anthropic" && isAnthropicMessagesSealedPayload(reasoningBlocks)) {
+    if (
+      targetEncryption === "anthropic" &&
+      Array.isArray(reasoningBlocks) &&
+      reasoningBlocks.length > 0 &&
+      reasoningBlocks.every((block) => {
+        if (!block || typeof block !== "object") return false;
+        const type = (block as Record<string, unknown>)["type"];
+        return type === "thinking" || type === "redacted_thinking";
+      })
+    ) {
       return createThinkingArtifact(
         "anthropic",
         replayText,

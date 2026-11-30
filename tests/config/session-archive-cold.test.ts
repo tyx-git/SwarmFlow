@@ -55,7 +55,7 @@ function makeMeta(id: string) {
 }
 
 /** 造一个“完整”会话：活动日志 + meta + archive/sealed/artifacts 各一个文件。 */
-function seedSession(baseDir: string, id = SESSION_ID, opts: { legacy?: boolean } = {}): string {
+function seedSession(baseDir: string, id = SESSION_ID): string {
   const dir = join(baseDir, "projects", SLUG, id);
   mkdirSync(join(dir, "artifacts"), { recursive: true });
   mkdirSync(join(dir, "archive"), { recursive: true });
@@ -82,18 +82,11 @@ function seedSession(baseDir: string, id = SESSION_ID, opts: { legacy?: boolean 
   );
 
   const entry = createUserMessage("e-1", 1, "hello", { role: "user", content: "hello" }, "ctx-1");
-  if (opts.legacy) {
-    writeFileSync(
-      join(dir, "log.json"),
-      JSON.stringify({ ...buildLogHead(meta), entries: [entryToSnake(entry)] }),
-    );
-  } else {
-    const lines = [
-      { v: LOG_JSONL_VERSION, op: "session", seq: 1, ts: "2026-10-23T00:00:00.000Z", session: buildLogHead(meta) },
-      { v: LOG_JSONL_VERSION, op: "upsert", seq: 2, ts: "2026-10-23T00:00:01.000Z", entries: [entryToSnake(entry)] },
-    ];
-    writeFileSync(join(dir, "log.jsonl"), lines.map((line) => JSON.stringify(line)).join("\n") + "\n");
-  }
+  const lines = [
+    { v: LOG_JSONL_VERSION, op: "session", seq: 1, ts: "2026-10-23T00:00:00.000Z", session: buildLogHead(meta) },
+    { v: LOG_JSONL_VERSION, op: "upsert", seq: 2, ts: "2026-10-23T00:00:01.000Z", entries: [entryToSnake(entry)] },
+  ];
+  writeFileSync(join(dir, "log.jsonl"), lines.map((line) => JSON.stringify(line)).join("\n") + "\n");
   return dir;
 }
 
@@ -156,21 +149,6 @@ describe("W-5 冷会话归档", () => {
     expect(findSessionById(SESSION_ID, baseDir)).not.toBeNull();
     const loaded = loadLog(sessionDir);
     expect(loaded.entries.map((entry) => entry.id)).toEqual(["e-1"]);
-  });
-
-  it("legacy log.json 也按同名 gzip 归档并逐字还原", async () => {
-    const baseDir = makeBaseDir();
-    const sessionDir = seedSession(baseDir, SESSION_ID, { legacy: true });
-    const store = new SessionStore({ projectPath: PROJECT_PATH, baseDir });
-    const before = readFileSync(join(sessionDir, "log.json"));
-
-    expect((await store.archiveSession(SESSION_ID)).ok).toBe(true);
-    expect(existsSync(join(archivedDir(baseDir), "log.json"))).toBe(false);
-    expect(gunzipSync(readFileSync(join(archivedDir(baseDir), "log.json.gz"))).equals(before)).toBe(true);
-
-    expect(store.restoreSession(SESSION_ID).ok).toBe(true);
-    expect(readFileSync(join(sessionDir, "log.json")).equals(before)).toBe(true);
-    expect(existsSync(join(sessionDir, "log.json.gz"))).toBe(false);
   });
 
   it("归档尊重另一个写者持有的 session lock", async () => {

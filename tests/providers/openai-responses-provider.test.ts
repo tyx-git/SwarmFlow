@@ -206,7 +206,16 @@ describe("OpenAIResponsesProvider openai-codex request shaping", () => {
         extra: { store: false },
       },
       [
-        { role: "assistant", content: "", _reasoning_state: reasoningState },
+        {
+          role: "assistant",
+          content: "",
+          _thinking_artifact: {
+            encryption: "openai",
+            plainReplayText: "thinking",
+            sealedPayload: reasoningState,
+            sealedSchema: "openai-responses",
+          },
+        },
         { role: "user", content: "hi" },
       ],
       { promptCacheKey: "openai-session-1" },
@@ -255,7 +264,16 @@ describe("OpenAIResponsesProvider openai-codex request shaping", () => {
         extra: { store: false },
       },
       [
-        { role: "assistant", content: "", _reasoning_state: reasoningState },
+        {
+          role: "assistant",
+          content: "",
+          _thinking_artifact: {
+            encryption: "openai",
+            plainReplayText: "thinking",
+            sealedPayload: reasoningState,
+            sealedSchema: "openai-responses",
+          },
+        },
         { role: "user", content: "hi" },
       ],
       { promptCacheKey: "session-123" },

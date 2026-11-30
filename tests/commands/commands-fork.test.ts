@@ -8,8 +8,19 @@ import type { CommandContext } from "../../src/commands/types.js";
 import { Session } from "../../src/session.js";
 import { createSystemPrompt, createTurnStart, createUserMessage, createAssistantText } from "../../src/context/entry/factories.js";
 import { SessionStore } from "../../src/config/session-store.js";
-import { saveLog } from "../../src/config/log-serialization.js";
+import { saveLog } from "../helpers/log-fixture.js";
 import { createLogSessionMeta } from "../../src/config/session-meta.js";
+
+/** 读 log.jsonl 里的持久化条目（跳过 session 记录）。 */
+function readPersistedEntries(dir: string): Array<{ type: string; meta?: Record<string, unknown> }> {
+  return readFileSync(join(dir, "log.jsonl"), "utf-8")
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line) as { op: string; entry?: { type: string; meta?: Record<string, unknown> } })
+    .filter((record): record is { op: "upsert"; entry: { type: string; meta?: Record<string, unknown> } } =>
+      record.op === "upsert" && record.entry !== undefined)
+    .map((record) => record.entry);
+}
 
 function buildSession(projectRoot: string, store: SessionStore): Session {
   const modelConfig = {
@@ -128,10 +139,8 @@ describe("/fork", () => {
     expect(reforkMeta.title).toBe("(branch) Greet the user");
 
     // Ephemeral hint entry was added in-memory but is NOT persisted.
-    const reforkLog = JSON.parse(readFileSync(join(store.sessionDir!, "log.json"), "utf-8"));
-    const persistedStatuses = reforkLog.entries.filter(
-      (e: { type: string; meta?: Record<string, unknown> }) =>
-        e.type === "status" && e.meta?.["statusType"] === "fork_origin",
+    const persistedStatuses = readPersistedEntries(store.sessionDir!).filter(
+      (e) => e.type === "status" && e.meta?.["statusType"] === "fork_origin",
     );
     expect(persistedStatuses.length).toBe(0);
 
@@ -166,7 +175,7 @@ describe("/fork", () => {
 
     // No new session dir was created in the project folder.
     const sessionDirsInProject = readdirSync(store.projectDir).filter(
-      (n) => existsSync(join(store.projectDir, n, "log.json")),
+      (n) => existsSync(join(store.projectDir, n, "log.jsonl")),
     );
     expect(sessionDirsInProject.length).toBe(0);
 

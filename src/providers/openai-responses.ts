@@ -9,7 +9,6 @@ import { arch as osArch, platform as osPlatform, release as osRelease } from "no
 import OpenAI from "openai";
 import { getCodexAccountId } from "../auth/openai/jwt.js";
 import { forceRefreshToken } from "../auth/openai/refresh.js";
-import { getExtendedCacheSupport } from "../config/model-capabilities.js";
 import type { ModelConfig } from "../config/types.js";
 import { VERSION } from "../version.js";
 import { BaseProvider } from "./base.js";
@@ -27,7 +26,7 @@ import {
   createThinkingArtifact,
   effectiveSealedSchema,
   effectiveThinkingEncryption,
-  resolveMessageThinkingArtifact,
+  normalizeThinkingArtifact,
   selectThinkingTransmission,
   SEALED_SCHEMA_OPENAI_RESPONSES,
   type ThinkingArtifact,
@@ -299,7 +298,7 @@ export class OpenAIResponsesProvider extends BaseProvider {
         }
       } else if (role === "assistant") {
         const transmission = selectThinkingTransmission(
-          resolveMessageThinkingArtifact(m),
+          normalizeThinkingArtifact(m["_thinking_artifact"]),
           effectiveThinkingEncryption(this._config),
           effectiveSealedSchema(this._config),
         );
@@ -657,11 +656,6 @@ export class OpenAIResponsesProvider extends BaseProvider {
     // Prompt cache 优化
     if (this._supportsPromptCacheKey() && options?.promptCacheKey) {
       kwargs["prompt_cache_key"] = options.promptCacheKey;
-    }
-    // prompt_cache_retention：无状态后端（Codex）会拒绝它 —
-    // 它们本来就从不持久化响应。其他模型由能力表门控。
-    if (!this._isStatelessResponsesBackend() && getExtendedCacheSupport(this._config.model)) {
-      kwargs["prompt_cache_retention"] = "24h";
     }
 
     // Codex 后端（chatgpt.com）遇到官方 Codex CLI 从不发送的字段时会静默退化

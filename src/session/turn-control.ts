@@ -255,15 +255,6 @@ export function collectInterruptHints(host: TurnControlHost): string[] {
         hasIncompleteArgs = true;
       }
     }
-    // 兼容旧数据：结构化中断元数据出现之前创建的日志条目只能做字符串匹配。
-    if (e.type === "tool_result" && typeof e.display === "string") {
-      if (e.display.includes("may have had partial effects")) {
-        hasPartialEffects = true;
-      }
-      if (e.display.includes("Incomplete arguments")) {
-        hasIncompleteArgs = true;
-      }
-    }
   }
 
   if (hasDiscardedReasoning) {

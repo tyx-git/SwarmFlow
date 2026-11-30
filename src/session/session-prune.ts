@@ -79,7 +79,7 @@ export function pruneSessionDirectory(
   opts: PruneSessionOptions = {},
 ): PruneSessionResult {
   if (!existsSync(join(dir, "log.jsonl"))) {
-    return { ok: false, error: "只有 log.jsonl 会话支持 prune；legacy log.json 请先打开一次完成迁移。" };
+    return { ok: false, error: "会话缺少 log.jsonl。" };
   }
 
   let loaded: ReturnType<typeof loadLogJsonl>;

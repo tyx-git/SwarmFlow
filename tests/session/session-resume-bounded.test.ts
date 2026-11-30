@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { buildDefaultRegistry } from "../../src/commands/registration.js";
 import { writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
-import { writeArchiveEnvelopeForMigration } from "../../src/config/archive.js";
+import { writeGzipJsonlEnvelopeAtomicSync } from "../../src/config/gzip-json.js";
 import { createLogSessionMeta, saveSessionMeta, type LogSessionMeta } from "../../src/config/session-meta.js";
 import {
   createAssistantText,
@@ -149,26 +149,6 @@ describe("resume 走有界模型上下文", () => {
     }
   });
 
-  it("旧 persistence_policy：禁用有界，整读以免归一化快照丢掉标记前历史", async () => {
-    const dir = seedSession(makeMeta());
-    // saveSessionMeta 总会写 3；手工降回 2 模拟旧会话。
-    const metaFile = join(dir, "meta.json");
-    const raw = JSON.parse(readFileSync(metaFile, "utf-8")) as Record<string, unknown>;
-    raw["persistence_policy"] = 2;
-    writeFileSync(metaFile, JSON.stringify(raw));
-
-    const h = makeScriptedSession();
-    try {
-      const result = await applySessionRestore(h.session, h.internals._store, dir);
-      expect(result.ok).toBe(true);
-      expect(result.warnings.some((warning) => warning.includes("persistence policy"))).toBe(true);
-      expect(h.session.log).toHaveLength(makeEntries().length);
-      expect(h.session.hasEarlierHistory()).toBe(true);
-    } finally {
-      h.dispose();
-    }
-  });
-
   it("缺少 tokens：不启用有界（用量口径无法保证），整读", async () => {
     const meta = makeMeta();
     delete meta.tokens;
@@ -196,10 +176,10 @@ describe("resume 走有界模型上下文", () => {
     archived.meta = { contextId: "ctx-a" };
     writeLogJsonlSnapshot(dir, meta, entries);
     saveSessionMeta(dir, meta);
-    writeArchiveEnvelopeForMigration(
-      dir,
+    mkdirSync(join(dir, "archive"), { recursive: true });
+    writeGzipJsonlEnvelopeAtomicSync(
+      join(dir, "archive", "window-cm-1.jsonl.gz"),
       "cm-1",
-      "window-cm-1.jsonl.gz",
       [{
         id: "asst-1",
         content: "old answer",

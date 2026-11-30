@@ -64,21 +64,6 @@ describe("会话列表单一映射", () => {
     const withJsonl = join(projectDir, randomUUID());
     writeLogJsonlSnapshot(withJsonl, meta(3), []);
 
-    // legacy header 路径
-    const withLegacy = join(projectDir, randomUUID());
-    mkdirSync(withLegacy, { recursive: true });
-    writeFileSync(join(withLegacy, "log.json"), JSON.stringify({
-      version: 3,
-      session_id: "legacy-session",
-      created_at: "2026-10-20T00:00:00.000Z",
-      updated_at: "2026-10-21T00:00:00.000Z",
-      summary: "legacy summary",
-      title: "Legacy",
-      turn_count: 4,
-      archived: false,
-      entries: [],
-    }), "utf-8");
-
     expect(store.listSessions()).toEqual(listSessionsForProject(projectDir));
   });
 });

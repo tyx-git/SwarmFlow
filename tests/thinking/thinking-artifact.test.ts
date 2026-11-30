@@ -5,7 +5,7 @@ import {
   effectiveSealedSchema,
   effectiveThinkingEncryption,
   effectiveTransportProtocol,
-  inferThinkingArtifact,
+  normalizeThinkingArtifact,
   resolveSealedSchema,
   SEALED_SCHEMA_ANTHROPIC_MESSAGES,
   SEALED_SCHEMA_OPENAI_RESPONSES,
@@ -190,24 +190,27 @@ describe("transport and encryption classification", () => {
   });
 });
 
-describe("legacy reasoning state inference", () => {
-  it("falls through to Anthropic Messages inference for raw thinking-block arrays", () => {
-    const blocks = [{ type: "thinking", thinking: "...", signature: "sig" }];
-    const artifact = inferThinkingArtifact("plain", blocks);
-    expect(artifact).not.toBeNull();
-    expect(artifact!.encryption).toBe("anthropic");
-    if (artifact!.encryption !== "none") {
-      expect(artifact!.sealedSchema).toBe(SEALED_SCHEMA_ANTHROPIC_MESSAGES);
-    }
+describe("thinking artifact normalization", () => {
+  it("rejects encrypted artifacts without a sealedSchema field", () => {
+    expect(normalizeThinkingArtifact({
+      encryption: "openai",
+      plainReplayText: "plain",
+      sealedPayload: { type: "reasoning" },
+    })).toBeNull();
   });
 
-  it("falls through to OpenAI Responses inference for raw reasoning-item arrays", () => {
-    const items = [{ type: "reasoning", encrypted_content: "..." }];
-    const artifact = inferThinkingArtifact("plain", items);
-    expect(artifact).not.toBeNull();
-    expect(artifact!.encryption).toBe("openai");
-    if (artifact!.encryption !== "none") {
-      expect(artifact!.sealedSchema).toBe(SEALED_SCHEMA_OPENAI_RESPONSES);
-    }
+  it("keeps encrypted artifacts whose provider declares no sealed schema", () => {
+    const artifact = normalizeThinkingArtifact({
+      encryption: "openai",
+      plainReplayText: "plain",
+      sealedPayload: { type: "reasoning" },
+      sealedSchema: null,
+    });
+    expect(artifact).toEqual({
+      encryption: "openai",
+      plainReplayText: "plain",
+      sealedPayload: { type: "reasoning" },
+      sealedSchema: null,
+    });
   });
 });

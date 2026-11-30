@@ -81,7 +81,7 @@ export class ProviderResponse {
 export interface ToolResultOptions {
   content: string;
   /**
-   * 显式错误标志；省略时仅对 legacy `ERROR:` 前缀做一次兼容识别。
+   * 显式错误标志；省略时按内容前缀 `ERROR:` 识别。
    * 运行期错误状态以该字段为准，内容前缀只作文案。
    */
   isError?: boolean;

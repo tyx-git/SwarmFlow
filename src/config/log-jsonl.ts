@@ -1,5 +1,5 @@
 /**
- * W-1：log.jsonl 的格式、追加、重放与一次性迁移。
+ * W-1：log.jsonl 的格式、追加、重放与快照。
  *
  * 运行期写入由 SessionLog 网关调用 appendRecords/writeLogJsonlSnapshot；
  * 读取由 loadLog 统一入口调用 loadLogJsonl。
@@ -19,7 +19,6 @@ import {
   writeSync,
 } from "node:fs";
 import { join } from "node:path";
-import { isDeepStrictEqual } from "node:util";
 
 import { LogIdAllocator } from "../context/entry/id-allocator.js";
 import type { LogEntry } from "../context/entry/types.js";
@@ -31,12 +30,10 @@ import {
   sessionMetaFromSnake,
   type LoadLogResult,
 } from "./log-codec.js";
-import { loadLegacyLog } from "./log-legacy.js";
 import type { LogSessionMeta } from "./session-meta.js";
 
 export const LOG_JSONL_VERSION = 5;
 export const LOG_JSONL_FILENAME = "log.jsonl";
-export const LOG_JSONL_BACKUP_SUFFIX = ".pre-v5.bak";
 
 /** 允许通过 patch 记录更新的闭集字段。 */
 export interface EntryFlags {
@@ -137,11 +134,6 @@ export interface ReadRecordsResult {
   warnings: string[];
   /** 文件尾是否有未换行的半条记录（读取时已忽略）。 */
   repairedTail: boolean;
-}
-
-export interface MigrationResult {
-  migrated: boolean;
-  backupPath?: string;
 }
 
 const ALLOWED_FLAGS = new Set([
@@ -427,17 +419,7 @@ function readFirstLine(dir: string): string {
   }
 }
 
-export function readLogJsonlVersion(dir: string): number | undefined {
-  const line = readFirstLine(dir);
-  try {
-    const parsed = JSON.parse(line) as Record<string, unknown>;
-    return typeof parsed["v"] === "number" ? parsed["v"] : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** 第一行 session 记录；用于迁移/有界读取。 */
+/** 第一行 session 记录；用于有界读取。 */
 function readHeaderRecord(dir: string): SessionRecord {
   const record = parseRecordLine(readFirstLine(dir));
   if (record.op !== "session") {
@@ -451,7 +433,7 @@ export function readLogHeader(dir: string): LogSessionMeta {
   return mergeMetaFromSidecar(dir, sessionMetaFromSnake(readHeaderRecord(dir).session));
 }
 
-/** 列表快路径允许读取上一版的 session 头；运行时加载仍由 readHeaderRecord 严格校验当前版本。 */
+/** 列表快路径只读 session 头；版本不是当前版本即视为无效头。 */
 export function readLogHeaderForList(dir: string): LogSessionMeta {
   const line = readFirstLine(dir);
   let parsed: unknown;
@@ -461,7 +443,7 @@ export function readLogHeaderForList(dir: string): LogSessionMeta {
     throw new Error(`Invalid JSONL header (${error instanceof Error ? error.message : String(error)})`);
   }
   if (!isPlainObject(parsed)
-    || (parsed.v !== 4 && parsed.v !== LOG_JSONL_VERSION)
+    || parsed.v !== LOG_JSONL_VERSION
     || parsed.op !== "session"
     || !isPlainObject(parsed.session)) {
     throw new Error("Invalid JSONL session header");
@@ -552,7 +534,7 @@ export function replayRecords(records: readonly JsonlRecord[]): LoadLogResult {
   return { meta, entries, idAllocator };
 }
 
-/** 加载 log.jsonl；不存在时抛错（迁移由 migrateLogToJsonl 负责）。 */
+/** 加载 log.jsonl；不存在或版本不符时抛错。 */
 export function loadLogJsonl(dir: string): LoadLogResult {
   const result = replayRecords(readRecords(dir).records);
   const meta = mergeMetaFromSidecar(dir, result.meta);
@@ -788,61 +770,6 @@ export function loadModelContext(dir: string): ModelContextLoadResult {
     repairedTail: scan.repairedTail,
     windowStartOffset: scan.windowStartOffset,
   };
-}
-
-/** 一次性把旧 log.json 迁移为 log.jsonl；失败不得破坏旧文件。 */
-export function migrateLogToJsonl(dir: string): MigrationResult {
-  const jsonlPath = join(dir, LOG_JSONL_FILENAME);
-  if (existsSync(jsonlPath)) return { migrated: false };
-
-  const legacyPath = join(dir, "log.json");
-  if (!existsSync(legacyPath)) {
-    throw new Error("migrateLogToJsonl: log.json not found");
-  }
-
-  const old = loadLegacyLog(dir);
-  const now = new Date().toISOString();
-  const records: JsonlRecord[] = [
-    {
-      v: LOG_JSONL_VERSION,
-      op: "session",
-      seq: 1,
-      ts: now,
-      session: { ...buildLogHead(old.meta), version: LOG_JSONL_VERSION },
-    },
-    ...old.entries.map((entry, index): UpsertRecord => ({
-      v: LOG_JSONL_VERSION,
-      op: "upsert",
-      seq: index + 2,
-      ts: now,
-      entries: [entryToSnake(entry)],
-    })),
-  ];
-
-  const tmpPath = `${jsonlPath}.tmp-${process.pid}-${Date.now()}`;
-  try {
-    writeFileSync(tmpPath, records.map((record) => `${serializeRecord(record)}\n`).join(""), "utf-8");
-    const replayed = replayRecords(readRecordsFromFile(tmpPath).records);
-    if (!isDeepStrictEqual(replayed.entries, old.entries)) {
-      throw new Error("migrateLogToJsonl: replay verification failed (entries differ)");
-    }
-    if (
-      replayed.meta.sessionId !== old.meta.sessionId
-      || replayed.meta.turnCount !== old.meta.turnCount
-      || replayed.meta.compactCount !== old.meta.compactCount
-    ) {
-      throw new Error("migrateLogToJsonl: replay verification failed (meta differs)");
-    }
-
-    renameSync(tmpPath, jsonlPath);
-    const backupPath = legacyPath + LOG_JSONL_BACKUP_SUFFIX;
-    if (existsSync(backupPath)) rmSync(backupPath, { force: true });
-    renameSync(legacyPath, backupPath);
-    return { migrated: true, backupPath };
-  } catch (error) {
-    try { rmSync(tmpPath, { force: true }); } catch { /* best effort */ }
-    throw error;
-  }
 }
 
 /** 下一批记录的起始 seq。 */

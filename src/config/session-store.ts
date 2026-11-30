@@ -407,7 +407,7 @@ export class SessionStore {
   }
 
   /**
-   * 扫描所有项目的每个会话的 log.json，汇总 token_update 条目。
+   * 扫描所有项目的每个会话的 meta.json，汇总 tokens 字段。
    * 返回累计输入/输出/缓存/未缓存 token 数 + 会话数。
    * 为用量统计页设计——优雅地容忍损坏/缺失的文件。
    */

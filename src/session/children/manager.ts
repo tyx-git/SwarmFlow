@@ -18,7 +18,6 @@ import { ToolResult } from "../../providers/response.js";
 import type { Session } from "../../session.js";
 import { getAgentRoleLabel } from "../subagent-settings.js";
 import {
-  migrateMessageEnvelope,
   type ArchivedChildRecord,
   type ChildSessionMetaRecord,
   type ChildSessionMode,
@@ -1386,7 +1385,7 @@ export class ChildSessionManager {
           // 无任何传递能向其送达或耗尽（release 前已读但从未耗尽）。
           this.deps.setChildInbox(
             session,
-            record.inbox.map((m) => migrateMessageEnvelope(m as unknown as Record<string, unknown>)),
+            record.inbox,
           );
         }
 

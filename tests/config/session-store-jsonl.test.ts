@@ -76,9 +76,8 @@ describe("SessionStore 读取 JSONL 会话", () => {
       thinkingLevel: "medium",
       tokens: { input: 10, output: 5, cacheRead: 2 },
     }));
-    // 整读日志的旧实现会在这里崩掉；新实现只读 meta。
+    // 统计只读 meta.json，不解析日志内容。
     writeFileSync(join(dir, "log.jsonl"), "{ not json");
-    writeFileSync(join(dir, "log.json"), "also not json");
 
     const stats = store.computeGlobalTokenStats();
     expect(stats).toEqual({

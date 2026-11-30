@@ -116,8 +116,8 @@ import {
   pruneSealed,
   readSealed,
 } from "./config/log-sealed.js";
-import { inferThinkingArtifact, normalizeThinkingArtifact } from "./thinking/artifact.js";
-import { type GlobalTuiPreferences } from "./config/settings/legacy-preferences.js";
+import { normalizeThinkingArtifact } from "./thinking/artifact.js";
+import { type GlobalTuiPreferences } from "./config/settings/tui-preferences.js";
 import { type LogSessionMeta } from "./config/session-meta.js";
 import { saveSessionSidecars } from "./config/log-serialization.js";
 import {
@@ -125,7 +125,6 @@ import {
   LOG_JSONL_VERSION,
   appendRecords,
   loadLogJsonl,
-  migrateLogToJsonl,
   readLastSeq,
   recordHasCompactMarker,
   writeLogJsonlSnapshot,
@@ -420,7 +419,6 @@ export class Session implements SessionLike {
   private _persistenceStripIds = new Set<string>();
   private _presentationArchiveIds: Set<string> | undefined;
   private _presentationArchiveCount = -1;
-  private _needsPersistenceNormalization = false;
   private _persistenceDirty = false;
   private _persistenceFailure: string | null = null;
   private _turnIndexDirty = false;
@@ -1219,11 +1217,6 @@ export class Session implements SessionLike {
 
   /**
    * 供 TUI / GUI 投递消息的公开封装。
-   * 保留原有的 (source, content) 签名，兼容外部调用方。
-   */
-  /**
-   * 供 TUI / GUI 投递消息的公开封装。
-   * 保留原有的 (source, content) 签名，兼容外部调用方。
    */
   deliverMessage(source: "user" | "system", content: string): DeliverMessageResult {
     return deliverMessage(this, source, content);
@@ -1564,7 +1557,7 @@ export class Session implements SessionLike {
   }
 
   /**
-   * 向后兼容的别名。
+   * requestTurnInterrupt 的别名。
    */
   cancelCurrentTurn(): void {
     this.requestTurnInterrupt();
@@ -2773,8 +2766,6 @@ export class Session implements SessionLike {
     _idAllocator: LogIdAllocator,
     opts?: { bounded?: boolean },
   ): PreparedSessionRestore {
-    // 旧文件没有 policy 标记：下一次保存做一次快照归一化，应用 M0/M1。
-    this._needsPersistenceNormalization = meta.persistencePolicy !== 3;
     return prepareRestoreFromLog(this, meta, entries, _idAllocator, opts);
   }
 
@@ -2927,8 +2918,7 @@ export class Session implements SessionLike {
     const state = meta["reasoningState"];
     if (state !== undefined && !isSealedRef(state)) {
       // 外置后投影无法再从 reasoningState 反推 artifact，必须在写入前物化。
-      const artifact = normalizeThinkingArtifact(meta["thinkingArtifact"])
-        ?? inferThinkingArtifact(prepared.content, state);
+      const artifact = normalizeThinkingArtifact(meta["thinkingArtifact"]);
       if (artifact) meta["thinkingArtifact"] = artifact;
       const ref = maybeExternalizeReasoning(dir, prepared.id, state);
       if (ref) meta["reasoningState"] = ref;
@@ -2969,7 +2959,7 @@ export class Session implements SessionLike {
   }
 
   /**
-   * 运行期持久化：log.jsonl 追加增量；首次保存写快照；legacy 先迁移。
+   * 运行期持久化：log.jsonl 追加增量；尚无日志时写首份快照。
    * 返回 false 表示没有完成全部辅助持久化步骤。
    */
   persistToDisk(): boolean {
@@ -3022,7 +3012,6 @@ export class Session implements SessionLike {
         this._persistenceFailure = ok
           ? null
           : this._persistenceFailure ?? `snapshot auxiliary persistence failed (index=${indexOk}, sidecars=${sidecarsOk}, sealed=${sealedOk})`;
-        this._needsPersistenceNormalization = false;
         return ok;
       } catch (error) {
         this._persistenceDirty = true;
@@ -3032,13 +3021,8 @@ export class Session implements SessionLike {
     };
 
     try {
-      if (!existsSync(jsonlPath)) {
-        // 新会话：一次写入 header + 全部条目；之后只追加。
-        if (!existsSync(join(dir, "log.json"))) return writeSnapshot();
-        migrateLogToJsonl(dir);
-      }
-      // 旧 JSONL/legacy 会话：首次保存重写一次，应用 M0/M1。
-      if (this._needsPersistenceNormalization) return writeSnapshot();
+      // 首次保存一次写入 header + 全部条目；之后只追加。
+      if (!existsSync(jsonlPath)) return writeSnapshot();
     } catch (error) {
       this._persistenceDirty = true;
       this._persistenceFailure = error instanceof Error ? error.message : String(error);
@@ -3097,7 +3081,6 @@ export class Session implements SessionLike {
     this._persistenceFailure = ok
       ? null
       : this._persistenceFailure ?? `incremental auxiliary persistence failed (index=${indexOk}, sidecars=${sidecarsOk}, sealed=${sealedOk})`;
-    this._needsPersistenceNormalization = false;
     return ok;
   }
 

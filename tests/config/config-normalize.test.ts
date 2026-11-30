@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { formatDisplayModelName, formatScopedModelName, normalizeModelId } from "../../src/config/model-naming.js";
-import { getContextLength, getMultimodalSupport, getWebSearchSupport, getThinkingLevels, getModelMaxOutputTokens, getExtendedCacheSupport } from "../../src/config/model-capabilities.js";
+import { getContextLength, getMultimodalSupport, getWebSearchSupport, getThinkingLevels } from "../../src/config/model-capabilities.js";
 
 describe("model identifiers and user supplied capabilities", () => {
   it("normalizes and formats provider scoped identifiers", () => {
@@ -13,8 +13,6 @@ describe("model identifiers and user supplied capabilities", () => {
   it("does not infer model capabilities from a packaged catalog", () => {
     expect(getContextLength("openai/gpt-5.4")).toBe(0);
     expect(getMultimodalSupport("openai/gpt-5.4")).toBe(false);
-    expect(getModelMaxOutputTokens("gpt-5.4")).toBeUndefined();
-    expect(getExtendedCacheSupport("gpt-5.4")).toBe(false);
   });
 
   it("honors explicit per-model capability overrides", () => {

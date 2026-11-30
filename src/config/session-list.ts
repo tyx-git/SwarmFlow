@@ -1,7 +1,7 @@
 /**
  * 会话列表的单一权威实现。
  *
- * 顺序：meta.json → log.jsonl header → legacy log.json header。
+ * 顺序：meta.json → log.jsonl header。
  * 体积只统计已知类别，不递归 artifacts/。SessionStore 与 resume 都委托这里。
  */
 
@@ -9,7 +9,6 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { readLogHeaderForList } from "./log-jsonl.js";
-import { readLegacyLogHeader } from "./log-legacy.js";
 import { looksLikeSessionId } from "./storage-layout.js";
 import { toLocalIsoFromUtc } from "./timestamps.js";
 
@@ -28,10 +27,6 @@ export interface SessionInfo {
 /** 列表体积只统计这些已知文件与目录；`artifacts/` 随文件数线性增长，不参与。 */
 const KNOWN_SIZE_FILES: ReadonlySet<string> = new Set([
   "log.jsonl",
-  "log.json",
-  "log.json.pre-v4.bak",
-  "log.json.pre-v5.bak",
-  "log.jsonl.pre-compact-v1.bak",
   "log.index.jsonl",
   "meta.json",
 ]);
@@ -127,30 +122,6 @@ export function listSessionsInProject(projectDir: string): SessionInfo[] {
           sizeBytes: sessionDirSize(d),
         });
       } catch { /* ignore corrupt header */ }
-      continue;
-    }
-
-    // 回退到 legacy log.json
-    const logFile = join(d, "log.json");
-    if (!existsSync(logFile)) continue;
-    try {
-      const raw = readLegacyLogHeader(d);
-      const createdUtc = (raw["created_at"] as string) ?? "";
-      const created = toLocalIsoFromUtc(createdUtc) || createdUtc;
-      const lastActiveUtc = (raw["updated_at"] as string) ?? createdUtc;
-      const lastActiveAt = toLocalIsoFromUtc(lastActiveUtc) || lastActiveUtc;
-      const summary = (raw["summary"] as string) ?? "";
-      const title = typeof raw["title"] === "string" && raw["title"].length > 0 ? raw["title"] : undefined;
-      const turns = (raw["turn_count"] as number) ?? 0;
-      if (turns === 0) continue;
-      if (raw.archived) continue;
-      const sizeBytes = sessionDirSize(d);
-      const sessionId = typeof raw["session_id"] === "string" && raw["session_id"].length > 0
-        ? raw["session_id"]
-        : name;
-      sessions.push({ sessionId, path: d, created, lastActiveAt, summary, title, turns, sizeBytes });
-    } catch {
-      continue;
     }
   }
 

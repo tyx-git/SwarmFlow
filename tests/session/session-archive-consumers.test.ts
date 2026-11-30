@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createPatch } from "diff";
 
-import { writeArchiveEnvelopeForMigration } from "../../src/config/archive.js";
+import { writeGzipJsonlEnvelopeAtomicSync } from "../../src/config/gzip-json.js";
 
 import { ToolResult } from "../../src/providers/response.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
@@ -72,7 +72,9 @@ function writeFutureArchiveAndStrip(
     }];
   });
   const checkpointId = fileName.replace(/^window-/, "").replace(/\.jsonl\.gz$/, "");
-  writeArchiveEnvelopeForMigration(sessionDir, checkpointId, fileName, payload, {
+  const archivePath = join(sessionDir, "archive");
+  mkdirSync(archivePath, { recursive: true });
+  writeGzipJsonlEnvelopeAtomicSync(join(archivePath, fileName), checkpointId, payload, {
     turns,
     mutations,
     entryIds: payload.map((entry) => entry.id),

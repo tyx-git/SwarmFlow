@@ -47,7 +47,7 @@ export interface ResolvedPaths {
   /** 项目 .mcp.json 路径（workspace 层） */
   projectMcpConfigPath: string | null;
 
-  // 旧版兼容（cli.ts 模板加载使用）
+  // workspace 层的模板/技能路径（cli.ts 与 TUI 启动使用）
   projectTemplatesPath: string | null;
   projectSkillsPath: string | null;
 }
@@ -85,7 +85,7 @@ export function resolveAssetPaths(opts?: {
     bundled: null as string | null, // set by caller from getBundledAssetsDir()
   };
 
-  // --- 模板（旧版：CLI 标志 > global > cwd）---
+  // --- 模板（CLI 标志 > global > cwd）---
   let templatesPath: string | null = null;
   if (opts?.templatesFlag) {
     templatesPath = isDir(opts.templatesFlag) ? opts.templatesFlag : null;
@@ -144,7 +144,7 @@ export function resolveAssetPaths(opts?: {
   const mcpPath = join(projectPath, ".mcp.json");
   const projectMcpConfigPath = existsSync(mcpPath) ? mcpPath : null;
 
-  // 旧版兼容字段
+  // workspace 层的模板/技能路径
   const projectTemplatesPath = isDir(workspaceTemplates) ? workspaceTemplates : null;
   const projectSkillsPath = isDir(workspaceSkills) ? workspaceSkills : null;
 

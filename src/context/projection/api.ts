@@ -8,7 +8,7 @@ import type { LogEntry } from "../entry/types.js";
 
 import { mergeConsecutiveSameRole } from "../message-merging.js";
 import { buildActiveContextView, flattenActiveContextEntries } from "../active-context.js";
-import { inferThinkingArtifact, normalizeThinkingArtifact } from "../../thinking/artifact.js";
+import { normalizeThinkingArtifact } from "../../thinking/artifact.js";
 
 // ------------------------------------------------------------------
 // API 投影
@@ -27,8 +27,6 @@ export interface ApiProjectionOptions {
    * 如果未提供，则使用 system_prompt 日志条目的内容作为回退。
    */
   systemPrompt?: string;
-  /** 旧版重要日志注入支持。运行时不再使用。 */
-  importantLog?: string;
   /**
    * 将 image_ref 路径解析为 base64 数据供 API 使用。
    * 如果未提供，image_ref 块按原样传递。
@@ -216,15 +214,6 @@ export function projectToApiMessages(
     }
   }
 
-  const importantLog = options?.importantLog?.trim();
-  if (importantLog) {
-    injectLabeledUserContext(
-      messages,
-      "[IMPORTANT LOG]\nThe following is your persistent engineering notebook:\n\n",
-      importantLog,
-    );
-  }
-
   let projected = messages;
 
   if (options?.enforceToolCallProtocol) {
@@ -339,7 +328,7 @@ function buildAssistantMessage(
     const reasoningState = resolvedState === null ? undefined : resolvedState;
     const artifact = normalizeThinkingArtifact(
       (reasoning.meta as Record<string, unknown>)["thinkingArtifact"],
-    ) ?? inferThinkingArtifact(reasoning.content, reasoningState);
+    );
     if (artifact) {
       msg.reasoning_content = artifact.plainReplayText;
       msg._thinking_artifact = artifact;
@@ -403,33 +392,6 @@ function buildAssistantMessage(
   }
 
   return msg;
-}
-
-/** 将带标签的用户上下文注入到消息列表中 */
-function injectLabeledUserContext(
-  messages: InternalMessage[],
-  header: string,
-  content: string,
-): void {
-  const fullContent = header + content;
-
-  // 查找系统提示词之后的位置
-  let insertIdx = 0;
-  while (insertIdx < messages.length && messages[insertIdx].role === "system") {
-    insertIdx++;
-  }
-
-  if (insertIdx < messages.length && messages[insertIdx].role === "user") {
-    // 合并到第一条用户消息
-    const first = messages[insertIdx];
-    messages[insertIdx] = {
-      ...first,
-      content: mergeMessageContent(fullContent, first.content, { ensureUserBoundary: true }),
-    };
-  } else {
-    // 插入独立的用户消息
-    messages.splice(insertIdx, 0, { role: "user", content: fullContent });
-  }
 }
 
 /** 合并消息内容（处理字符串和数组格式） */

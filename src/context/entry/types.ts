@@ -72,8 +72,7 @@ export interface LogEntry {
 
   /**
    * 用户可见的输入索引（从 1 开始，每次真实用户输入时递增）。
-   * 此字段在运行时迁移期间仍命名为 turnIndex；
-   * 语义上不再是工作生命周期 ID。
+   * 字段名沿用 turnIndex；语义上不是工作生命周期 ID。
    */
   turnIndex: number;
 

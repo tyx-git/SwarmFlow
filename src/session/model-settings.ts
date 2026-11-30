@@ -7,7 +7,7 @@
 
 import type { Agent } from "../agents/agent.js";
 import type { Config } from "../config/loader.js";
-import { createGlobalTuiPreferences, type GlobalTuiPreferences } from "../config/settings/legacy-preferences.js";
+import { createGlobalTuiPreferences, type GlobalTuiPreferences } from "../config/settings/tui-preferences.js";
 import type { SwarmflowSettings } from "../config/settings/types.js";
 import type { PersistedModelSelection } from "../models/selection.js";
 import type { PermissionAdvisor, PermissionMode } from "../permissions/index.js";

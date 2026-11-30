@@ -195,7 +195,7 @@ export interface UsagePollerEvents {
 export type UsageFetchFn = (token: string) => Promise<UsageSnapshot>;
 
 export interface UsagePollerOptions {
-  /** 快照生产器。为向后兼容默认使用 Codex 获取。 */
+  /** 快照生产器。默认使用 Codex 获取。 */
   fetchFn?: UsageFetchFn;
   /** 轮询间隔，单位毫秒。默认 60s。 */
   intervalMs?: number;
@@ -218,16 +218,10 @@ export class UsagePoller extends EventEmitter {
   private _intervalMs: number;
   private _fetchFn: UsageFetchFn;
 
-  constructor(opts: UsagePollerOptions | number = {}) {
+  constructor(opts: UsagePollerOptions = {}) {
     super();
-    // 向后兼容：构造函数过去只接受 intervalMs 数字。
-    if (typeof opts === "number") {
-      this._intervalMs = opts;
-      this._fetchFn = fetchCodexUsage;
-    } else {
-      this._intervalMs = opts.intervalMs ?? DEFAULT_POLL_INTERVAL_MS;
-      this._fetchFn = opts.fetchFn ?? fetchCodexUsage;
-    }
+    this._intervalMs = opts.intervalMs ?? DEFAULT_POLL_INTERVAL_MS;
+    this._fetchFn = opts.fetchFn ?? fetchCodexUsage;
   }
 
   get snapshot(): UsageSnapshot | null {

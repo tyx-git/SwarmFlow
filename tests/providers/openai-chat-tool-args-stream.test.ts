@@ -113,7 +113,7 @@ describe("OpenAIChatProvider streamed tool arguments", () => {
     });
   });
 
-  it("parses cumulative tool argument chunks in auto mode", async () => {
+  it("parses cumulative tool argument chunks", async () => {
     const call = await runStreamToolCall([
       "{\"path\":\"report.md\"",
       "{\"path\":\"report.md\",\"content\":\"hello\"}",
@@ -125,7 +125,7 @@ describe("OpenAIChatProvider streamed tool arguments", () => {
     });
   });
 
-  it("parses mixed incremental + cumulative chunks in auto mode", async () => {
+  it("parses mixed incremental + cumulative chunks", async () => {
     const call = await runStreamToolCall([
       "{\"path\":\"report.md\",",
       "\"content\":\"he\"",

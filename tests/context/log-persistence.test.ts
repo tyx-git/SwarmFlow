@@ -7,7 +7,8 @@ import { mkdirSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
-import { saveLog, loadLog } from "../../src/config/log-serialization.js";
+import { loadLog } from "../../src/config/log-serialization.js";
+import { saveLog } from "../helpers/log-fixture.js";
 import { validateAndRepairLog } from "../../src/config/log-repair.js";
 import { archiveWindow, loadArchive, restoreArchiveToEntries } from "../../src/config/archive.js";
 import { SessionLog } from "../../src/session/log.js";
@@ -143,15 +144,6 @@ describe("saveLog + loadLog", () => {
     expect(loaded.idAllocator.next("user_message")).toBe("user-006");
     expect(loaded.idAllocator.next("tool_call")).toBe("tc-013");
     expect(loaded.idAllocator.next("system_prompt")).toBe("sys-002");
-  });
-
-  it("detects duplicate entry IDs", () => {
-    const entries = [
-      createSystemPrompt("sys-001", "prompt"),
-      createUserMessage("sys-001", 1, "dup", "dup", "c1"), // duplicate!
-    ];
-    saveLog(testDir, sampleMeta(), entries);
-    expect(() => loadLog(testDir)).toThrow("Duplicate entry ID");
   });
 });
 

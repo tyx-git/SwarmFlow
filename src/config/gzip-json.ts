@@ -23,7 +23,7 @@ export function writeGzipJsonAtomic(file: string, value: unknown): void {
   }
 }
 
-/** 通用 JSONL writer，仅用于非归档数据与迁移输入。 */
+/** 通用 gzip JSONL writer（测试夹具与非归档数据）。 */
 export function writeGzipJsonlAtomic(file: string, values: readonly unknown[]): void {
   const tmp = `${file}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   try {
@@ -106,7 +106,7 @@ export async function writeGzipJsonlEnvelopeAtomic<TEntry, TIndex>(
   }
 }
 
-/** 迁移 CLI 读取旧归档后同步落盘，不参与会话运行时归档。 */
+/** 归档信封的原子写入器（显式 prune 与测试夹具）。 */
 export function writeGzipJsonlEnvelopeAtomicSync<TEntry, TIndex>(
   file: string,
   checkpointId: string,
@@ -245,7 +245,7 @@ export async function readGzipJsonlEnvelopeIndexAsync<TIndex>(file: string): Pro
   return { checkpointId, index };
 }
 
-/** 仅供迁移/prune等同步工具使用；运行时索引读取必须使用异步流式版本。 */
+/** 同步索引读取，供 prune 等同步工具使用；运行时读取用异步流式版本。 */
 export function readGzipJsonlEnvelopeIndexSync<TIndex>(file: string): {
   checkpointId: string;
   index: TIndex;

@@ -19,7 +19,7 @@ import type { Agent } from "../agents/agent.js";
 import type { MCPClientManager, McpServerStatus } from "../clients/mcp/manager.js";
 import type { Config } from "../config/loader.js";
 import type { SessionStore } from "../config/session-store.js";
-import type { GlobalTuiPreferences } from "../config/settings/legacy-preferences.js";
+import type { GlobalTuiPreferences } from "../config/settings/tui-preferences.js";
 import type { HookRuntime } from "../hooks/index.js";
 import type { PersistedModelSelection } from "../models/selection.js";
 import type { PermissionMode } from "../permissions/types.js";

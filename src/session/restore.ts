@@ -16,7 +16,6 @@ import type { ChildSessionManager } from "./children/manager.js";
 import type { PreparedChildRestore } from "./children/types.js";
 import { parseRestoredState, type RestoredSessionState } from "./log-surgery.js";
 import {
-  migrateMessageEnvelope,
   type ArchivedChildRecord,
   type ChildSessionLifecycle,
   type ChildSessionMetaRecord,
@@ -131,7 +130,7 @@ export function prepareRestoreFromLog(host: RestoreHost,
   const children = host._childSessionManagerInstance.prepareChildRestores(allChildMeta, warnings);
 
   // 从 meta 恢复根收件箱
-  const rootInbox = (meta.inbox ?? []).map((raw) => migrateMessageEnvelope(raw as unknown as Record<string, unknown>));
+  const rootInbox = meta.inbox ?? [];
 
   return { rootState, children, rootInbox, warnings };
 }

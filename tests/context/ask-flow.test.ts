@@ -11,7 +11,7 @@ import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";
 import { createToolCall } from "../../src/context/entry/factories.js";
 import { SessionLog } from "../../src/session/log.js";
 import { SessionStore } from "../../src/config/session-store.js";
-import { saveLog } from "../../src/config/log-serialization.js";
+import { saveLog } from "../helpers/log-fixture.js";
 import { createLogSessionMeta } from "../../src/config/session-meta.js";
 import { asyncRunToolLoop } from "../../src/agents/tool-loop/run.js";
 import { HookRuntime } from "../../src/hooks/dispatcher.js";
@@ -394,7 +394,7 @@ describe("P3 tool-loop ask propagation", () => {
 });
 
 describe("P3 log-native session listing", () => {
-  it("formats log.json UTC timestamps into local time for session listing", () => {
+  it("formats log.jsonl UTC timestamps into local time for session listing", () => {
     const baseDir = makeTempDir("swarmflow-p3-store-list-local-");
     const projectPath = makeTempDir("swarmflow-p3-project-list-local-");
     try {

@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { createLogSessionMeta } from "../../src/config/session-meta.js";
-import { loadLog, saveLog } from "../../src/config/log-serialization.js";
+import { loadLog } from "../../src/config/log-serialization.js";
+import { saveLog } from "../helpers/log-fixture.js";
 import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";
 import { childPromptCacheKey } from "../../src/session/children/formatting.js";
 import { forkSessionDirectory } from "../../src/server/session-fork.js";
@@ -15,6 +16,12 @@ import { makeScriptedSession } from "../helpers/session-harness.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
+}
+
+/** 读 log.jsonl 首行的 session 记录。 */
+function readPersistedSession(dir: string): Record<string, unknown> {
+  const first = readFileSync(join(dir, "log.jsonl"), "utf-8").split("\n")[0]!;
+  return (JSON.parse(first) as { session: Record<string, unknown> }).session;
 }
 
 function chatConfig(): ModelConfig {
@@ -35,7 +42,7 @@ function chatConfig(): ModelConfig {
 }
 
 describe("prompt cache affinity key", () => {
-  it("persists the key in log.json and reads it back", () => {
+  it("persists the key in log.jsonl and reads it back", () => {
     const dir = makeTempDir("swarmflow-affinity-log-");
     try {
       saveLog(
@@ -47,8 +54,7 @@ describe("prompt cache affinity key", () => {
         [],
       );
 
-      const raw = JSON.parse(readFileSync(join(dir, "log.json"), "utf-8"));
-      expect(raw.prompt_cache_affinity_key).toBe("affinity-1");
+      expect(readPersistedSession(dir)["prompt_cache_affinity_key"]).toBe("affinity-1");
       expect(loadLog(dir).meta.promptCacheAffinityKey).toBe("affinity-1");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -99,14 +105,13 @@ describe("prompt cache affinity key", () => {
 
       // 默认路由隔离：适合长期并行开发。
       const isolated = forkSessionDirectory(dir);
-      const isolatedLog = JSON.parse(readFileSync(join(isolated.sessionDir, "log.json"), "utf-8"));
-      expect(isolatedLog.prompt_cache_affinity_key).toBeTruthy();
-      expect(isolatedLog.prompt_cache_affinity_key).not.toBe("parent-key");
+      const isolatedKey = readPersistedSession(isolated.sessionDir)["prompt_cache_affinity_key"];
+      expect(isolatedKey).toBeTruthy();
+      expect(isolatedKey).not.toBe("parent-key");
 
       // 显式继承：适合轻量级探索/短期实验。
       const inherited = forkSessionDirectory(dir, { inheritPromptCacheKey: true });
-      const inheritedLog = JSON.parse(readFileSync(join(inherited.sessionDir, "log.json"), "utf-8"));
-      expect(inheritedLog.prompt_cache_affinity_key).toBe("parent-key");
+      expect(readPersistedSession(inherited.sessionDir)["prompt_cache_affinity_key"]).toBe("parent-key");
     } finally {
       rmSync(parent, { recursive: true, force: true });
     }

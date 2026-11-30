@@ -1,16 +1,9 @@
 /** 会话生命周期命令：/new /compact /ps /rename /fork /reload。 */
 
-import {
-  cpSync,
-  existsSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { randomSessionId } from "../../config/storage-layout.js";
-
+import { forkSessionDirectory } from "../../server/session-fork.js";
 import { applySessionRestore } from "../../session/resume.js";
 import type { Session } from "../../session.js";
 
@@ -185,53 +178,21 @@ export async function cmdFork(ctx: CommandContext): Promise<void> {
   // 保存当前状态，以便在克隆之前将最新的日志/元数据复制到磁盘。
   ctx.autoSave();
 
-  // 空会话不记录日志。（当turnCount === 0时，saveLog跳过）。
-  if (!existsSync(join(sourceDir, "log.json"))) {
+  // 空会话不记录日志。
+  if (!existsSync(join(sourceDir, "log.jsonl"))) {
     hint("Cannot fork an empty session.");
     return;
   }
 
   const origSessionId = basename(sourceDir);
-  const newSessionId = randomSessionId();
-  const newDir = join(store.projectDir, newSessionId);
-
+  let forked;
   try {
-    cpSync(sourceDir, newDir, { recursive: true });
+    forked = forkSessionDirectory(sourceDir);
   } catch (e) {
-    try { rmSync(newDir, { recursive: true, force: true }); } catch { /* 的最优 */ }
     ctx.showMessage(`Fork failed: ${e instanceof Error ? e.message : String(e)}`);
     return;
   }
-
-  // 补丁新的meta。Json + log。json：新的ID，新的时间戳，分支标题。
-  try {
-    const nowIso = new Date().toISOString();
-    const metaPath = join(newDir, "meta.json");
-    const meta = JSON.parse(readFileSync(metaPath, "utf-8"));
-    const origTitleSrc = (typeof meta.title === "string" && meta.title.length > 0)
-      ? meta.title
-      : (typeof meta.summary === "string" ? meta.summary : "");
-    const branchTitle = origTitleSrc.startsWith("(branch) ")
-      ? origTitleSrc
-      : `(branch) ${origTitleSrc}`.trim();
-    meta.session_id = newSessionId;
-    meta.created_at = nowIso;
-    meta.last_active_at = nowIso;
-    meta.title = branchTitle;
-    writeFileSync(metaPath, JSON.stringify(meta, null, 2));
-
-    const logPath = join(newDir, "log.json");
-    const logData = JSON.parse(readFileSync(logPath, "utf-8"));
-    logData.session_id = newSessionId;
-    logData.created_at = nowIso;
-    logData.updated_at = nowIso;
-    logData.title = branchTitle;
-    writeFileSync(logPath, JSON.stringify(logData, null, 2));
-  } catch (e) {
-    try { rmSync(newDir, { recursive: true, force: true }); } catch { /* 的最优 */ }
-    ctx.showMessage(`Fork failed: ${e instanceof Error ? e.message : String(e)}`);
-    return;
-  }
+  const newDir = forked.sessionDir;
 
   ctx.resetUiState();
 

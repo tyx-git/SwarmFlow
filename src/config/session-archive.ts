@@ -24,9 +24,9 @@ import { acquireSessionLock, releaseSessionLock } from "./session-lock.js";
 
 export const COLD_ARCHIVE_DIR = "archived_sessions";
 
-/** 活动日志的候选名；legacy 会话只有 log.json。 */
-const ACTIVE_LOG_FILES = ["log.jsonl", "log.json"] as const;
-export type ActiveLogName = (typeof ACTIVE_LOG_FILES)[number];
+/** 活动日志文件名。 */
+const ACTIVE_LOG_NAME = "log.jsonl" as const;
+export type ActiveLogName = typeof ACTIVE_LOG_NAME;
 
 export interface ColdArchiveMove {
   from: string;
@@ -51,10 +51,7 @@ function isDirectory(path: string): boolean {
 }
 
 function findActiveLog(dir: string): ActiveLogName | undefined {
-  for (const name of ACTIVE_LOG_FILES) {
-    if (existsSync(join(dir, name))) return name;
-  }
-  return undefined;
+  return existsSync(join(dir, ACTIVE_LOG_NAME)) ? ACTIVE_LOG_NAME : undefined;
 }
 
 /** 写/清 meta.json 的 archived 标志；保留其余字段。 */
@@ -164,18 +161,15 @@ export function restoreSessionDir(archiveDir: string): ColdRestoreMove {
 
 /** 解压活动日志；明文与 .gz 并存时以明文为准（上次归档在中途崩溃）。 */
 function expandActiveLog(dir: string): ActiveLogName {
-  for (const name of ACTIVE_LOG_FILES) {
-    const gzPath = join(dir, `${name}.gz`);
-    if (!existsSync(gzPath)) continue;
-    const plainPath = join(dir, name);
-    if (!existsSync(plainPath)) {
-      const buf = gunzipSync(readFileSync(gzPath));
-      const tmp = `${plainPath}.tmp-${process.pid}`;
-      writeFileSync(tmp, buf);
-      renameSync(tmp, plainPath);
-    }
-    rmSync(gzPath, { force: true });
-    return name;
+  const gzPath = join(dir, `${ACTIVE_LOG_NAME}.gz`);
+  if (!existsSync(gzPath)) throw new Error(`归档缺少压缩日志：${dir}`);
+  const plainPath = join(dir, ACTIVE_LOG_NAME);
+  if (!existsSync(plainPath)) {
+    const buf = gunzipSync(readFileSync(gzPath));
+    const tmp = `${plainPath}.tmp-${process.pid}`;
+    writeFileSync(tmp, buf);
+    renameSync(tmp, plainPath);
   }
-  throw new Error(`归档缺少压缩日志：${dir}`);
+  rmSync(gzPath, { force: true });
+  return ACTIVE_LOG_NAME;
 }

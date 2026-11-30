@@ -1,15 +1,12 @@
 /**
- * 旧版全局 TUI 偏好设置（迁移期间保留）。
+ * 全局 TUI 偏好。
+ *
+ * 运行时偏好 DTO：TUI 启动时经 session RPC 读取，
+ * 模型选择命令也用它把当前选择与交互偏好同步回界面。
  */
 
-// ------------------------------------------------------------------
-// 旧版偏好设置类型（迁移期间临时保留）
-// ------------------------------------------------------------------
-
-/** 旧版全局 TUI 偏好设置（已弃用，保留用于迁移） */
+/** 全局 TUI 偏好设置 */
 export interface GlobalTuiPreferences {
-  /** 版本号 */
-  version: number;
   /** 模型配置名称 */
   modelConfigName?: string;
   /** 模型提供商 */
@@ -24,10 +21,6 @@ export interface GlobalTuiPreferences {
   accentColor?: string;
   /** 禁用的技能列表 */
   disabledSkills?: string[];
-  /** 主会话上下文预算百分比（1-100）。默认 100 */
-  contextBudgetPercent?: number;
-  /** 是否在侧边栏显示 Codex 使用量卡片。默认 true */
-  showCodexUsage?: boolean;
   /** 权限模式偏好。默认 "reversible" */
   permissionMode?: string;
 }
@@ -37,11 +30,6 @@ export function createGlobalTuiPreferences(
   partial?: Partial<GlobalTuiPreferences>,
 ): GlobalTuiPreferences {
   return {
-    version: 1,
-    modelConfigName: undefined,
-    modelProvider: undefined,
-    modelSelectionKey: undefined,
-    modelId: undefined,
     thinkingLevel: "",
     ...partial,
   };

@@ -8,7 +8,8 @@ import { countTokens as gptCountTokens, encode as gptEncode } from "gpt-tokenize
 import { Session } from "../../src/session.js";
 import { SessionStore } from "../../src/config/session-store.js";
 import { createLogSessionMeta } from "../../src/config/session-meta.js";
-import { loadLog, saveLog } from "../../src/config/log-serialization.js";
+import { loadLog } from "../../src/config/log-serialization.js";
+import { saveLog } from "../helpers/log-fixture.js";
 import { projectToApiMessages } from "../../src/context/projection/api.js";
 import { projectToTuiEntries } from "../../src/context/projection/tui.js";
 import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";

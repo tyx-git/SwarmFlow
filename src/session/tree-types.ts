@@ -122,33 +122,6 @@ export interface MessageEnvelope {
   contextId?: string;
 }
 
-/**
- * @deprecated 使用 MessageEnvelope。迁移期间保留作为别名。
- */
-export type AgentMessage = MessageEnvelope;
-
-/** 将持久化的消息（旧的 AgentMessage 或新的信封）迁移到 MessageEnvelope。 */
-export function migrateMessageEnvelope(raw: Record<string, unknown>): MessageEnvelope {
-  // 已经是新格式 — 直接通过
-  if (raw.type && typeof raw.type === "string" &&
-    ["user_input", "peer_message", "system_notice"].includes(raw.type as string)) {
-    return raw as unknown as MessageEnvelope;
-  }
-  // 旧格式：{ from, to, content, timestamp }
-  const from = (raw.from as string) ?? "system";
-  let type: MessageType = "system_notice";
-  if (from === "user") type = "user_input";
-  else if (from === "queen") type = "user_input";
-  else if (from === "system") type = "system_notice";
-  else type = "peer_message"; // agent 名称
-  return {
-    type,
-    sender: from,
-    content: (raw.content as string) ?? "",
-    timestamp: (raw.timestamp as number) ?? 0,
-  };
-}
-
 /** 为已归档的子会话保留的记录（Session 实例已释放）。 */
 export interface ArchivedChildRecord {
   id: string;

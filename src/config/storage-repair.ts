@@ -83,7 +83,6 @@ export function fixStorage(baseDir?: string): FixStorageResult {
       result.sessionsChecked++;
 
       const metaFile = join(sessionDir, "meta.json");
-      const logFile = join(sessionDir, "log.json");
       const jsonlFile = join(sessionDir, "log.jsonl");
 
       if (!existsSync(metaFile)) {
@@ -108,30 +107,8 @@ export function fixStorage(baseDir?: string): FixStorageResult {
           } catch {
             result.warnings.push(`Could not parse log.jsonl for ${projectName}/${sessionName}`);
           }
-        } else if (existsSync(logFile)) {
-          try {
-            const raw = JSON.parse(readFileSync(logFile, "utf-8"));
-            const payload: SessionMetaSummary = {
-              session_id: (raw.session_id as string | undefined) ?? sessionName,
-              created_at: raw.created_at ?? "",
-              last_active_at: raw.updated_at ?? "",
-              summary: raw.summary ?? "",
-              title: raw.title ?? undefined,
-              turn_count: raw.turn_count ?? 0,
-            };
-            const tmp = metaFile + ".tmp";
-            writeFileSync(tmp, JSON.stringify(payload, null, 2));
-            renameSync(tmp, metaFile);
-            result.sessionsFixed++;
-
-            if (payload.last_active_at > latestActiveAt) {
-              latestActiveAt = payload.last_active_at;
-            }
-          } catch {
-            result.warnings.push(`Could not parse log.json for ${projectName}/${sessionName}`);
-          }
         } else {
-          result.warnings.push(`No log.json or meta.json for ${projectName}/${sessionName}`);
+          result.warnings.push(`No log.jsonl or meta.json for ${projectName}/${sessionName}`);
         }
       } else {
         // meta.json 存在——跟踪最新的用于项目级更新

@@ -100,9 +100,12 @@ export function isThinkingArtifact(value: unknown): value is ThinkingArtifact {
   if (encryption === "none") {
     return !("sealedPayload" in raw);
   }
-  // 加密产物要求 sealedPayload 存在（可为 null）。sealedSchema 也应有，
-  // 但兼容早于该字段的旧产物。
-  return "sealedPayload" in raw;
+  const sealedSchema = raw["sealedSchema"];
+  return (
+    "sealedPayload" in raw &&
+    (sealedSchema === null ||
+      (typeof sealedSchema === "string" && sealedSchema !== ""))
+  );
 }
 
 export function normalizeThinkingArtifact(value: unknown): ThinkingArtifact | null {
@@ -113,87 +116,11 @@ export function normalizeThinkingArtifact(value: unknown): ThinkingArtifact | nu
   if (encryption === "none") {
     return createThinkingArtifact("none", text);
   }
-  const sealedSchema =
-    typeof raw["sealedSchema"] === "string" && raw["sealedSchema"] !== ""
-      ? (raw["sealedSchema"] as string)
-      : null;
-  return createThinkingArtifact(encryption, text, raw["sealedPayload"], sealedSchema);
-}
-
-// ------------------------------------------------------------------
-// 旧版 reasoning_state 推断
-// ------------------------------------------------------------------
-
-/** OpenAI Responses 原生推理项：`[{type:"reasoning"}, {type:"function_call"}, ...]`。 */
-export function isOpenAIResponsesSealedPayload(value: unknown): boolean {
-  if (!Array.isArray(value) || value.length === 0) return false;
-  return value.some((item) => {
-    if (!item || typeof item !== "object") return false;
-    const type = (item as Record<string, unknown>)["type"];
-    return type === "reasoning" || type === "function_call";
-  });
-}
-
-/** Anthropic Messages 原生思考块：`[{type:"thinking"}, {type:"redacted_thinking"}]`。 */
-export function isAnthropicMessagesSealedPayload(value: unknown): boolean {
-  if (!Array.isArray(value) || value.length === 0) return false;
-  return value.every((item) => {
-    if (!item || typeof item !== "object") return false;
-    const type = (item as Record<string, unknown>)["type"];
-    return type === "thinking" || type === "redacted_thinking";
-  });
-}
-
-/**
- * 从旧版字段（`reasoning_content` + `_reasoning_state`）重建 ThinkingArtifact。
- * 在重新加载 `_thinking_artifact` 追踪功能上线之前保存的会话，
- * 或产物来自仍使用旧字段形状的其他代码路径时使用。
- */
-export function inferThinkingArtifact(
-  plainReplayText: unknown,
-  reasoningState: unknown,
-): ThinkingArtifact | null {
-  const replayText = typeof plainReplayText === "string" ? plainReplayText.trim() : "";
-
-  if (isThinkingArtifact(reasoningState)) {
-    const artifact = normalizeThinkingArtifact(reasoningState);
-    if (artifact) return artifact;
-  }
-
-  if (isOpenAIResponsesSealedPayload(reasoningState)) {
-    return createThinkingArtifact(
-      "openai",
-      replayText,
-      reasoningState,
-      SEALED_SCHEMA_OPENAI_RESPONSES,
-    );
-  }
-
-  if (isAnthropicMessagesSealedPayload(reasoningState)) {
-    return createThinkingArtifact(
-      "anthropic",
-      replayText,
-      reasoningState,
-      SEALED_SCHEMA_ANTHROPIC_MESSAGES,
-    );
-  }
-
-  if (replayText || (reasoningState !== undefined && reasoningState !== null)) {
-    return createThinkingArtifact("none", replayText);
-  }
-
-  return null;
-}
-
-export function resolveMessageThinkingArtifact(
-  message: Record<string, unknown>,
-): ThinkingArtifact | null {
-  const raw = message["_thinking_artifact"];
-  const normalized = normalizeThinkingArtifact(raw);
-  if (normalized) return normalized;
-  return inferThinkingArtifact(
-    message["reasoning_content"],
-    message["_reasoning_state"],
+  return createThinkingArtifact(
+    encryption,
+    text,
+    raw["sealedPayload"],
+    raw["sealedSchema"] as SealedSchema | null,
   );
 }
 

@@ -192,7 +192,6 @@ function toConversationEntry(
   if (entry.type === "agent_result") {
     const fullText = typeof entry.content === "string" ? entry.content : undefined;
     const meta = { ...(entry.meta as Record<string, unknown>) };
-    delete meta.preview; // 旧版仅用于展示的预览；以 display/fullText 为准。
 
     let text = entry.display;
     if (!text && fullText) {

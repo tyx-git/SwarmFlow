@@ -41,7 +41,6 @@ describe("真实 turn 的 JSONL 持久化", () => {
 
       const file = join(dir, LOG_JSONL_FILENAME);
       expect(existsSync(file)).toBe(true);
-      expect(existsSync(join(dir, "log.json"))).toBe(false);
 
       const firstLoaded = loadLog(dir);
       expect(firstLoaded.entries).toEqual(expectedPersisted(h.session.log));

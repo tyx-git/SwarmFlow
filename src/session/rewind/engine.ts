@@ -308,12 +308,6 @@ export class RewindEngine {
   recoverJournalIfNeeded(): boolean {
     const journalPath = this._getRewindJournalPath();
     if (!existsSync(journalPath)) return false;
-    const parsed: unknown = JSON.parse(readFileSync(journalPath, { encoding: "utf-8" }));
-    if (Array.isArray(parsed)) {
-      this._restoreLegacyRewindJournal(parsed);
-      unlinkSync(journalPath);
-      return true;
-    }
     const journal = this._readRewindJournal(journalPath);
     if (journal.state === "preparing") {
       this._deleteRewindJournal(journal);
@@ -326,31 +320,6 @@ export class RewindEngine {
     this._restoreFromRewindJournal(journal);
     this._clearJournalMutationMarks(journal);
     return true;
-  }
-
-  private _restoreLegacyRewindJournal(value: unknown[]): void {
-    const preimages = value.map((item) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) {
-        throw new Error("Legacy rewind journal contains an invalid preimage.");
-      }
-      const image = item as Record<string, unknown>;
-      if (typeof image.path !== "string" || typeof image.existed !== "boolean") {
-        throw new Error("Legacy rewind journal contains an invalid path record.");
-      }
-      if (image.existed && typeof image.content !== "string") {
-        throw new Error(`Legacy rewind journal is missing file content for ${image.path}.`);
-      }
-      return image as { path: string; existed: boolean; content: string | null };
-    });
-
-    for (const image of preimages) {
-      if (image.existed && image.content !== null) {
-        mkdirSync(dirname(image.path), { recursive: true });
-        writeFileSync(image.path, image.content, { encoding: "utf-8" });
-      } else if (!image.existed) {
-        rmSync(image.path, { recursive: true, force: true });
-      }
-    }
   }
 
   /** 调用方确认回退日志已持久化后清理 journal。 */

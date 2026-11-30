@@ -91,7 +91,6 @@ describe("P-14 伴生文件节流", () => {
 
     const storedMeta = readJson(metaFile);
     expect(storedMeta["archived"]).toBe(true);
-    expect(storedMeta["persistence_policy"]).toBe(3);
     expect(storedMeta["last_active_at"]).toBe(meta.updatedAt);
     expect(readJson(projectFile)["last_active_at"]).toBe(meta.updatedAt);
   });
