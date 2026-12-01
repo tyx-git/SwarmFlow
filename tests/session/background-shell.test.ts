@@ -5,10 +5,10 @@ import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { BackgroundShellManager } from "../../src/session/background-shell/manager.js";
-import { SessionStore } from "../../src/config/session-store.js";
+import { SessionStore } from "../../src/storage/session-store.js";
 import { shell } from "../../src/platform/index.js";
-import { Session } from "../../src/session.js";
-import { executeTool } from "../../src/tools/dispatch.js";
+import { Session } from "../../src/session/session.js";
+import { executeTool } from "../../src/tools/runtime/dispatch.js";
 import { ToolResult } from "../../src/providers/response.js";
 
 function makeTempDir(prefix: string): string {
@@ -567,7 +567,7 @@ describe("background shell tools", () => {
     const session = makeSession(root);
     try {
       const sm = (session as any)._shellManager as BackgroundShellManager;
-      const { executeTool } = await import("../../src/tools/dispatch.js");
+      const { executeTool } = await import("../../src/tools/runtime/dispatch.js");
 
       const result = await executeTool("bash", {
         command: `${printCommand("early")}; ${sleepCommand(2)}; ${printCommand("late")}`,

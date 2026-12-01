@@ -8,9 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildDefaultRegistry } from "../../src/commands/registration.js";
-import { writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
-import { writeGzipJsonlEnvelopeAtomicSync } from "../../src/config/gzip-json.js";
-import { createLogSessionMeta, saveSessionMeta, type LogSessionMeta } from "../../src/config/session-meta.js";
+import { writeLogJsonlSnapshot } from "../../src/storage/log-jsonl.js";
+import { writeGzipJsonlEnvelopeAtomicSync } from "../../src/storage/gzip-json.js";
+import { createLogSessionMeta, saveSessionMeta, type LogSessionMeta } from "../../src/storage/session-meta.js";
 import {
   createAssistantText,
   createCompactContext,

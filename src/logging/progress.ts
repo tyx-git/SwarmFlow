@@ -5,7 +5,7 @@
  * 事件包括代理生命周期、工具调用、流式文本、上下文压缩和子代理状态。
  */
 
-import type { RetryKind } from "../network/retry.js";
+import type { RetryKind } from "../lib/index.js";
 
 // ------------------------------------------------------------------
 // 类型定义

@@ -5,14 +5,14 @@
  * 它们是有意与渲染器无关的。
  */
 
-import type { ProgressReporter } from "../logging/progress.js";
-import type { Task } from "../tasks/types.js";
-import type { SessionStore } from "../config/session-store.js";
-import type { LogSessionMeta } from "../config/session-meta.js";
+import type { ProgressReporter } from "../logging/index.js";
+import type { Task } from "../tasks/index.js";
+import type { SessionStore } from "../storage/session-store.js";
+import type { LogSessionMeta } from "../storage/session-meta.js";
 import type {
   PendingAskUi,
   AgentQuestionDecision,
-} from "../ask.js";
+} from "../session/ask.js";
 import type { LogEntry } from "../context/entry/types.js";
 import type { LogIdAllocator } from "../context/entry/id-allocator.js";
 import type { DeliverMessageResult } from "../session/tree-types.js";
@@ -69,7 +69,7 @@ export interface BashRewindEntry {
   conflictReason?: "dir_not_empty" | "dir_deleted" | "backup_missing" | "source_occupied" | "disk_modified" | "target_deleted" | "untracked";
   conflictDetails?: string[];
   /** 用于执行的原始 BashMutationEntry。 */
-  mutation: import("../tools/mutations.js").BashMutationEntry;
+  mutation: import("../tools/runtime/mutations.js").BashMutationEntry;
 }
 
 export interface RewindPlan {
@@ -99,7 +99,7 @@ export type SlashCommand = ActualSlashCommand;
 export type CommandOption = ActualCommandOption;
 export type { CommandContext };
 
-import type { InlineImageInput } from "../session.js";
+import type { InlineImageInput } from "../session/session.js";
 export type { InlineImageInput };
 
 /**

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { capPersistedEntry } from "../../src/config/log-write-policy.js";
+import { capPersistedEntry } from "../../src/storage/log-write-policy.js";
 import { createToolCall } from "../../src/context/entry/factories.js";
 
 const cleanup: string[] = [];

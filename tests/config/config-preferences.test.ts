@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Config } from "../../src/config/loader.js";
 import { loadGlobalSettings, mergeSettings, parseSettingsOverrides, saveSettings } from "../../src/config/settings/io.js";
-import { setDotenvKey, unsetDotenvKey } from "../../src/lifecycle/dotenv.js";
+import { setDotenvKey, unsetDotenvKey } from "../../src/config/dotenv.js";
 
 vi.mock("../../src/auth/openai/token-store.js", () => ({
   hasOAuthTokens: () => true,

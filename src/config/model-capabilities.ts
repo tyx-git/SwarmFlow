@@ -4,7 +4,7 @@
  * 模型能力不从随程序发布的目录推断；用户配置的字段优先。
  */
 
-import type { TransportProtocol } from "../thinking/artifact.js";
+import type { TransportProtocol } from "../providers/artifact.js";
 import { THINKING_LEVEL_LIST } from "./thinking.js";
 
 // ------------------------------------------------------------------

@@ -17,13 +17,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
-import { buildLogHead, entryToSnake } from "../../src/config/log-codec.js";
-import { LOG_JSONL_VERSION } from "../../src/config/log-jsonl.js";
-import { loadLog } from "../../src/config/log-serialization.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
-import { SessionStore } from "../../src/config/session-store.js";
-import { projectSlug } from "../../src/config/storage-layout.js";
-import { acquireSessionLock, releaseSessionLock } from "../../src/config/session-lock.js";
+import { buildLogHead, entryToSnake } from "../../src/storage/log-codec.js";
+import { LOG_JSONL_VERSION } from "../../src/storage/log-jsonl.js";
+import { loadLog } from "../../src/storage/log-serialization.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
+import { SessionStore } from "../../src/storage/session-store.js";
+import { projectSlug } from "../../src/storage/storage-layout.js";
+import { acquireSessionLock, releaseSessionLock } from "../../src/storage/session-lock.js";
 import { createUserMessage } from "../../src/context/entry/factories.js";
 import { findSessionById } from "../../src/session/resume.js";
 

@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ToolResult } from "../../src/providers/response.js";
-import { Session } from "../../src/session.js";
+import { Session } from "../../src/session/session.js";
 import {
   ToolArgValidationError,
   argOptionalInteger,
@@ -27,7 +27,7 @@ import {
   requiredStringArg,
   requiredStringList,
   toolArgError,
-} from "../../src/tools/arg-validation.js";
+} from "../../src/tools/runtime/arg-validation.js";
 
 function thrown(fn: () => unknown): ToolArgValidationError {
   try {

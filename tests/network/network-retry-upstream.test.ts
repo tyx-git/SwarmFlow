@@ -3,7 +3,7 @@ import {
   computeRetryDelay,
   isRetryableNetworkError,
   MAX_NETWORK_RETRIES,
-} from "../../src/network/retry.js";
+} from "../../src/lib/retry.js";
 
 // ------------------------------------------------------------------
 // 上游报错后的重试判定：状态码常常只出现在错误文本里

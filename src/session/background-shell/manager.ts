@@ -22,14 +22,14 @@ import { randomUUID } from "node:crypto";
 import { type ChildProcess } from "node:child_process";
 
 import { ToolResult } from "../../providers/response.js";
-import { SafePathError, safePath } from "../../security/path.js";
+import { SafePathError, safePath } from "../../security/index.js";
 import { shell } from "../../platform/index.js";
 import {
   argOptionalString,
   argRequiredString,
   argRequiredStringArray,
   toolArgError,
-} from "../../tools/arg-validation.js";
+} from "../../tools/runtime/arg-validation.js";
 import type { MessageEnvelope } from "../tree-types.js";
 import { BASH_MAX_OUTPUT_CHARS, SHELL_ARCHIVE_KEEP_LAST, SHELL_DETAIL_DEFAULT_MAX_CHARS, SHELL_DETAIL_MIN_CHARS } from "../../env.js";
 

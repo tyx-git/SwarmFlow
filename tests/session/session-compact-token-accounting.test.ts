@@ -13,13 +13,13 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { SessionStore } from "../../src/config/session-store.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
+import { SessionStore } from "../../src/storage/session-store.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
 import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";
 import { createCompactContext, createCompactMarker, createSystemPrompt, createTokenUpdate } from "../../src/context/entry/factories.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 import { Usage } from "../../src/providers/response.js";
-import { Session } from "../../src/session.js";
+import { Session } from "../../src/session/session.js";
 import { makeScriptedSession } from "../helpers/session-harness.js";
 
 const CONTINUATION = `continuation summary text ${"x".repeat(220)}`;

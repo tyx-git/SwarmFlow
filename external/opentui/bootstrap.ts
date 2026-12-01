@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { Config } from "../../src/config/loader.js";
 import { resolveAssetPaths, getBundledAssetsDir } from "../../src/config/asset-paths.js";
 import { Agent } from "../../src/agents/agent.js";
-import { Session } from "../../src/session.js";
+import { Session } from "../../src/session/session.js";
 import { loadTemplates } from "../../src/prompts/templates.js";
 import { ensureBuiltinSkills, loadSkillsMulti } from "../../src/skills/loader.js";
 import { ensureGlobalMemoryFile } from "../../src/prompts/assembler.js";
-import { SessionStore } from "../../src/config/session-store.js";
+import { SessionStore } from "../../src/storage/session-store.js";
 import { loadGlobalSettings, loadLocalSettings, mergeSettings, parseSettingsOverrides } from "../../src/config/settings/io.js";
-import { loadDotenv } from "../../src/lifecycle/dotenv.js";
+import { loadDotenv } from "../../src/config/dotenv.js";
 import type { ThemeModePref } from "../../src/config/theme.js";
 import { getSwarmflowHomeDir } from "../../src/config/home-dir.js";
 import { buildDefaultRegistry } from "../../src/commands/registration.js";
@@ -137,7 +137,7 @@ export async function bootstrapOpenTuiRuntime(opts?: {
   let mcpReadyPromise: Promise<void> | undefined;
   if (config.mcpServerConfigs.length > 0) {
     try {
-      const { MCPClientManager } = await import("../../src/clients/mcp/manager.js");
+      const { MCPClientManager } = await import("../../src/mcp/manager.js");
       mcpManager = new MCPClientManager(config.mcpServerConfigs);
       mcpReadyPromise = (mcpManager as any).connectAll().catch(() => {});
     } catch {

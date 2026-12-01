@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { CommandContext } from "../../src/commands/types.js";
 import { getSessionId } from "../../src/commands/workflow/session-files.js";
 import { writeApprovedPlan } from "../../src/session/plan-artifact.js";
-import { SessionStore } from "../../src/config/session-store.js";
+import { SessionStore } from "../../src/storage/session-store.js";
 
 /**
  * 计划文件的目录只能有一份：<cwd>/.swarmflow/<session_id>/plan。

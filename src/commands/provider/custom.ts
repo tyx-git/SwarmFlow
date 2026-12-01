@@ -4,7 +4,7 @@ import type { ProviderEntry, CustomModelEntry } from "../../config/settings/type
 
 import { loadGlobalSettings } from "../../config/settings/io.js";
 
-import { getDotenvKey, setDotenvKey, unsetDotenvKey } from "../../lifecycle/dotenv.js";
+import { getDotenvKey, setDotenvKey, unsetDotenvKey } from "../../config/dotenv.js";
 import { fetchModelsFromServer } from "../../models/discovery.js";
 
 import { providerApiKeyName } from "../../providers/provider-specs.js";

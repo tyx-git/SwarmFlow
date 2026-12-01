@@ -12,7 +12,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ModelConfig } from "../../src/config/types.js";
-import { isTurnIncompleteError } from "../../src/network/retry.js";
+import { isTurnIncompleteError } from "../../src/lib/retry.js";
 import { OpenAIResponsesProvider } from "../../src/providers/openai-responses.js";
 
 function modelConfig(): ModelConfig {

@@ -11,7 +11,7 @@ vi.mock("../../src/commands/settings-patch.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   persistSettingsPatch,
 }));
-vi.mock("../../src/lifecycle/dotenv.js", async (importOriginal) => ({
+vi.mock("../../src/config/dotenv.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   setDotenvKey,
 }));

@@ -9,7 +9,7 @@ import {
   readGzipJsonlEnvelopeIndexAsync,
   readGzipJsonlEnvelopeSelectedAsync,
   writeGzipJsonlEnvelopeAtomic,
-} from "../../src/config/gzip-json.js";
+} from "../../src/storage/gzip-json.js";
 
 const dirs: string[] = [];
 

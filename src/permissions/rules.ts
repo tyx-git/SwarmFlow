@@ -19,7 +19,7 @@ import { join, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
 import { PERMISSIONS, HOME_DIR } from "../env.js";
-import { toPosixPath } from "../security/path.js";
+import { toPosixPath } from "../security/index.js";
 import { osCapabilities } from "../platform/index.js";
 import type { PermissionRule, PermissionRuleFile, InvocationAssessment, ExternalPathRule } from "./types.js";
 

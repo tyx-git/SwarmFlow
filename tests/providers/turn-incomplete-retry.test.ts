@@ -13,7 +13,7 @@ import {
   isRetryableNetworkError,
   isTurnIncompleteError,
   isUnauthorizedError,
-} from "../../src/network/retry.js";
+} from "../../src/lib/retry.js";
 import { BaseProvider } from "../../src/providers/base.js";
 import { ProviderResponse, Usage } from "../../src/providers/response.js";
 import { normalizeStopReason, type StopReason } from "../../src/providers/stop-reason.js";

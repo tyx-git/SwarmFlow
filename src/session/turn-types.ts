@@ -1,6 +1,6 @@
 /** turn 接口契约：内联图片输入、轮次生命周期事件与工具排空结果。 */
 
-import type { AskRequest } from "../ask.js";
+import type { AskRequest } from "./ask.js";
 
 export type DrainPendingToolCallsResult =
   | { kind: "drained" }

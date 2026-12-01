@@ -10,7 +10,7 @@ import {
   SEALED_SCHEMA_ANTHROPIC_MESSAGES,
   SEALED_SCHEMA_OPENAI_RESPONSES,
   selectThinkingTransmission,
-} from "../../src/thinking/artifact.js";
+} from "../../src/providers/artifact.js";
 
 describe("thinking artifact selection", () => {
   it("sends sealed only when both encryption family and sealed schema match", () => {

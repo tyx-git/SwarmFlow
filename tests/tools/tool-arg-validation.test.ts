@@ -9,8 +9,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { Session } from "../../src/session.js";
-import { executeTool } from "../../src/tools/dispatch.js";
+import { Session } from "../../src/session/session.js";
+import { executeTool } from "../../src/tools/runtime/dispatch.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

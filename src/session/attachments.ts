@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 import { processFileAttachments } from "../attachments/pipeline.js";
 import { parseReferences } from "../attachments/reference.js";
 import { hasFiles as fileAttachHasFiles, hasImages as fileAttachHasImages } from "../attachments/types.js";
-import { SafePathError, safePath } from "../security/path.js";
+import { SafePathError, safePath } from "../security/index.js";
 import { PERSISTED_IMAGES_DIR } from "../env.js";
 
 /** 附件处理所需的会话侧状态。 */

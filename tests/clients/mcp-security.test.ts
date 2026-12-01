@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { Session } from "../../src/session.js";
-import { buildMcpServerEnv, ensureCredentialFilePermissions, validateMcpSseUrl } from "../../src/clients/mcp/security-policy.js";
+import { Session } from "../../src/session/session.js";
+import { buildMcpServerEnv, ensureCredentialFilePermissions, validateMcpSseUrl } from "../../src/mcp/security-policy.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

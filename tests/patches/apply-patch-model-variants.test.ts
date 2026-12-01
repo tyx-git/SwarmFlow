@@ -8,15 +8,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { applyHunks, createNodePatchIo } from "../../src/patches/apply-patch/apply.js";
+import { applyHunks, createNodePatchIo } from "../../src/tools/exec/edit/apply-patch/apply.js";
 import {
   EDIT_PAYLOAD_SPEC,
   extractCompletePayloadBlocks,
   findPayloadBlocks,
   removePayloadBlocks,
   resolveRoundPayloads,
-} from "../../src/blocks/payload-blocks.js";
-import { parsePatch } from "../../src/patches/apply-patch/parser.js";
+} from "../../src/tools/catalog/payload-blocks.js";
+import { parsePatch } from "../../src/tools/exec/edit/apply-patch/parser.js";
 
 const cleanup: string[] = [];
 

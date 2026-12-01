@@ -42,3 +42,5 @@ export type {
 } from "./types.js";
 
 export { isRemoteSession } from "./detect.js";
+
+export { applySystemProxyToEnv } from "./system-proxy/apply-to-env.js";

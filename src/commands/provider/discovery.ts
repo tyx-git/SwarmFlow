@@ -8,7 +8,7 @@ import { fetchModelsFromServer } from "../../models/discovery.js";
 
 import { findProviderPreset } from "../../providers/presets.js";
 import { providerApiKeyName } from "../../providers/provider-specs.js";
-import { setDotenvKey } from "../../lifecycle/dotenv.js";
+import { setDotenvKey } from "../../config/dotenv.js";
 import { SMALL_CONTEXT_LENGTH, PROVIDER_DISCOVERY_TIMEOUT_MS } from "../../env.js";
 
 import { persistModelSelection, promptThinkingLevel } from "../model/persistence.js";

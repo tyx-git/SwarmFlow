@@ -17,11 +17,11 @@ export { HOME_DIR } from "./config/home-dir.js";
 
 // -- Dotenv ---------------------------------------------------------------
 /** 加载 ~/.swarmflow/.env 到进程内注册表；密钥不写入 process.env。 */
-export { getDotenvKey, loadDotenv, resolveDotenvRef, setDotenvKey, unsetDotenvKey } from "./lifecycle/dotenv.js";
+export { getDotenvKey, loadDotenv, resolveDotenvRef, setDotenvKey, unsetDotenvKey } from "./config/dotenv.js";
 
 // -- MCP 配置 -----------------------------------------------------------
 /** 从配置加载 MCP 服务器列表。 */
-export { loadMcpServers } from "./clients/mcp/config.js";
+export { loadMcpServers } from "./mcp/config.js";
 
 // -- 模型发现 ------------------------------------------------------
 /** 从远程服务器发现可用模型。 */
@@ -32,7 +32,7 @@ export { fetchModelsFromServer, type DiscoveredModel } from "./models/discovery.
 
 // -- Session --------------------------------------------------------------
 /** 核心会话类——管理生命周期、工具执行、子代理。 */
-export { Session } from "./session.js";
+export { Session } from "./session/session.js";
 
 // -- 计划状态 ---------------------------------------------------------
 /** 解析和格式化会话 plan 文件。 */
@@ -64,7 +64,7 @@ export { BaseProvider } from "./providers/base.js";
 
 // -- 原语 -----------------------------------------------------------
 /** 消息块原语——prompt、context、combine 用于组装系统提示。 */
-export { prompt, context, combine, type MessageBlock } from "./primitives/context.js";
+export { prompt, context, combine, type MessageBlock } from "./context/primitives.js";
 
 // -- 网络重试 --------------------------------------------------------
 /**
@@ -77,7 +77,7 @@ export {
   computeRetryDelay,
   retrySleep,
   MAX_NETWORK_RETRIES,
-} from "./network/retry.js";
+} from "./lib/retry.js";
 
 // -- 进度报告 ---------------------------------------------------------
 /**
@@ -97,7 +97,7 @@ export {
 /** SessionStore：会话列表、恢复、持久化。 */
 export {
   SessionStore,
-} from "./config/session-store.js";
+} from "./storage/session-store.js";
 
 // -- 命令 -------------------------------------------------------------
 /**
@@ -139,10 +139,10 @@ export {
  * BASIC_TOOLS_MAP 是工具名到 ToolDef 的映射；
  * executeTool 是工具的默认执行器。
  */
-export { BASIC_TOOLS, BASIC_TOOLS_MAP } from "./tools/definitions.js";
-export { executeTool } from "./tools/dispatch.js";
-export { FIND_SYMBOL, toolFindSymbol } from "./tools/symbol-search.js";
-export { JQ, toolJq } from "./tools/json-query.js";
+export { BASIC_TOOLS, BASIC_TOOLS_MAP } from "./tools/catalog/definitions.js";
+export { executeTool } from "./tools/runtime/dispatch.js";
+export { FIND_SYMBOL, toolFindSymbol } from "./tools/exec/search/symbol-search.js";
+export { JQ, toolJq } from "./tools/exec/data/json-query.js";
 
 /**
  * Agent 间通信工具：spawn、kill_agent、check_status、await_event、ask。
@@ -154,7 +154,7 @@ export {
   CHECK_STATUS_TOOL,
   AWAIT_EVENT_TOOL,
   ASK_TOOL,
-} from "./tools/comm.js";
+} from "./tools/catalog/comm.js";
 
 // -- Ask 协议 ---------------------------------------------------------
 /**
@@ -166,7 +166,7 @@ export {
   type AgentQuestionItem,
   type AgentQuestionAnswer,
   type AgentQuestionDecision,
-} from "./ask.js";
+} from "./session/ask.js";
 
 // -- 文件附件 ----------------------------------------------------------
 /**

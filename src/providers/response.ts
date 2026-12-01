@@ -1,6 +1,6 @@
 /** provider 统一响应的值对象：用量、响应体、工具执行结果。 */
 
-import type { ThinkingArtifact } from "../thinking/artifact.js";
+import type { ThinkingArtifact } from "./artifact.js";
 
 import { type StopReason } from "./stop-reason.js";
 import { type Citation, type ToolCall } from "./types.js";

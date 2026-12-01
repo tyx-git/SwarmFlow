@@ -26,7 +26,7 @@ import {
   loadArchive,
   restoreArchiveToEntries,
   stripArchivedPresentation,
-} from "../../src/config/archive.js";
+} from "../../src/storage/archive.js";
 import { computeCompactFoldBoundary } from "../../src/context/projection/tui.js";
 import { SessionLog } from "../../src/session/log.js";
 import {

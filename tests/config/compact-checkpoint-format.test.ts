@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { entryToSnake } from "../../src/config/log-codec.js";
+import { entryToSnake } from "../../src/storage/log-codec.js";
 import {
   LOG_JSONL_VERSION,
   appendRecords,
@@ -19,9 +19,9 @@ import {
   loadModelContext,
   readRecords,
   writeLogJsonlSnapshot,
-} from "../../src/config/log-jsonl.js";
-import { buildLogHead } from "../../src/config/log-codec.js";
-import { createLogSessionMeta, saveSessionMeta } from "../../src/config/session-meta.js";
+} from "../../src/storage/log-jsonl.js";
+import { buildLogHead } from "../../src/storage/log-codec.js";
+import { createLogSessionMeta, saveSessionMeta } from "../../src/storage/session-meta.js";
 import {
   createAssistantText,
   createCompactContext,

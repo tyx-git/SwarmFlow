@@ -13,15 +13,15 @@
 
 import type { Config } from "../config/loader.js";
 import type { ModelConfig } from "../config/types.js";
-import type { MessageBlock } from "../primitives/context.js";
+import type { MessageBlock } from "../context/primitives.js";
 import type { BaseProvider } from "../providers/base.js";
 import type { ToolDef } from "../providers/types.js";
 import { createProvider } from "../providers/registry.js";
-import { executeTool } from "../tools/dispatch.js";
+import { executeTool } from "../tools/runtime/dispatch.js";
 import { createEphemeralLogState } from "../context/ephemeral-log.js";
-import { asyncRunToolLoop } from "./tool-loop/run.js";
-import type { OnToolCallCallback, ToolLoopOptions, ToolLoopResult } from "./tool-loop/types.js";
-import type { ToolExecutor } from "../tools/executor-types.js";
+import { asyncRunToolLoop } from "../tools/loop/run.js";
+import type { OnToolCallCallback, ToolLoopOptions, ToolLoopResult } from "../tools/loop/types.js";
+import type { ToolExecutor } from "../tools/runtime/executor-types.js";
 
 // ------------------------------------------------------------------
 // 输出前缀检测

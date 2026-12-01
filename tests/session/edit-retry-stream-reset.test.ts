@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { TurnIncompleteError } from "../../src/network/retry.js";
+import { TurnIncompleteError } from "../../src/lib/retry.js";
 import { Usage, ProviderResponse } from "../../src/providers/response.js";
-import { EDIT_PATCH } from "../../src/tools/definitions.js";
+import { EDIT_PATCH } from "../../src/tools/catalog/definitions.js";
 import { makeScriptedSession } from "../helpers/session-harness.js";
 
 describe("edit retry stream reset", () => {

@@ -19,7 +19,7 @@
 import { appendFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { ArchivedMutationInfo, ArchivedTurnInfo } from "../config/archive.js";
+import type { ArchivedMutationInfo, ArchivedTurnInfo } from "../storage/archive.js";
 import type { LogEntry, TurnKind } from "../context/entry/types.js";
 import { SessionLog } from "./log.js";
 import { TURN_INDEX } from "../env.js";

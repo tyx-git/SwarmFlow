@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { randomBytes } from "node:crypto";
 import { buildDefaultRegistry } from "../../src/commands/registration.js";
 import type { CommandContext } from "../../src/commands/types.js";
-import { Session } from "../../src/session.js";
+import { Session } from "../../src/session/session.js";
 import { createSystemPrompt, createTurnStart, createUserMessage, createAssistantText } from "../../src/context/entry/factories.js";
-import { SessionStore } from "../../src/config/session-store.js";
+import { SessionStore } from "../../src/storage/session-store.js";
 import { saveLog } from "../helpers/log-fixture.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
 
 /** 读 log.jsonl 里的持久化条目（跳过 session 记录）。 */
 function readPersistedEntries(dir: string): Array<{ type: string; meta?: Record<string, unknown> }> {
@@ -105,7 +105,7 @@ describe("/fork", () => {
 
     const session = buildSession(projectRoot, store);
     // Hydrate session from disk so /fork sees a populated _log/turnCount.
-    const { loadLog } = await import("../../src/config/log-serialization.js");
+    const { loadLog } = await import("../../src/storage/log-serialization.js");
     const loaded = loadLog(sessionDir);
     const prepared = session.prepareRestoreFromLog(loaded.meta, loaded.entries, loaded.idAllocator);
     session.commitPreparedRestore(prepared);

@@ -39,7 +39,7 @@ import {
   selectThinkingTransmission,
   SEALED_SCHEMA_ANTHROPIC_MESSAGES,
   type ThinkingArtifact,
-} from "../thinking/artifact.js";
+} from "./artifact.js";
 
 export abstract class BaseAnthropicProvider extends BaseProvider {
   override readonly requiresAlternatingRoles = true;

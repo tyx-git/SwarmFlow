@@ -2,7 +2,7 @@
 
 import React from "react";
 
-import type { AgentQuestionItem } from "../../../../src/ask.js";
+import type { AgentQuestionItem } from "../../../../src/session/ask.js";
 import type { UiText } from "../../../../src/ui/text.js";
 import type { DisplayTheme } from "../theme/index.js";
 import type { AskPanelProps } from "../types.js";

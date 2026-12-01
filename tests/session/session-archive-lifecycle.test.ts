@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAssistantText, createCompactMarker } from "../../src/context/entry/factories.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
-import { archiveWindow } from "../../src/config/archive.js";
+import { archiveWindow } from "../../src/storage/archive.js";
 import { SessionLog } from "../../src/session/log.js";
 import { makeScriptedSession } from "../helpers/session-harness.js";
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { _resetSearchBackend } from "../../src/tools/web-search/engines.js";
-import { toolWebSearch } from "../../src/tools/web-search/tool.js";
+import { _resetSearchBackend } from "../../src/tools/exec/web/web-search/engines.js";
+import { toolWebSearch } from "../../src/tools/exec/web/web-search/tool.js";
 
 describe("toolWebSearch", () => {
   const originalFetch = globalThis.fetch;

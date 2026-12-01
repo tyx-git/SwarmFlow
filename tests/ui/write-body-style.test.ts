@@ -6,7 +6,7 @@ import { RGBA } from "@opentui/core";
 
 import { FileModifyBody } from "../../external/opentui/components/entry/file-modify-body.js";
 import { createDisplayTheme } from "../../external/opentui/display/theme/default-theme.js";
-import { buildWriteDisplayData } from "../../src/patches/hunk.js";
+import { buildWriteDisplayData } from "../../src/tools/exec/edit/hunk.js";
 
 /**
  * Write（edit 的 Add File）使用“新增行”样式：行号 + `+`，整行绿色底。

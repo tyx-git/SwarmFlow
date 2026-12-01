@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { toolGlob, type GlobOptions } from "../../src/tools/glob.js";
+import { toolGlob, type GlobOptions } from "../../src/tools/exec/search/glob.js";
 
 function makeTemp(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

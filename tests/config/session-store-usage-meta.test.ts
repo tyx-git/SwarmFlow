@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { SessionStore } from "../../src/config/session-store.js";
+import { SessionStore } from "../../src/storage/session-store.js";
 
 const tempDirs: string[] = [];
 

@@ -13,7 +13,7 @@ import path from "node:path";
 import { PROVIDER_PRESETS } from "../../src/providers/presets.js";
 import { providerOptions } from "../../src/commands/provider/options.js";
 import type { CommandOption, CommandOptionsContext } from "../../src/commands/types.js";
-import { loadDotenv } from "../../src/lifecycle/dotenv.js";
+import { loadDotenv } from "../../src/config/dotenv.js";
 
 const HOME = mkdtempSync(path.join(os.tmpdir(), "swarmflow-provider-options-"));
 

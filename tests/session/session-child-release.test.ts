@@ -8,8 +8,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { LogEntry } from "../../src/context/entry/types.js";
-import { loadLog } from "../../src/config/log-serialization.js";
-import { validateAndRepairLog } from "../../src/config/log-repair.js";
+import { loadLog } from "../../src/storage/log-serialization.js";
+import { validateAndRepairLog } from "../../src/storage/log-repair.js";
 import { Usage } from "../../src/providers/response.js";
 import type { ChildSessionSnapshot } from "../../src/session/tree-types.js";
 import {

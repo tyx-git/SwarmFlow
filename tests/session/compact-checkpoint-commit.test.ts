@@ -6,7 +6,7 @@
  * 不能把已归档的旧窗口连同 marker/context 一起丢弃。
  */
 
-import { readRecords } from "../../src/config/log-jsonl.js";
+import { readRecords } from "../../src/storage/log-jsonl.js";
 import { describe, expect, it } from "vitest";
 
 import { makeScriptedSession } from "../helpers/session-harness.js";

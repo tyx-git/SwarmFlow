@@ -17,17 +17,17 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Command } from "commander";
 
-import { initLogger, getLogger, configureLogging } from "./logging/logger.js";
+import { initLogger, getLogger, configureLogging } from "./logging/index.js";
 
-import { fixStorage } from "./config/storage-repair.js";
-import { loadGlobalSettings, parseSettingsOverrides } from "./config/settings/io.js";
-import { loadDotenv } from "./lifecycle/dotenv.js";
-import { applySystemProxyToEnv } from "./platform/system-proxy/apply-to-env.js";
-import { getSwarmflowHomeDir } from "./config/home-dir.js";
+import { fixStorage } from "./storage/index.js";
+import { loadGlobalSettings, parseSettingsOverrides } from "./config/index.js";
+import { loadDotenv } from "./config/index.js";
+import { applySystemProxyToEnv } from "./platform/index.js";
+import { getSwarmflowHomeDir } from "./config/index.js";
 
 import { LOGS_DIR, DIAG, SETTINGS, VERSION } from "./env.js";
-import { findSessionById } from "./session/resume.js";
-import { interactiveGlobalSessionManager, maybeHandleResumeFlag } from "./cli/session-picker.js";
+import { findSessionById } from "./session/index.js";
+import { interactiveGlobalSessionManager, maybeHandleResumeFlag } from "./cli/index.js";
 
 /**
  * OpenTUI 的原生渲染器把 UTF-8 字节直接写入 Windows 控制台。
@@ -130,7 +130,7 @@ async function ensureProvidersConfigured(
 
   // 首次运行：settings.json 尚不存在，启动向导。
   try {
-    const runInitWizard = deps.runInitWizard ?? (await import("./lifecycle/init-wizard.js")).runInitWizard;
+    const runInitWizard = deps.runInitWizard ?? (await import("./cli/init-wizard.js")).runInitWizard;
     await runInitWizard(homeDir);
   } catch (error) {
     // 取消由向导自身处理；真正的异常需要可见，避免引导静默消失。
@@ -234,7 +234,7 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
     .description("Initialize swarmflow configuration")
     .action(async () => {
       ranSubcommand = true;
-      const runInitWizard = deps.runInitWizard ?? (await import("./lifecycle/init-wizard.js")).runInitWizard;
+      const runInitWizard = deps.runInitWizard ?? (await import("./cli/init-wizard.js")).runInitWizard;
       await runInitWizard(homeDir);
     });
 
@@ -281,7 +281,7 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
     .option("--work-dir <path>", "Project directory (defaults to cwd)")
     .action(async (opts: { json?: boolean; workDir?: string }) => {
       ranSubcommand = true;
-      const { SessionStore } = await import("./config/session-store.js");
+      const { SessionStore } = await import("./storage/session-store.js");
       const projectPath = opts.workDir ? resolve(opts.workDir) : process.cwd();
       const store = new SessionStore({ projectPath, baseDir: homeDir });
       const sessions = store.listSessions();
@@ -299,7 +299,7 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
     .description("Move a session to archived_sessions/ and gzip its log (inherits --work-dir)")
     .action(async (id: string, _opts: unknown, command: Command) => {
       ranSubcommand = true;
-      const { SessionStore } = await import("./config/session-store.js");
+      const { SessionStore } = await import("./storage/session-store.js");
       const workDir = command.parent?.opts<{ workDir?: string }>().workDir;
       const projectPath = workDir ? resolve(workDir) : process.cwd();
       const store = new SessionStore({ projectPath, baseDir: homeDir });
@@ -317,7 +317,7 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
     .description("Restore an archived session back under projects/ (inherits --work-dir)")
     .action(async (id: string, _opts: unknown, command: Command) => {
       ranSubcommand = true;
-      const { SessionStore } = await import("./config/session-store.js");
+      const { SessionStore } = await import("./storage/session-store.js");
       const workDir = command.parent?.opts<{ workDir?: string }>().workDir;
       const projectPath = workDir ? resolve(workDir) : process.cwd();
       const store = new SessionStore({ projectPath, baseDir: homeDir });
@@ -336,7 +336,7 @@ export async function main(argv: string[] = process.argv, deps: MainDeps = {}): 
     .option("--max-log-bytes <bytes>", "Only prune when log.jsonl exceeds this size")
     .action(async (id: string, opts: { dryRun?: boolean; maxLogBytes?: string }, command: Command) => {
       ranSubcommand = true;
-      const { SessionStore } = await import("./config/session-store.js");
+      const { SessionStore } = await import("./storage/session-store.js");
       const { pruneSessionDirectory } = await import("./session/session-prune.js");
       const { createUiText, getUiLanguage } = await import("./ui/text.js");
       const workDir = command.parent?.opts<{ workDir?: string }>().workDir;

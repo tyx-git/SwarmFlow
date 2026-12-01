@@ -1,7 +1,7 @@
 /** rewind journal 与已应用变更的类型契约。 */
 
 import type { LogEntry } from "../../context/entry/types.js";
-import type { EntryFlags } from "../../config/log-jsonl.js";
+import type { EntryFlags } from "../../storage/log-jsonl.js";
 
 export interface RewindEngineDeps {
   /** 实时日志数组——引擎读取条目并修改其 meta（revert 标记）。 */

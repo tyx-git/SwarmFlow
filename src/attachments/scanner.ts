@@ -3,7 +3,7 @@
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { toPosixPath } from "../security/path.js";
+import { toPosixPath } from "../security/index.js";
 import { SCAN_EXCLUDE_DIRS } from "./file-kinds.js";
 
 // ------------------------------------------------------------------

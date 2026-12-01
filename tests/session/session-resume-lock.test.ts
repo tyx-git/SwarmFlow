@@ -7,9 +7,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { SessionStore } from "../../src/config/session-store.js";
-import { writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
+import { SessionStore } from "../../src/storage/session-store.js";
+import { writeLogJsonlSnapshot } from "../../src/storage/log-jsonl.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
 import { applySessionRestore } from "../../src/session/resume.js";
 import { createUiText } from "../../src/ui/text.js";
 import { makeScriptedSession } from "../helpers/session-harness.js";

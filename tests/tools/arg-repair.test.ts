@@ -6,8 +6,8 @@ import {
   repairAutolinkPath,
   setArgRepairSink,
   type ArgRepairKind,
-} from "../../src/tools/arg-repair.js";
-import { argRequiredStringArray, argOptionalPath } from "../../src/tools/arg-validation.js";
+} from "../../src/tools/runtime/arg-repair.js";
+import { argRequiredStringArray, argOptionalPath } from "../../src/tools/runtime/arg-validation.js";
 
 describe("repairToStringArray — the four shape repairs", () => {
   it("parses a stringified JSON array", () => {

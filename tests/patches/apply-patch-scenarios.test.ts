@@ -14,12 +14,12 @@ import {
   applyHunks,
   createNodePatchIo,
   type ApplyPatchFailure,
-} from "../../src/patches/apply-patch/apply.js";
+} from "../../src/tools/exec/edit/apply-patch/apply.js";
 import {
   ParseError,
   formatParseError,
   parsePatch,
-} from "../../src/patches/apply-patch/parser.js";
+} from "../../src/tools/exec/edit/apply-patch/parser.js";
 
 const scenariosRoot = join(process.cwd(), "tests", "fixtures", "apply-patch");
 

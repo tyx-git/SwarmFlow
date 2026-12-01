@@ -2,7 +2,7 @@
 
 import { loadGlobalSettings } from "../../config/settings/io.js";
 
-import { runCredentialManageFlow, type CredentialPromptAdapter } from "../../providers/credential-flow.js";
+import { runCredentialManageFlow, type CredentialPromptAdapter } from "../../auth/credential-flow.js";
 
 import { keyOptions } from "./options.js";
 import { providerText } from "./presentation.js";

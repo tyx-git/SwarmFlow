@@ -163,7 +163,7 @@ run(process.execPath, [
   "--outDir",
   runtimeDist,
 ]);
-run(process.execPath, [join(root, "scripts", "copy-node-assets.mjs"), runtimeDist]);
+run(process.execPath, [join(root, "scripts", "copy.mjs"), runtimeDist]);
 requireFile(join(runtimeDist, "src", "cli.js"), "compiled CLI");
 
 // `external/opentui` 不在此列：TUI 由下面的 buildOpenTuiEntry() 用 esbuild 打成

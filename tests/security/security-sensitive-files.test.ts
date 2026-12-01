@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { processFileAttachments } from "../../src/attachments/pipeline.js";
-import { executeTool } from "../../src/tools/dispatch.js";
+import { executeTool } from "../../src/tools/runtime/dispatch.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

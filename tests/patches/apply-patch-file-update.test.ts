@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveNewContentsFromChunks } from "../../src/patches/apply-patch/file-update.js";
-import { parsePatch } from "../../src/patches/apply-patch/parser.js";
+import { deriveNewContentsFromChunks } from "../../src/tools/exec/edit/apply-patch/file-update.js";
+import { parsePatch } from "../../src/tools/exec/edit/apply-patch/parser.js";
 
 function updateChunks(patch: string) {
   const [hunk] = parsePatch(

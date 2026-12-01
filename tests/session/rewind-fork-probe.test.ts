@@ -17,10 +17,10 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 
-import { Session } from "../../src/session.js";
-import { SessionStore } from "../../src/config/session-store.js";
+import { Session } from "../../src/session/session.js";
+import { SessionStore } from "../../src/storage/session-store.js";
 import { saveLog } from "../helpers/log-fixture.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
 import {
   createAssistantText,
   createSystemPrompt,

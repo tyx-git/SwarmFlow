@@ -14,7 +14,7 @@ import {
 } from "../../src/prompts/assembler.js";
 import { makeScriptedSession } from "../helpers/session-harness.js";
 import { buildDefaultRegistry } from "../../src/commands/registration.js";
-import { SPAWN_TOOL } from "../../src/tools/comm.js";
+import { SPAWN_TOOL } from "../../src/tools/catalog/comm.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

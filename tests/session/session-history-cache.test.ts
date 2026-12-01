@@ -7,8 +7,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
-import { createLogSessionMeta, saveSessionMeta } from "../../src/config/session-meta.js";
+import { writeLogJsonlSnapshot } from "../../src/storage/log-jsonl.js";
+import { createLogSessionMeta, saveSessionMeta } from "../../src/storage/session-meta.js";
 import {
   createAssistantText,
   createCompactContext,

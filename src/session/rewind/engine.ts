@@ -21,9 +21,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { basename, dirname, join, relative, resolve, sep, isAbsolute } from "node:path";
 
 import { applyPatch, parsePatch } from "diff";
-import { hashFilesystemPath } from "../../lib/filesystem-hash.js";
+import { hashFilesystemPath } from "../../lib/index.js";
 
-import type { FileMutation, BashMutation, BashMutationEntry } from "../../tools/mutations.js";
+import type { FileMutation, BashMutation, BashMutationEntry } from "../../tools/runtime/mutations.js";
 import type { LogEntry } from "../../context/entry/types.js";
 import type {
   RewindPlan,

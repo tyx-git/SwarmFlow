@@ -26,7 +26,7 @@ import {
   normalizeThinkingArtifact,
   selectThinkingTransmission,
   type ThinkingArtifact,
-} from "../thinking/artifact.js";
+} from "./artifact.js";
 
 export class OpenAIChatProvider extends BaseProvider {
   protected _config: ModelConfig;

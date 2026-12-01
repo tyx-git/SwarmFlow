@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { Session } from "../../src/session.js";
+import { Session } from "../../src/session/session.js";
 
 describe("tool availability system notices", () => {
   it("does not queue notices before the first real user message", () => {

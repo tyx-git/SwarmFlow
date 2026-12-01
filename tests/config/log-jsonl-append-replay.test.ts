@@ -29,7 +29,7 @@ import {
   type JsonlRecord,
   type SessionRecord,
   type UpsertRecord,
-} from "../../src/config/log-jsonl.js";
+} from "../../src/storage/log-jsonl.js";
 
 const tempDirs: string[] = [];
 

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   BEGIN_MEMORY_MARKER,
   END_MEMORY_MARKER,
-} from "../../src/blocks/payload-blocks.js";
+} from "../../src/tools/catalog/payload-blocks.js";
 import {
   execMemory,
   MEMORY_MAX_BYTES,

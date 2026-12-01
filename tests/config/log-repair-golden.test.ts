@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { validateAndRepairLog } from "../../src/config/log-repair.js";
+import { validateAndRepairLog } from "../../src/storage/log-repair.js";
 import {
   createAssistantText,
   createReasoning,

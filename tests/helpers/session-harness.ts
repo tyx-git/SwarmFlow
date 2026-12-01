@@ -11,14 +11,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { Agent } from "../../src/agents/agent.js";
-import type { ToolExecutor } from "../../src/tools/executor-types.js";
-import type { ApprovalRequest } from "../../src/ask.js";
-import { SessionStore } from "../../src/config/session-store.js";
+import type { ToolExecutor } from "../../src/tools/runtime/executor-types.js";
+import type { ApprovalRequest } from "../../src/session/ask.js";
+import { SessionStore } from "../../src/storage/session-store.js";
 import { BaseProvider } from "../../src/providers/base.js";
 import { ProviderResponse, Usage } from "../../src/providers/response.js";
 import type { Message, ToolCall, ToolDef } from "../../src/providers/types.js";
 import type { StopReason } from "../../src/providers/stop-reason.js";
-import { Session } from "../../src/session.js";
+import { Session } from "../../src/session/session.js";
 
 export interface ScriptedToolCall {
   id: string;

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { LOG_JSONL } from "../../src/config/log-jsonl.js";
+import { LOG_JSONL } from "../../src/storage/log-jsonl.js";
 import { makeScriptedSession, stageApprovalGate, testToolDef } from "../helpers/session-harness.js";
 
 /**

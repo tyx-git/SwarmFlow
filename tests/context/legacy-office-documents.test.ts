@@ -9,10 +9,10 @@ import {
   LEGACY_BINARY_DOCUMENT_EXTENSIONS,
   PROJECTED_DOCUMENT_EXTENSIONS,
   legacyBinaryDocumentMessage,
-} from "../../src/context/document/view.js";
+} from "../../src/documents/view.js";
 import { readAndSummarize } from "../../src/attachments/reader.js";
 import { classifyFile } from "../../src/attachments/file-kinds.js";
-import { toolReadFile } from "../../src/tools/file-read.js";
+import { toolReadFile } from "../../src/tools/exec/fs/file-read.js";
 
 /**
  * Word/Excel/PowerPoint 97-2003 是 OLE 复合二进制，不是 zip+XML，投影不出来。

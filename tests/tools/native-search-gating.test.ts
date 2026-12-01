@@ -10,8 +10,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";import { tmpdir } f
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { executeTool } from "../../src/tools/dispatch.js";
-import { resolveBundledSearchExecutable } from "../../src/tools/native-search.js";
+import { executeTool } from "../../src/tools/runtime/dispatch.js";
+import { resolveBundledSearchExecutable } from "../../src/tools/exec/search/native-search.js";
 import type { ToolResult } from "../../src/providers/response.js";
 
 const hasRg = resolveBundledSearchExecutable() !== null;

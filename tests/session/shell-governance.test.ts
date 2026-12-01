@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { shell } from "../../src/platform/index.js";
-import { executeTool } from "../../src/tools/dispatch.js";
+import { executeTool } from "../../src/tools/runtime/dispatch.js";
 import { makeSession, makeTempDir } from "./minimal-session.js";
 
 describe("shell governance", () => {

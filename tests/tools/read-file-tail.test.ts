@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { executeTool } from "../../src/tools/dispatch.js";
+import { executeTool } from "../../src/tools/runtime/dispatch.js";
 import type { ToolResult } from "../../src/providers/response.js";
 
 function text(result: string | ToolResult): string {

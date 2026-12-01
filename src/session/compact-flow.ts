@@ -8,17 +8,17 @@
 
 import { isNoReply } from "../agents/agent.js";
 import type { Agent } from "../agents/agent.js";
-import type { ToolLoopResult } from "../agents/tool-loop/types.js";
+import type { ToolLoopResult } from "../tools/loop/types.js";
 import { createAssistantText, createCompactContext, createCompactMarker, createReasoning } from "../context/entry/factories.js";
 import { estimateEntryTokens } from "../context/token-estimate.js";
-import { archiveWindowById, deleteArchiveFiles, type ArchiveWindowResult } from "../config/archive.js";
+import { archiveWindowById, deleteArchiveFiles, type ArchiveWindowResult } from "../storage/archive.js";
 import type { LogEntry } from "../context/entry/types.js";
-import type { SessionStore } from "../config/session-store.js";
+import type { SessionStore } from "../storage/session-store.js";
 import type { ContextManager } from "./context-manager.js";
-import type { ProgressReporter } from "../logging/progress.js";
-import type { Task } from "../tasks/types.js";
+import type { ProgressReporter } from "../logging/index.js";
+import type { Task } from "../tasks/index.js";
 import type { SessionLog } from "./log.js";
-import type { AskRequest } from "../ask.js";
+import type { AskRequest } from "./ask.js";
 import { appendManualInstruction, COMPACT_PROMPT_OUTPUT, COMPACT_PROMPT_TOOLCALL } from "./prompts.js";
 import { createUserMessage as createUserMessageEntry } from "../context/entry/factories.js";
 import { MAX_AUTO_COMPACTS_PER_TURN, MAX_COMPACT_PHASE_ROUNDS, MAX_CONTINUATION_CHARS, MIN_CONTINUATION_CHARS, VERBATIM_ASSISTANT_CAP, VERBATIM_TOOL_CAP, VERBATIM_USER_CAP } from "../env.js";

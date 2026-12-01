@@ -14,9 +14,9 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { executeTool } from "../../src/tools/dispatch.js";
+import { executeTool } from "../../src/tools/runtime/dispatch.js";
 import { shell } from "../../src/platform/index.js";
-import { truncateMiddle } from "../../src/tools/output-truncation.js";
+import { truncateMiddle } from "../../src/tools/runtime/output-truncation.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildToolResultPreview } from "../../src/agents/tool-loop/display.js";
+import { buildToolResultPreview } from "../../src/tools/loop/display.js";
 
 describe("buildToolResultPreview", () => {
   it("prefers an explicit tui_preview without truncating it", () => {

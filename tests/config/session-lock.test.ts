@@ -13,10 +13,10 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { SessionStore } from "../../src/config/session-store.js";
-import { acquireSessionLock, releaseSessionLock } from "../../src/config/session-lock.js";
-import { writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
+import { SessionStore } from "../../src/storage/session-store.js";
+import { acquireSessionLock, releaseSessionLock } from "../../src/storage/session-lock.js";
+import { writeLogJsonlSnapshot } from "../../src/storage/log-jsonl.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
 import { forkSessionDirectory } from "../../src/session/fork.js";
 
 const tempDirs: string[] = [];
@@ -42,7 +42,7 @@ function releaseAllThenRemove(dir: string): void {
 }
 
 const LOCK_MODULE = JSON.stringify(
-  resolve("src/config/session-lock.ts").replace(/\\/g, "/"),
+  resolve("src/storage/session-lock.ts").replace(/\\/g, "/"),
 );
 
 /** 子进程：拿锁成功就打印 LOCKED 并挂住；失败打印 BUSY 退出。 */

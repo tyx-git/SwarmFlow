@@ -17,7 +17,7 @@ import {
   type AgentQuestion,
   type AgentQuestionDecision,
   type AgentQuestionItem,
-} from "../../src/ask.js";
+} from "../../src/session/ask.js";
 import { sessionDirName } from "../../src/session/plan-artifact.js";
 import { makeSession, makeTempDir } from "./minimal-session.js";
 
@@ -104,7 +104,7 @@ describe("确认门的选项集", () => {
 
 describe("确认门走真实工具循环", () => {
   it("计划块经载荷绑定进入 present_plan，批准后写出 plan.md", async () => {
-    const { PRESENT_PLAN_TOOL } = await import("../../src/tools/comm.js");
+    const { PRESENT_PLAN_TOOL } = await import("../../src/tools/catalog/comm.js");
     const { makeScriptedSession } = await import("../helpers/session-harness.js");
     const planBody = "*** Begin Plan\n# 计划\n- [ ] 阶段一\n*** End Plan";
 

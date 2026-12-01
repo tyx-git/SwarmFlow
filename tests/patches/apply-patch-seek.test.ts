@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { seekSequence } from "../../src/patches/apply-patch/seek-sequence.js";
+import { seekSequence } from "../../src/tools/exec/edit/apply-patch/seek-sequence.js";
 
 describe("apply-patch seekSequence", () => {
   it("finds an exact sequence", () => {

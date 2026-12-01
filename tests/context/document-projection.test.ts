@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
 
-import { loadProjectedDocumentView } from "../../src/context/document/view.js";
+import { loadProjectedDocumentView } from "../../src/documents/view.js";
 
 function tempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

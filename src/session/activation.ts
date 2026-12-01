@@ -7,8 +7,8 @@
 
 import { isNoReply, NO_REPLY_MARKER } from "../agents/agent.js";
 import type { Agent } from "../agents/agent.js";
-import type { BeforeToolExecuteCallback, ResolveToolCallVisibilityCallback, ToolLoopResult } from "../agents/tool-loop/types.js";
-import type { ToolExecutor } from "../tools/executor-types.js";
+import type { BeforeToolExecuteCallback, ResolveToolCallVisibilityCallback, ToolLoopResult } from "../tools/loop/types.js";
+import type { ToolExecutor } from "../tools/runtime/executor-types.js";
 import { type HookRuntime } from "../hooks/index.js";
 import {
   createAskRequest,
@@ -22,8 +22,8 @@ import { NoReplyStreamBuffer } from "./no-reply-stream.js";
 import { projectToApiMessages } from "../context/projection/api.js";
 import type { LogEntry } from "../context/entry/types.js";
 import { stripContextTags } from "../context/context-tags.js";
-import { type ProgressLevel, type ProgressReporter } from "../logging/progress.js";
-import type { AskRequest } from "../ask.js";
+import { type ProgressLevel, type ProgressReporter } from "../logging/index.js";
+import type { AskRequest } from "./ask.js";
 import type { SessionLog } from "./log.js";
 import type { TurnLifecycleEvent } from "./turn-types.js";
 import { MAX_ACTIVATIONS_PER_TURN } from "../env.js";
@@ -249,7 +249,7 @@ export async function runActivation(host: ActivationHost,
   // provider 结束 reasoning 流式输出后，把该 reasoning 条目标记为完成
   const onReasoningDone = (
     roundIndex: number,
-    thinkingArtifact?: import("../thinking/artifact.js").ThinkingArtifact | null,
+    thinkingArtifact?: import("../providers/artifact.js").ThinkingArtifact | null,
     reasoningState?: unknown,
   ) => {
     const entry = streamedReasoningEntries.get(roundIndex);

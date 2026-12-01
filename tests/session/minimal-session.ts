@@ -2,8 +2,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { SessionStore } from "../../src/config/session-store.js";
-import { Session } from "../../src/session.js";
+import { SessionStore } from "../../src/storage/session-store.js";
+import { Session } from "../../src/session/session.js";
 
 export function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

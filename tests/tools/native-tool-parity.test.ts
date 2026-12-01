@@ -12,8 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { bundledRgArgs, toolGrep, type GrepOptions } from "../../src/tools/grep.js";
-import { resolveBundledSearchExecutable } from "../../src/tools/native-search.js";
+import { bundledRgArgs, toolGrep, type GrepOptions } from "../../src/tools/exec/search/grep.js";
+import { resolveBundledSearchExecutable } from "../../src/tools/exec/search/native-search.js";
 
 const hasRg = resolveBundledSearchExecutable() !== null;
 

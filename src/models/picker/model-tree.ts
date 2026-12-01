@@ -6,9 +6,9 @@ import {
 import {
   hasProviderApiKey,
   readModelEntries,
-} from "../../models/selection.js";
+} from "../selection.js";
 
-import { describeModel } from "../../models/presentation.js";
+import { describeModel } from "../presentation.js";
 
 import { isCurrentSelection, modelCredentialInfo } from "./labels.js";
 import { type ModelPickerTreeContext, type ModelPickerTreeNode } from "./types.js";

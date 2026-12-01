@@ -12,8 +12,8 @@ import {
   hydrateArchivedDisplay,
   loadArchivedDisplaysForEntries,
   loadArchivedDisplaysForEntriesAsync,
-} from "../../src/config/archive.js";
-import { writeGzipJsonlAtomic } from "../../src/config/gzip-json.js";
+} from "../../src/storage/archive.js";
+import { writeGzipJsonlAtomic } from "../../src/storage/gzip-json.js";
 import { createAssistantText } from "../../src/context/entry/factories.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 

@@ -7,10 +7,10 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildLogHead, entryToSnake } from "../../src/config/log-codec.js";
-import { LOG_JSONL_VERSION } from "../../src/config/log-jsonl.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
-import { projectSlug } from "../../src/config/storage-layout.js";
+import { buildLogHead, entryToSnake } from "../../src/storage/log-codec.js";
+import { LOG_JSONL_VERSION } from "../../src/storage/log-jsonl.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
+import { projectSlug } from "../../src/storage/storage-layout.js";
 import { createUserMessage } from "../../src/context/entry/factories.js";
 import { main } from "../../src/cli.js";
 

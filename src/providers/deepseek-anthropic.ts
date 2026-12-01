@@ -14,7 +14,7 @@
  * 它不经过密码学验证 — 我们不往返它。
  */
 
-import { getProviderDefaultBaseUrl } from "../providers/defaults.js";
+import { getProviderDefaultBaseUrl } from "./defaults.js";
 import { BaseAnthropicProvider } from "./anthropic-base.js";
 import type { SendMessageOptions } from "./types.js";
 

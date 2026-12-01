@@ -16,9 +16,9 @@ import {
   loadModelContext,
   readLastSeq,
   writeLogJsonlSnapshot,
-} from "../../src/config/log-jsonl.js";
-import { entryToSnake } from "../../src/config/log-codec.js";
-import { saveSessionMeta, createLogSessionMeta, type LogSessionMeta } from "../../src/config/session-meta.js";
+} from "../../src/storage/log-jsonl.js";
+import { entryToSnake } from "../../src/storage/log-codec.js";
+import { saveSessionMeta, createLogSessionMeta, type LogSessionMeta } from "../../src/storage/session-meta.js";
 import {
   createAssistantText,
   createCompactContext,

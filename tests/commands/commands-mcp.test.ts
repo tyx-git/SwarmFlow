@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { buildDefaultRegistry } from "../../src/commands/registration.js";
 import type { CommandContext } from "../../src/commands/types.js";
-import { registerMcpTools } from "../../src/tools/runtime.js";
+import { registerMcpTools } from "../../src/tools/runtime/runtime.js";
 
 function makeContext(
   registry: ReturnType<typeof buildDefaultRegistry>,

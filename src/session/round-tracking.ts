@@ -5,11 +5,11 @@
  * 日志本体（`SessionLog`）与日志手术函数仍在 Session / log-surgery。
  */
 
-import type { AskRequest } from "../ask.js";
+import type { AskRequest } from "./ask.js";
 import type { LogEntry } from "../context/entry/types.js";
 import { createInputReceived, createUserMessage as createUserMessageEntry } from "../context/entry/factories.js";
 import type { SessionLog } from "./log.js";
-import { getLogger } from "../logging/logger.js";
+import { getLogger } from "../logging/index.js";
 import { IDLE_GC_MIN_INTERVAL_MS } from "../env.js";
 import {
   beginWorkIfNeededIn,

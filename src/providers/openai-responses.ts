@@ -30,7 +30,7 @@ import {
   selectThinkingTransmission,
   SEALED_SCHEMA_OPENAI_RESPONSES,
   type ThinkingArtifact,
-} from "../thinking/artifact.js";
+} from "./artifact.js";
 
 // 在 OpenAI Responses API 上不支持 `temperature` 的模型。
 const O_SERIES_RE = /^o\d/;

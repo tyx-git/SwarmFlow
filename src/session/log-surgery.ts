@@ -26,9 +26,9 @@ import { allocateContextId } from "../context/context-tags.js";
 import { LogIdAllocator } from "../context/entry/id-allocator.js";
 import { createAskResolution, createToolResult as createToolResultEntry, createUserMessage as createUserMessageEntry, createWorkEnd, createWorkStart } from "../context/entry/factories.js";
 import type { LogEntry } from "../context/entry/types.js";
-import type { LogSessionMeta } from "../config/session-meta.js";
+import type { LogSessionMeta } from "../storage/session-meta.js";
 import type { ModelConfig } from "../config/types.js";
-import type { AskAuditRecord } from "../ask.js";
+import type { AskAuditRecord } from "./ask.js";
 import type { ChildSessionPhase } from "./tree-types.js";
 import type { PersistedModelSelection } from "../models/selection.js";
 import { stampProviderRoundId } from "./log.js";
@@ -279,7 +279,7 @@ export function discardInterruptedRoundReasoningInLog(
   entries: readonly LogEntry[],
   fromIdx: number,
   interruptedTurnIndex: number,
-  patchFlags?: (ids: readonly string[], flags: import("../config/log-jsonl.js").EntryFlags) => void,
+  patchFlags?: (ids: readonly string[], flags: import("../storage/log-jsonl.js").EntryFlags) => void,
 ): void {
   let latestRound: number | undefined;
 
@@ -334,7 +334,7 @@ export function discardInterruptedRoundReasoningInLog(
 export function normalizeInterruptedTurnInLog(
   s: LogSurgery,
   message: string,
-  patchFlags?: (ids: readonly string[], flags: import("../config/log-jsonl.js").EntryFlags) => void,
+  patchFlags?: (ids: readonly string[], flags: import("../storage/log-jsonl.js").EntryFlags) => void,
 ): void {
   let turnStartIndex = -1;
   let interruptedTurnIndex = -1;

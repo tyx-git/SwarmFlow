@@ -6,7 +6,7 @@ import type {
   SealedSchema,
   ThinkingEncryption,
   TransportProtocol,
-} from "../thinking/artifact.js";
+} from "../providers/artifact.js";
 
 // ------------------------------------------------------------------
 

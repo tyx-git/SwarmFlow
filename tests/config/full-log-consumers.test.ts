@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { validateAndRepairLog } from "../../src/config/log-repair.js";
-import { archiveWindow } from "../../src/config/archive.js";
-import { FULL_LOG_CONSUMERS } from "../../src/config/full-log-consumers.js";
+import { validateAndRepairLog } from "../../src/storage/log-repair.js";
+import { archiveWindow } from "../../src/storage/archive.js";
+import { FULL_LOG_CONSUMERS } from "../../src/storage/full-log-consumers.js";
 import { SessionLog } from "../../src/session/log.js";
 import { aggregateTokenUsage } from "../../src/session/usage-accounting.js";
 import { indexChildOutcomesFromLog } from "../../src/session/task-list.js";

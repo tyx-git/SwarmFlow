@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { EDIT_PATCH } from "../../src/tools/definitions.js";
+import { EDIT_PATCH } from "../../src/tools/catalog/definitions.js";
 import { makeScriptedSession, type SessionHarness } from "../helpers/session-harness.js";
 
 function editRound(patch: string) {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { findSessionById } from "../../src/session/resume.js";
-import { randomSessionId } from "../../src/config/storage-layout.js";
+import { randomSessionId } from "../../src/storage/storage-layout.js";
 
 describe("findSessionById", () => {
   it("returns null when the home dir has no projects/", () => {

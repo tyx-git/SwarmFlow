@@ -2,9 +2,9 @@
 
 import type { CommandPickerResult } from "../ui/command-picker.js";
 import type { CommandPickerPresentation } from "../ui/picker.js";
-import type { SessionStore } from "../config/session-store.js";
+import type { SessionStore } from "../storage/session-store.js";
 
-import { type PromptSecretRequest, type PromptSelectRequest } from "../providers/credential-flow.js";
+import { type PromptSecretRequest, type PromptSelectRequest } from "../auth/credential-flow.js";
 
 import { CommandRegistry } from "./registry.js";
 import type { SessionLike } from "../session/contract.js";

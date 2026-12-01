@@ -4,10 +4,10 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { SessionStore } from "../../src/config/session-store.js";
+import { SessionStore } from "../../src/storage/session-store.js";
 import { projectQueuedInputs, projectToTuiEntries } from "../../src/context/projection/tui.js";
 import { projectToApiMessages } from "../../src/context/projection/api.js";
-import { Session } from "../../src/session.js";
+import { Session } from "../../src/session/session.js";
 import { makeScriptedSession } from "../helpers/session-harness.js";
 
 function makeTempDir(prefix: string): string {

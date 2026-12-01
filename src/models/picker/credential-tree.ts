@@ -7,14 +7,14 @@ import {
 } from "../../providers/presets.js";
 import {
   readModelEntries,
-} from "../../models/selection.js";
-import { describeModel } from "../../models/presentation.js";
+} from "../selection.js";
+import { describeModel } from "../presentation.js";
 import {
   currentCredentialKey,
   isCredentialConfigured,
   maskKey,
   resolveCredentialSlot,
-} from "../../providers/credential-flow.js";
+} from "../../auth/credential-flow.js";
 import { loadGlobalSettings } from "../../config/settings/io.js";
 import { type CredentialEndpointTreeContext, type CredentialEndpointTreeOptions, type ModelPickerTreeNode } from "./types.js";
 

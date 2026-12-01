@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { GitIgnoreStack, resolveGlobalIgnoreFiles } from "../../src/tools/gitignore.js";
+import { GitIgnoreStack, resolveGlobalIgnoreFiles } from "../../src/tools/exec/fs/gitignore.js";
 
 function makeTemp(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

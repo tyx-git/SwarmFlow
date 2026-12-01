@@ -7,9 +7,9 @@
 
 import { basename } from "node:path";
 
-import { writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
-import { saveSessionSidecars } from "../../src/config/log-serialization.js";
-import type { LogSessionMeta } from "../../src/config/session-meta.js";
+import { writeLogJsonlSnapshot } from "../../src/storage/log-jsonl.js";
+import { saveSessionSidecars } from "../../src/storage/log-serialization.js";
+import type { LogSessionMeta } from "../../src/storage/session-meta.js";
 import { nowTimestamps } from "../../src/config/timestamps.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 

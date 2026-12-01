@@ -2,9 +2,9 @@
 
 import path from "node:path";
 
-import { context } from "../primitives/context.js";
-import { SafePathError, safePath } from "../security/path.js";
-import { getSensitiveFileReadReason } from "../security/sensitive-files.js";
+import { context } from "../context/primitives.js";
+import { SafePathError, safePath } from "../security/index.js";
+import { getSensitiveFileReadReason } from "../security/index.js";
 import type { FileAttachResult, FileInfo } from "./types.js";
 import { parseReferences } from "./reference.js";
 import { classifyFile } from "./file-kinds.js";

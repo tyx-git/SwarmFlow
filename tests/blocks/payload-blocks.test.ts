@@ -15,7 +15,7 @@ import {
   removePayloadBlocks,
   resolvePayloadFromToolCallLog,
   resolveRoundPayloads,
-} from "../../src/blocks/payload-blocks.js";
+} from "../../src/tools/catalog/payload-blocks.js";
 import {
   createAssistantText,
   createToolCall,

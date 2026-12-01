@@ -3,7 +3,7 @@
 import type { CommandPickerPresentation } from "../../ui/picker.js";
 
 import { resolveModelSelection as resolveModelSelectionCore, type ResolvedModelSelection, parseProviderModelTarget } from "../../models/selection.js";
-import { ensureProviderCredential, resolveCredentialSlot } from "../../providers/credential-flow.js";
+import { ensureProviderCredential, resolveCredentialSlot } from "../../auth/credential-flow.js";
 
 import { hasOAuthTokens, readOAuthAccessToken } from "../../auth/openai/token-store.js";
 import { isTokenExpiring } from "../../auth/openai/jwt.js";

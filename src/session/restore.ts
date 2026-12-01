@@ -7,8 +7,8 @@
 
 import type { LogEntry } from "../context/entry/types.js";
 import { LogIdAllocator } from "../context/entry/id-allocator.js";
-import { createLogSessionMeta, type LogSessionMeta } from "../config/session-meta.js";
-import type { SessionStore } from "../config/session-store.js";
+import { createLogSessionMeta, type LogSessionMeta } from "../storage/session-meta.js";
+import type { SessionStore } from "../storage/session-store.js";
 import type { Agent } from "../agents/agent.js";
 import type { Config } from "../config/loader.js";
 import { resolvePersistedModelSelection, type PersistedModelSelection } from "../models/selection.js";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SourceFile } from "../../src/patches/apply-patch/text-file.js";
+import { SourceFile } from "../../src/tools/exec/edit/apply-patch/text-file.js";
 
 describe("apply-patch SourceFile", () => {
   it("keeps mixed line endings on untouched lines", () => {

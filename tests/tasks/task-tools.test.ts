@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BASIC_TOOLS, KILL_SHELL_TOOL } from "../../src/tools/definitions.js";
+import { BASIC_TOOLS, KILL_SHELL_TOOL } from "../../src/tools/catalog/definitions.js";
 import {
   ASK_TOOL,
   AWAIT_EVENT_TOOL,
@@ -9,9 +9,9 @@ import {
   MEMORY_TOOL,
   SEND_TOOL,
   SPAWN_TOOL,
-} from "../../src/tools/comm.js";
-import { TASK_CONTROL_TOOLS, TASK_TOOLS } from "../../src/tools/tasks.js";
-import { ensureCommTools, ensureTaskTools } from "../../src/tools/runtime.js";
+} from "../../src/tools/catalog/comm.js";
+import { TASK_CONTROL_TOOLS, TASK_TOOLS } from "../../src/tools/exec/tasks/tasks.js";
+import { ensureCommTools, ensureTaskTools } from "../../src/tools/runtime/runtime.js";
 import type { ToolDef } from "../../src/providers/types.js";
 import { CHILD_SESSION_CAPABILITIES, ROOT_SESSION_CAPABILITIES } from "../../src/session/capabilities.js";
 
@@ -178,7 +178,7 @@ describe("reload is user-only", () => {
   it("ships no reload tool definition", async () => {
     // 回归锁：装配逻辑可能被改坏，但工具定义本身也不应存在。
     // 若这里失败，说明有人把模型可触达的 reload 工具加回来了。
-    const comm = await import("../../src/tools/comm.js");
+    const comm = await import("../../src/tools/catalog/comm.js");
     expect(Object.keys(comm)).not.toContain("RELOAD_TOOL");
   });
 });

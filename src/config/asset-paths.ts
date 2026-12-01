@@ -15,7 +15,7 @@ import {
   HOME_DIR,
   TEMPLATES_DIR,
 } from "../env.js";
-import { projectSlug } from "./storage-layout.js";
+import { projectSlug } from "../storage/storage-layout.js";
 
 /**
  * 四层扩展发现路径（优先级从高到低）：

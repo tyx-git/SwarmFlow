@@ -4,16 +4,16 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { AskPendingError, toPendingAskUi, type AgentQuestion } from "../../src/ask.js";
+import { AskPendingError, toPendingAskUi, type AgentQuestion } from "../../src/session/ask.js";
 import { createEphemeralLogState } from "../../src/context/ephemeral-log.js";
-import { Session } from "../../src/session.js";
+import { Session } from "../../src/session/session.js";
 import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";
 import { createToolCall } from "../../src/context/entry/factories.js";
 import { SessionLog } from "../../src/session/log.js";
-import { SessionStore } from "../../src/config/session-store.js";
+import { SessionStore } from "../../src/storage/session-store.js";
 import { saveLog } from "../helpers/log-fixture.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
-import { asyncRunToolLoop } from "../../src/agents/tool-loop/run.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
+import { asyncRunToolLoop } from "../../src/tools/loop/run.js";
 import { HookRuntime } from "../../src/hooks/dispatcher.js";
 import { BaseProvider } from "../../src/providers/base.js";
 import { ProviderResponse, Usage } from "../../src/providers/response.js";

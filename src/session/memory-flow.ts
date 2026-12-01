@@ -10,12 +10,12 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { payloadBlockBody } from "../blocks/payload-blocks.js";
+import { payloadBlockBody } from "../tools/catalog/payload-blocks.js";
 import { getSwarmflowHomeDir } from "../config/home-dir.js";
 import { globalMemoryPath } from "../prompts/assembler.js";
 import { ToolResult } from "../providers/response.js";
-import { atomicWriteTextFile, withFileWriteLock } from "../tools/file-write.js";
-import { expectArgsObject } from "../tools/arg-validation.js";
+import { atomicWriteTextFile, withFileWriteLock } from "../tools/exec/fs/file-write.js";
+import { expectArgsObject } from "../tools/runtime/arg-validation.js";
 import { MEMORY_MAX_BYTES, MEMORY_MAX_LINE_CHARS, MEMORY_MAX_LINES } from "../env.js";
 
 export { MEMORY_MAX_BYTES, MEMORY_MAX_LINE_CHARS, MEMORY_MAX_LINES } from "../env.js";

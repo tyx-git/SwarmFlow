@@ -7,11 +7,11 @@ import { appendFileSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { LOG_JSONL, LOG_JSONL_VERSION, appendRecords, loadLogJsonl, loadModelContext } from "../../src/config/log-jsonl.js";
-import { entryToSnake } from "../../src/config/log-codec.js";
-import { openTuiHistoryPager } from "../../src/config/log-history.js";
-import { createLogSessionMeta, saveSessionMeta } from "../../src/config/session-meta.js";
-import { writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
+import { LOG_JSONL, LOG_JSONL_VERSION, appendRecords, loadLogJsonl, loadModelContext } from "../../src/storage/log-jsonl.js";
+import { entryToSnake } from "../../src/storage/log-codec.js";
+import { openTuiHistoryPager } from "../../src/storage/log-history.js";
+import { createLogSessionMeta, saveSessionMeta } from "../../src/storage/session-meta.js";
+import { writeLogJsonlSnapshot } from "../../src/storage/log-jsonl.js";
 import { createAssistantText, createCompactContext, createCompactMarker, createSystemPrompt, createUserMessage } from "../../src/context/entry/factories.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 

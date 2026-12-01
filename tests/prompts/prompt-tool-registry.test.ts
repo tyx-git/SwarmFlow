@@ -16,8 +16,8 @@ import {
   CHILD_SESSION_CAPABILITIES,
   ROOT_SESSION_CAPABILITIES,
 } from "../../src/session/capabilities.js";
-import { SEND_TOOL } from "../../src/tools/comm.js";
-import { ensureCommTools, ensureSkillTool, ensureTaskTools } from "../../src/tools/runtime.js";
+import { SEND_TOOL } from "../../src/tools/catalog/comm.js";
+import { ensureCommTools, ensureSkillTool, ensureTaskTools } from "../../src/tools/runtime/runtime.js";
 
 const TEMPLATE_ROOT = join(process.cwd(), "prompts", "templates");
 const ROOT_ROLES = new Set(["queen"]);

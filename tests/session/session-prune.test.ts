@@ -14,9 +14,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { archiveWindow } from "../../src/config/archive.js";
-import { loadLogJsonl, writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
-import { createLogSessionMeta, type LogSessionMeta } from "../../src/config/session-meta.js";
+import { archiveWindow } from "../../src/storage/archive.js";
+import { loadLogJsonl, writeLogJsonlSnapshot } from "../../src/storage/log-jsonl.js";
+import { createLogSessionMeta, type LogSessionMeta } from "../../src/storage/session-meta.js";
 import {
   createAssistantText,
   createCompactMarker,

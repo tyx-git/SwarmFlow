@@ -8,9 +8,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 
-import { SessionStore } from "../../src/config/session-store.js";
-import { writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
+import { SessionStore } from "../../src/storage/session-store.js";
+import { writeLogJsonlSnapshot } from "../../src/storage/log-jsonl.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
 import { listSessionsForProject } from "../../src/session/resume.js";
 
 const tempDirs: string[] = [];

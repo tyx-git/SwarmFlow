@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { executeTool } from "../../src/tools/dispatch.js";
-import { buildToolExecutors } from "../../src/tools/runtime.js";
+import { executeTool } from "../../src/tools/runtime/dispatch.js";
+import { buildToolExecutors } from "../../src/tools/runtime/runtime.js";
 
 const cleanup: string[] = [];
 

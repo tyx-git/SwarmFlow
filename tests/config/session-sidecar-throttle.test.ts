@@ -16,8 +16,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { saveSessionSidecars } from "../../src/config/log-serialization.js";
-import { createLogSessionMeta, type LogSessionMeta } from "../../src/config/session-meta.js";
+import { saveSessionSidecars } from "../../src/storage/log-serialization.js";
+import { createLogSessionMeta, type LogSessionMeta } from "../../src/storage/session-meta.js";
 
 const tempDirs: string[] = [];
 const PINNED_MTIME = new Date("2001-02-03T04:05:06.000Z");

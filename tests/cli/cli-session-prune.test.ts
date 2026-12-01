@@ -14,10 +14,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { archiveWindow } from "../../src/config/archive.js";
-import { writeLogJsonlSnapshot } from "../../src/config/log-jsonl.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
-import { projectSlug } from "../../src/config/storage-layout.js";
+import { archiveWindow } from "../../src/storage/archive.js";
+import { writeLogJsonlSnapshot } from "../../src/storage/log-jsonl.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
+import { projectSlug } from "../../src/storage/storage-layout.js";
 import {
   createAssistantText,
   createCompactMarker,

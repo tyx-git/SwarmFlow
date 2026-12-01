@@ -4,7 +4,7 @@ import {
   computeRetryDelay,
   retrySleep,
   MAX_NETWORK_RETRIES,
-} from "../../src/network/retry.js";
+} from "../../src/lib/retry.js";
 
 // ------------------------------------------------------------------
 // isRetryableNetworkError

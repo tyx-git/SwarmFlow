@@ -7,12 +7,12 @@ import { mkdirSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
-import { loadLog } from "../../src/config/log-serialization.js";
+import { loadLog } from "../../src/storage/log-serialization.js";
 import { saveLog } from "../helpers/log-fixture.js";
-import { validateAndRepairLog } from "../../src/config/log-repair.js";
-import { archiveWindow, loadArchive, restoreArchiveToEntries } from "../../src/config/archive.js";
+import { validateAndRepairLog } from "../../src/storage/log-repair.js";
+import { archiveWindow, loadArchive, restoreArchiveToEntries } from "../../src/storage/archive.js";
 import { SessionLog } from "../../src/session/log.js";
-import { createLogSessionMeta, type LogSessionMeta } from "../../src/config/session-meta.js";
+import { createLogSessionMeta, type LogSessionMeta } from "../../src/storage/session-meta.js";
 import { createSystemPrompt, createUserMessage, createAssistantText, createReasoning, createToolCall, createToolResult, createCompactMarker, createCompactContext, createAskRequest, createAskResolution } from "../../src/context/entry/factories.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 

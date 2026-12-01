@@ -11,7 +11,7 @@
  * "系统提示与任务清单会被自动重注入"的描述与运行时实际行为一致。
  */
 
-import type { Task, TaskResumeHint } from "../tasks/types.js";
+import type { Task, TaskResumeHint } from "../tasks/index.js";
 
 // -- Compact Prompt: 正常输出场景 --
 /**

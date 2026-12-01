@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { toolWebFetch } from "../../src/tools/web-fetch.js";
+import { toolWebFetch } from "../../src/tools/exec/web/web-fetch.js";
 
 describe("toolWebFetch", () => {
   const originalFetch = globalThis.fetch;

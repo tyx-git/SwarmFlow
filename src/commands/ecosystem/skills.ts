@@ -1,7 +1,7 @@
 /** /skills 技能可用性管理、技能斜杠命令注册与重载同步。 */
 
 
-import { resolveSkillContent, type SkillMeta } from "../../skills/loader.js";
+import { resolveSkillContent, type SkillMeta } from "../../skills/index.js";
 
 import { createUiText, getUiLanguage, type UiText } from "../../ui/text.js";
 

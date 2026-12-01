@@ -14,7 +14,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { BashToken, ParsedBashCommand, ParsedBashSegment } from "./bash/types.js";
 import type { InvocationAssessment, PermissionClass } from "./types.js";
-import { parseTrackableBashMutation } from "../tools/mutations.js";
+import { parseTrackableBashMutation } from "../tools/runtime/mutations.js";
 import { osCapabilities } from "../platform/index.js";
 import type { ShellKind } from "../platform/index.js";
 import { resolveCdContextParsed } from "./cd-context.js";

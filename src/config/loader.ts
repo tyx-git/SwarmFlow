@@ -10,13 +10,13 @@ import { readOAuthAccessToken, hasOAuthTokens } from "../auth/openai/token-store
 import { getProviderDefaultBaseUrl } from "../providers/defaults.js";
 import { findProviderPreset } from "../providers/presets.js";
 import { providerApiKeyName } from "../providers/provider-specs.js";
-import { getDotenvKey, resolveDotenvRef } from "../lifecycle/dotenv.js";
+import { getDotenvKey, resolveDotenvRef } from "./dotenv.js";
 import type { CustomModelEntry, ProviderEntry, SwarmflowSettings } from "./settings/types.js";
 import {
   resolveSealedSchema,
   resolveThinkingEncryption,
   resolveTransportProtocol,
-} from "../thinking/artifact.js";
+} from "../providers/artifact.js";
 import type { ModelApiKeySource, ModelConfig, ModelConfigEntry, MCPServerConfig } from "./types.js";
 import {
   getContextLength,

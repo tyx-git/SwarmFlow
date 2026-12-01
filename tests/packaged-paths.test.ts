@@ -19,11 +19,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { buildDefaultRegistry } from "../src/commands/registration.js";
 import { getBundledAssetsDir, resolveAssetPaths } from "../src/config/asset-paths.js";
-import { projectSlug } from "../src/config/storage-layout.js";
-import { SessionStore } from "../src/config/session-store.js";
+import { projectSlug } from "../src/storage/storage-layout.js";
+import { SessionStore } from "../src/storage/session-store.js";
 import { resolveOpenTuiEntry } from "../src/cli.js";
-import { bundledJqPath } from "../src/tools/json-query.js";
-import { resolveBundledSearchExecutable } from "../src/tools/native-search.js";
+import { bundledJqPath } from "../src/tools/exec/data/json-query.js";
+import { resolveBundledSearchExecutable } from "../src/tools/exec/search/native-search.js";
 
 function makeTempRoot(label: string): string {
   return mkdtempSync(join(tmpdir(), `swarmflow-pkg-${label}-`));
@@ -241,7 +241,7 @@ describe("dist assembly", () => {
 
   beforeAll(() => {
     output = makeTempRoot("dist-assembly");
-    execFileSync(process.execPath, [join(process.cwd(), "scripts", "copy-node-assets.mjs"), output], {
+    execFileSync(process.execPath, [join(process.cwd(), "scripts", "copy.mjs"), output], {
       cwd: process.cwd(),
       stdio: "pipe",
     });

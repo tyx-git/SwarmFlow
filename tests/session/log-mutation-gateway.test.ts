@@ -24,7 +24,7 @@ import {
   type EntryFlags,
   type JsonlRecord,
   type UpsertRecord,
-} from "../../src/config/log-jsonl.js";
+} from "../../src/storage/log-jsonl.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 import {
   createAssistantText,

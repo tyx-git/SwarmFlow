@@ -10,9 +10,9 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { Session } from "../../src/session.js";
+import { Session } from "../../src/session/session.js";
 import { SubAgentFactory } from "../../src/session/subagent-factory.js";
-import { executeTool } from "../../src/tools/dispatch.js";
+import { executeTool } from "../../src/tools/runtime/dispatch.js";
 
 function makeTemplateFactory(artifactsDir: string): SubAgentFactory {
   // Template-path resolution only touches resolveSessionArtifacts; the other

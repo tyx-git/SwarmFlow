@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
-import { loadLog } from "../../src/config/log-serialization.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
+import { loadLog } from "../../src/storage/log-serialization.js";
 import { saveLog } from "../helpers/log-fixture.js";
 import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";
 import { childPromptCacheKey } from "../../src/session/children/formatting.js";

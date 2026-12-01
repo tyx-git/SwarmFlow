@@ -8,19 +8,19 @@
 import { basename } from "node:path";
 
 import type { Agent } from "../agents/agent.js";
-import type { SessionStore } from "../config/session-store.js";
+import type { SessionStore } from "../storage/session-store.js";
 import type { LogEntry } from "../context/entry/types.js";
 import { ToolResult } from "../providers/response.js";
 import type { ChildTaskHandoff } from "./tree-types.js";
-import { decideChildResume, describeResumeReason, type ChildOutcome, type ResumeReason, type TerminationCause } from "../tasks/reconcile.js";
+import { decideChildResume, describeResumeReason, type ChildOutcome, type ResumeReason, type TerminationCause } from "../tasks/index.js";
 import type { SessionCapabilities } from "./capabilities.js";
 import type { ChildSessionManager } from "./children/manager.js";
-import { TaskStore, taskStorePath } from "../tasks/store.js";
-import { normalizeTaskStatusInput } from "../tasks/normalize.js";
-import type { Task, TaskResumeHint, TaskUpdateFields } from "../tasks/types.js";
-import { ensureTaskTools } from "../tools/runtime.js";
-import { argOptionalString, argRequiredString } from "../tools/arg-validation.js";
-import { readResumeHint } from "../tasks/resume.js";
+import { TaskStore, taskStorePath } from "../tasks/index.js";
+import { normalizeTaskStatusInput } from "../tasks/index.js";
+import type { Task, TaskResumeHint, TaskUpdateFields } from "../tasks/index.js";
+import { ensureTaskTools } from "../tools/runtime/runtime.js";
+import { argOptionalString, argRequiredString } from "../tools/runtime/arg-validation.js";
+import { readResumeHint } from "../tasks/index.js";
 import { buildContinuationPrompt } from "./prompts.js";
 import { isAgentRoleId } from "./subagent-settings.js";
 

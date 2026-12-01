@@ -8,7 +8,7 @@ import { createDisplayTheme } from "../../external/opentui/display/theme/default
 import { presentationTransform } from "../../external/opentui/presentation/transform.js";
 import type { PresentationEntry } from "../../external/opentui/presentation/types.js";
 import type { ReconciledConversationEntry } from "../../external/opentui/transcript/types.js";
-import type { FileModifyDisplayData } from "../../src/patches/hunk.js";
+import type { FileModifyDisplayData } from "../../src/tools/exec/edit/hunk.js";
 
 const PATCH = [
   "*** Begin Patch",

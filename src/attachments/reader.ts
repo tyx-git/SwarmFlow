@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { isLegacyBinaryDocumentPath, legacyBinaryDocumentMessage, loadProjectedDocumentView, projectedDocumentLabel } from "../context/document/view.js";
+import { isLegacyBinaryDocumentPath, legacyBinaryDocumentMessage, loadProjectedDocumentView, projectedDocumentLabel } from "../documents/index.js";
 import type { FileInfo } from "./types.js";
 import {
   CODE_EXTENSIONS,

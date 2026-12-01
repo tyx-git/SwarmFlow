@@ -6,13 +6,13 @@ import { describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync, statSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { LOG_JSONL, readRecords } from "../../src/config/log-jsonl.js";
-import { loadLog } from "../../src/config/log-serialization.js";
+import { LOG_JSONL, readRecords } from "../../src/storage/log-jsonl.js";
+import { loadLog } from "../../src/storage/log-serialization.js";
 import { applySessionRestore } from "../../src/session/resume.js";
-import { shouldPersistEntry } from "../../src/config/log-write-policy.js";
+import { shouldPersistEntry } from "../../src/storage/log-write-policy.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
 import { createReasoning, createTokenUpdate, createTurnEnd, createTurnStart } from "../../src/context/entry/factories.js";
 import { aggregateTokenUsage } from "../../src/session/usage-accounting.js";
 import { makeScriptedSession, testToolDef } from "../helpers/session-harness.js";

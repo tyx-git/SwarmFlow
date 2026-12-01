@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { sessionMetaFromSnake } from "../../src/config/log-codec.js";
+import { sessionMetaFromSnake } from "../../src/storage/log-codec.js";
 import {
   LOG_JSONL,
   LOG_JSONL_VERSION,
@@ -18,7 +18,7 @@ import {
   type JsonlRecord,
   type SessionRecord,
   type UpsertRecord,
-} from "../../src/config/log-jsonl.js";
+} from "../../src/storage/log-jsonl.js";
 
 function sessionRecord(overrides: Partial<SessionRecord> = {}): SessionRecord {
   return {

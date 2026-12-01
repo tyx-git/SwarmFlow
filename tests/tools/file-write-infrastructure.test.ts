@@ -14,11 +14,11 @@ import { describe, expect, it } from "vitest";
 import {
   atomicWriteTextFile,
   withFileWriteLock,
-} from "../../src/tools/file-write.js";
+} from "../../src/tools/exec/fs/file-write.js";
 import {
   FileVersionConflictError,
   getFileVersionSnapshot,
-} from "../../src/tools/file-version.js";
+} from "../../src/tools/exec/fs/file-version.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

@@ -13,9 +13,9 @@ import {
   retainArchivedMeta,
   type ArchivedEntryRecord,
   type ArchivedTurnInfo,
-} from "../config/archive.js";
-import { LOG_JSONL_VERSION, type EntryFlags, type JsonlRecord } from "../config/log-jsonl.js";
-import { entryToSnake } from "../config/log-codec.js";
+} from "../storage/archive.js";
+import { LOG_JSONL_VERSION, type EntryFlags, type JsonlRecord } from "../storage/log-jsonl.js";
+import { entryToSnake } from "../storage/log-codec.js";
 
 /** 压缩提交所需的路由信息；marker/context 必须一起落盘。 */
 export interface CompactCheckpointMeta {

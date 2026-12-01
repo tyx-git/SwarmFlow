@@ -8,12 +8,12 @@
 import { randomUUID } from "node:crypto";
 import { isAbsolute, relative, resolve } from "node:path";
 
-import type { ToolPreflightContext, ToolPreflightDecision } from "../agents/tool-loop/types.js";
-import type { ToolExecutor } from "../tools/executor-types.js";
+import type { ToolPreflightContext, ToolPreflightDecision } from "../tools/loop/types.js";
+import type { ToolExecutor } from "../tools/runtime/executor-types.js";
 import { HookRuntime, type HookPayload } from "../hooks/index.js";
-import { ToolGate } from "../tools/runtime.js";
-import type { ApprovalRequest } from "../ask.js";
-import type { AskRequest } from "../ask.js";
+import { ToolGate } from "../tools/runtime/runtime.js";
+import type { ApprovalRequest } from "./ask.js";
+import type { AskRequest } from "./ask.js";
 import { createAskRequest, createToolResult as createToolResultEntry } from "../context/entry/factories.js";
 import type { LogEntry } from "../context/entry/types.js";
 import type { PermissionAdvisor } from "../permissions/index.js";
@@ -22,10 +22,10 @@ import type { Agent } from "../agents/agent.js";
 import type { DrainPendingToolCallsResult } from "./turn-types.js";
 import type { SessionLog } from "./log.js";
 
-import type { ProgressReporter } from "../logging/progress.js";
-import { buildToolResultPreview } from "../agents/tool-loop/display.js";
-import { resolvePayloadFromToolCallLog } from "../blocks/payload-blocks.js";
-import { formatParseError, parsePatch, ParseError } from "../patches/apply-patch/index.js";
+import type { ProgressReporter } from "../logging/index.js";
+import { buildToolResultPreview } from "../tools/loop/display.js";
+import { resolvePayloadFromToolCallLog } from "../tools/catalog/payload-blocks.js";
+import { formatParseError, parsePatch, ParseError } from "../tools/exec/edit/apply-patch/index.js";
 
 /** 工具排空所需的会话侧成员（B 策略下由 Session 公开）。 */
 export interface ToolDrainHost {

@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { MEMORY_TOOL } from "../../src/tools/comm.js";
-import { BASIC_TOOLS_MAP } from "../../src/tools/definitions.js";
-import { TASK_UPDATE_TOOL } from "../../src/tools/tasks.js";
+import { MEMORY_TOOL } from "../../src/tools/catalog/comm.js";
+import { BASIC_TOOLS_MAP } from "../../src/tools/catalog/definitions.js";
+import { TASK_UPDATE_TOOL } from "../../src/tools/exec/tasks/tasks.js";
 
 /**
  * 工具契约与角色文档的一致性：

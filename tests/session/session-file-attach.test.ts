@@ -5,9 +5,9 @@ import { join, dirname } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import JSZip from "jszip";
 
-import { Session } from "../../src/session.js";
+import { Session } from "../../src/session/session.js";
 import { resolveImageRef, extractAndSaveImages } from "../../src/session/attachments.js";
-import { executeTool } from "../../src/tools/dispatch.js";
+import { executeTool } from "../../src/tools/runtime/dispatch.js";
 
 // All four document formats below are real minimal files run through the real
 // converters. No module mock here: the test runner loads every test file's top level

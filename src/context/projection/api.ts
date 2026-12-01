@@ -8,7 +8,7 @@ import type { LogEntry } from "../entry/types.js";
 
 import { mergeConsecutiveSameRole } from "../message-merging.js";
 import { buildActiveContextView, flattenActiveContextEntries } from "../active-context.js";
-import { normalizeThinkingArtifact } from "../../thinking/artifact.js";
+import { normalizeThinkingArtifact } from "../../providers/artifact.js";
 
 // ------------------------------------------------------------------
 // API 投影

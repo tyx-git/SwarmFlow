@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGlobalSettings } from "../../src/config/settings/io.js";
-import { setDotenvKey } from "../../src/lifecycle/dotenv.js";
+import { setDotenvKey } from "../../src/config/dotenv.js";
 
 const prompts = vi.hoisted(() => ({ select: vi.fn(), input: vi.fn() }));
 vi.mock("@inquirer/prompts", () => prompts);
 
-import { runInitWizard } from "../../src/lifecycle/init-wizard.js";
+import { runInitWizard } from "../../src/cli/init-wizard.js";
 
 const createdHomes: string[] = [];
 afterEach(() => {

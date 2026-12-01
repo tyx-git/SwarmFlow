@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDefaultRegistry } from "../../src/commands/registration.js";
 import type { CommandContext } from "../../src/commands/types.js";
 import { Config } from "../../src/config/loader.js";
-import { loadDotenv, setDotenvKey } from "../../src/lifecycle/dotenv.js";
+import { loadDotenv, setDotenvKey } from "../../src/config/dotenv.js";
 
 const MODEL_TEST_ENV_VARS = [
   "OPENAI_API_KEY",

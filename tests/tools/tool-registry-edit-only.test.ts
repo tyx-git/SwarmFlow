@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { BASIC_TOOLS, BASIC_TOOLS_MAP } from "../../src/tools/definitions.js";
-import { TOOL_PACKS } from "../../src/prompts/templates.js";
+import { BASIC_TOOLS, BASIC_TOOLS_MAP } from "../../src/tools/catalog/definitions.js";
+import { TOOL_PACKS } from "../../src/tools/catalog/selection.js";
 
 describe("edit-only tool registry", () => {
   it("exposes edit by default and no longer registers the old writers", () => {

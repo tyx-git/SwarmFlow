@@ -8,10 +8,10 @@
 import { hasOAuthTokens } from "../auth/openai/token-store.js";
 import { findProviderPreset } from "../providers/presets.js";
 import { providerApiKeyName } from "../providers/provider-specs.js";
-import { getDotenvKey } from "../lifecycle/dotenv.js";
+import { getDotenvKey } from "../config/dotenv.js";
 import type { ModelApiKeySource } from "../config/types.js";
 import type { ModelResolutionSession } from "../session/contract.js";
-import { describeModel } from "../models/presentation.js";
+import { describeModel } from "./presentation.js";
 import { DEFAULT_CONTEXT_LENGTH } from "../env.js";
 
 /** 模型条目接口 */

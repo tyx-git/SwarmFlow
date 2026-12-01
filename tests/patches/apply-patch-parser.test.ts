@@ -4,7 +4,7 @@ import {
   ParseError,
   formatParseError,
   parsePatch,
-} from "../../src/patches/apply-patch/parser.js";
+} from "../../src/tools/exec/edit/apply-patch/parser.js";
 
 describe("apply-patch parser", () => {
   it("parses an add-file hunk and always appends a newline", () => {

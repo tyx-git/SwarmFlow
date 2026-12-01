@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { ApprovalRequest } from "../../src/ask.js";
+import type { ApprovalRequest } from "../../src/session/ask.js";
 import {
   ScriptedProvider,
   makeScriptedAgentObject,

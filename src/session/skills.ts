@@ -6,8 +6,8 @@
 
 import type { Agent } from "../agents/agent.js";
 import { ToolResult } from "../providers/response.js";
-import { ensureSkillTool } from "../tools/runtime.js";
-import { loadSkillsMulti, resolveSkillContent, type SkillMeta } from "../skills/loader.js";
+import { ensureSkillTool } from "../tools/runtime/runtime.js";
+import { loadSkillsMulti, resolveSkillContent, type SkillMeta } from "../skills/index.js";
 import type { SessionCapabilities } from "./capabilities.js";
 
 /** 技能管理所需的会话侧成员（B 策略下由 Session 公开）。 */

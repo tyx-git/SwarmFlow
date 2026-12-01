@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { asyncRunToolLoop } from "../../src/agents/tool-loop/run.js";
+import { asyncRunToolLoop } from "../../src/tools/loop/run.js";
 import { createEphemeralLogState } from "../../src/context/ephemeral-log.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 import { BaseProvider } from "../../src/providers/base.js";

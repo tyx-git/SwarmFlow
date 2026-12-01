@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { Config } from "../../src/config/loader.js";
-import { setDotenvKey, unsetDotenvKey } from "../../src/lifecycle/dotenv.js";
+import { setDotenvKey, unsetDotenvKey } from "../../src/config/dotenv.js";
 import { providerApiKeyName } from "../../src/providers/provider-specs.js";
 
 vi.mock("../../src/auth/openai/token-store.js", () => ({

@@ -7,9 +7,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { LOG_JSONL_VERSION, appendRecords, type SessionRecord } from "../../src/config/log-jsonl.js";
-import { createLogSessionMeta, saveSessionMeta } from "../../src/config/session-meta.js";
-import { SessionStore } from "../../src/config/session-store.js";
+import { LOG_JSONL_VERSION, appendRecords, type SessionRecord } from "../../src/storage/log-jsonl.js";
+import { createLogSessionMeta, saveSessionMeta } from "../../src/storage/session-meta.js";
+import { SessionStore } from "../../src/storage/session-store.js";
 
 const tempDirs: string[] = [];
 

@@ -12,7 +12,7 @@ import {
   type SealedSchema,
   type ThinkingEncryption,
   type TransportProtocol,
-} from "../thinking/artifact.js";
+} from "./artifact.js";
 
 export const PROVIDER_REGISTRY_SCHEMA_VERSION = 1;
 

@@ -7,12 +7,12 @@ import type {
   CommandOption,
   Session as TuiSession,
 } from "../../src/ui/contracts.js";
-import type { SessionStore } from "../../src/config/session-store.js";
+import type { SessionStore } from "../../src/storage/session-store.js";
 import type { ChildSessionSnapshot } from "../../src/session/tree-types.js";
 import { shouldLoadEarlierHistory, shouldLoadOnPageUp } from "./transcript/history-autoload.js";
 import { buildHistoryBanner } from "./transcript/history-banner.js";
 import { persistSessionLog, SessionSaveController } from "./autosave.js";
-import { TUI_HISTORY_PAGE_ENTRIES } from "../../src/config/log-history.js";
+import { TUI_HISTORY_PAGE_ENTRIES } from "../../src/storage/log-history.js";
 import { resolveInheritedThinkingLevel } from "../../src/session/role-model-resolver.js";
 import { persistCurrentModelSelection } from "../../src/config/settings/io.js";
 import { projectQueuedInputs } from "../../src/context/projection/tui.js";
@@ -34,12 +34,12 @@ import type {
   AgentQuestionAnswer,
   AgentQuestionDecision,
   AgentQuestionItem,
-} from "../../src/ask.js";
+} from "../../src/session/ask.js";
 import type {
   PromptChoice,
   PromptSecretRequest,
   PromptSelectRequest,
-} from "../../src/providers/credential-flow.js";
+} from "../../src/auth/credential-flow.js";
 import type { CommandPickerPresentation } from "../../src/ui/picker.js";
 import {
   acceptCommandPickerSelection,

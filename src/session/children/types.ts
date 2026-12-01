@@ -6,11 +6,11 @@ import type { HookEvent, HookPayload } from "../../hooks/index.js";
 
 import type { LogEntry } from "../../context/entry/types.js";
 
-import { type LoadLogResult } from "../../config/log-serialization.js";
+import { type LoadLogResult } from "../../storage/log-serialization.js";
 
-import type { ProgressReporter } from "../../logging/progress.js";
+import type { ProgressReporter } from "../../logging/index.js";
 
-import type { Session } from "../../session.js";
+import type { Session } from "../session.js";
 
 import {
   type ChildSessionLifecycle,

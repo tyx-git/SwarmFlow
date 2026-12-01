@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createPatch } from "diff";
 
-import { writeGzipJsonlEnvelopeAtomicSync } from "../../src/config/gzip-json.js";
+import { writeGzipJsonlEnvelopeAtomicSync } from "../../src/storage/gzip-json.js";
 
 import { ToolResult } from "../../src/providers/response.js";
 import type { LogEntry } from "../../src/context/entry/types.js";

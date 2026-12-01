@@ -7,7 +7,7 @@
 
 import type { LogEntry } from "../context/entry/types.js";
 import { createUserMessage as createUserMessageEntry } from "../context/entry/factories.js";
-import type { TaskStore } from "../tasks/store.js";
+import type { TaskStore } from "../tasks/index.js";
 import type { DeliverMessageResult, MessageEnvelope } from "./tree-types.js";
 import type { SessionLog } from "./log.js";
 

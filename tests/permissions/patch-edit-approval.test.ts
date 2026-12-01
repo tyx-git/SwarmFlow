@@ -10,8 +10,8 @@ import {
   type PermissionMode,
 } from "../../src/permissions/index.js";
 import { beforeToolExecute } from "../../src/session/tool-drain.js";
-import type { GateDecision } from "../../src/tools/runtime.js";
-import type { ToolPreflightContext } from "../../src/agents/tool-loop/types.js";
+import type { GateDecision } from "../../src/tools/runtime/runtime.js";
+import type { ToolPreflightContext } from "../../src/tools/loop/types.js";
 
 function posix(value: string): string {
   return value.replace(/\\/g, "/");

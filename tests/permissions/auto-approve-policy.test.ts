@@ -10,7 +10,7 @@ import {
   PermissionRuleStore,
   type PermissionMode,
 } from "../../src/permissions/index.js";
-import type { GateDecision } from "../../src/tools/runtime.js";
+import type { GateDecision } from "../../src/tools/runtime/runtime.js";
 
 interface Fixture {
   root: string;

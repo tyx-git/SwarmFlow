@@ -120,16 +120,34 @@ Provider 的 API key 不写入 `settings.json`，只保存在 `~/.swarmflow/.env
 
 ```
 src/
-├── cli.ts            # 入口
+├── cli.ts            # CLI 入口（Commander）
+├── env.ts            # 环境变量与运行时常量
+├── index.ts          # 公共 barrel：聚合各模块出口
+├── cli/              # 交互式启动流程（init 向导、会话选择）
 ├── commands/         # 斜杠命令注册表与处理器
-├── agents/           # Agent 与工具循环
+├── agents/           # Agent 定义与运行时
 ├── providers/        # Anthropic / OpenAI / DeepSeek 等适配器
-├── session/          # 会话生命周期、rewind、子代理
+├── session/          # 会话生命周期、rewind、子代理、工具循环
 ├── context/          # 上下文视图、摘要、日志投影
-├── tools/            # bash、edit、read、web search、MCP
-├── config/           # 配置、持久化、模型注册
+├── storage/          # 会话日志、归档、锁与存储修复
+├── tools/            # 工具目录、运行时与执行器（catalog/runtime/exec）
+├── documents/        # Office/PDF 等文档投影
+├── attachments/      # 附件扫描、图片压缩与引用解析
+├── models/           # 模型发现、选择与展示
+├── config/           # 设置、模型配置、主题与能力表
+├── mcp/              # MCP 客户端与服务器配置
+├── auth/             # 凭据流与 OpenAI OAuth
+├── permissions/      # 权限模式与 bash 审批分类
 ├── platform/         # 跨平台能力（浏览器、剪贴板、shell、代理）
-└── ...
+├── ui/               # TUI 共享契约、选择器与文案
+├── hooks/            # 生命周期钩子
+├── lib/              # 通用工具（文件哈希、JSONC、行窗口）
+├── logging/          # 日志、进度与环境快照
+├── security/         # 敏感文件与脱敏
+├── tasks/            # 任务列表快照
+├── skills/           # 技能加载
+├── prompts/          # Agent 角色模板组装
+└── browser-preview/  # 浏览器预览与设计助手
 
 prompts/              # Agent 角色模板（queen/scout/worker/reviewer）
 skills/               # 可插拔 Agent Skills（兼容 Codex / Claude Code）
@@ -137,6 +155,8 @@ tests/                # vitest 测试
 scripts/              # 构建与安装脚本（SEA 打包、install.sh/ps1）
 external/             # opentui（fork 的 TUI 渲染核心）等
 ```
+
+每个模块目录都有 `index.ts` 作为对外唯一出口：模块之间只通过 `<模块>/index.js` 引用，模块内部文件不跨模块直连（type-only import 除外）。运行期依赖环由 `node scripts/check-module-graph.mjs` 检查，当前只允许一个已登记的 16 模块环。
 
 ## 构建
 

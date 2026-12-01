@@ -2,8 +2,8 @@
 
 import path from "node:path";
 
-import { isProjectedDocumentPath } from "../context/document/view.js";
-import { EXCLUDE_DIRS } from "../tools/scan-exclusions.js";
+import { isProjectedDocumentPath } from "../documents/index.js";
+import { EXCLUDE_DIRS } from "../tools/exec/search/scan-exclusions.js";
 
 export {
   CODE_LINE_LIMIT,

@@ -9,11 +9,11 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import type { TurnLifecycleEvent } from "../../src/session.js";
-import { loadLog } from "../../src/config/log-serialization.js";
+import type { TurnLifecycleEvent } from "../../src/session/session.js";
+import { loadLog } from "../../src/storage/log-serialization.js";
 import { projectToApiMessages } from "../../src/context/projection/api.js";
 import { projectToTuiEntries } from "../../src/context/projection/tui.js";
-import { MAX_INCOMPLETE_TURN_RETRIES, MAX_NETWORK_RETRIES } from "../../src/network/retry.js";
+import { MAX_INCOMPLETE_TURN_RETRIES, MAX_NETWORK_RETRIES } from "../../src/lib/retry.js";
 import {
   ScriptedProvider,
   makeScriptedAgentObject,
@@ -26,8 +26,8 @@ import {
 
 // 网络重试的真实退避是 5/10/20/40/80 秒；本文件的断言只关心日志条目，
 // 不关心等待时长，因此把睡眠替换为空实现，避免一条用例阻塞两分半。
-vi.mock("../../src/network/retry.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/network/retry.js")>();
+vi.mock("../../src/lib/retry.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/lib/retry.js")>();
   return { ...actual, retrySleep: async () => {} };
 });
 

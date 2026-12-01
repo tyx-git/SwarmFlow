@@ -9,7 +9,7 @@ import { createRoot, flushSync } from "@opentui/react";
 import { createTestRenderer } from "@opentui/core/testing";
 import type { InputRenderable } from "@opentui/core";
 
-import { AskPendingError, toPendingAskUi, type AgentQuestion, type PendingAskUi } from "../../src/ask.js";
+import { AskPendingError, toPendingAskUi, type AgentQuestion, type PendingAskUi } from "../../src/session/ask.js";
 import { execPresentPlan } from "../../src/session/ask-flow.js";
 import { createDisplayTheme } from "../../external/opentui/display/theme/default-theme.js";
 import { AskPanelView } from "../../external/opentui/display/panels/ask-panel.js";

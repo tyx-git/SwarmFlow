@@ -17,14 +17,14 @@ import {
   type AskAuditRecord,
   type AskRequest,
   type PendingAskUi,
-} from "../ask.js";
+} from "./ask.js";
 import { createAskResolution, createToolResult as createToolResultEntry } from "../context/entry/factories.js";
-import { payloadBlockBody } from "../blocks/payload-blocks.js";
-import { expectArgsObject } from "../tools/arg-validation.js";
+import { payloadBlockBody } from "../tools/catalog/payload-blocks.js";
+import { expectArgsObject } from "../tools/runtime/arg-validation.js";
 import { createUiText, getUiLanguage } from "../ui/text.js";
 import type { LogEntry } from "../context/entry/types.js";
 import type { ApprovalOffer, PermissionAdvisor, PermissionRule } from "../permissions/index.js";
-import { type ProgressLevel, type ProgressReporter } from "../logging/progress.js";
+import { type ProgressLevel, type ProgressReporter } from "../logging/index.js";
 import { ToolResult } from "../providers/response.js";
 import type { Agent } from "../agents/agent.js";
 import type { ChildSessionHandle } from "./children/types.js";

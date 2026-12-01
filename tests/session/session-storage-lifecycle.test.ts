@@ -5,16 +5,16 @@ import { isAbsolute, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { countTokens as gptCountTokens, encode as gptEncode } from "gpt-tokenizer/model/gpt-5";
 
-import { Session } from "../../src/session.js";
-import { SessionStore } from "../../src/config/session-store.js";
-import { createLogSessionMeta } from "../../src/config/session-meta.js";
-import { loadLog } from "../../src/config/log-serialization.js";
+import { Session } from "../../src/session/session.js";
+import { SessionStore } from "../../src/storage/session-store.js";
+import { createLogSessionMeta } from "../../src/storage/session-meta.js";
+import { loadLog } from "../../src/storage/log-serialization.js";
 import { saveLog } from "../helpers/log-fixture.js";
 import { projectToApiMessages } from "../../src/context/projection/api.js";
 import { projectToTuiEntries } from "../../src/context/projection/tui.js";
 import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";
 import { createAssistantText, createReasoning, createSummary, createSystemPrompt, createToolResult, createTurnEnd, createTurnStart, createTokenUpdate, createToolCall, createUserMessage } from "../../src/context/entry/factories.js";
-import { setDotenvKey, unsetDotenvKey } from "../../src/lifecycle/dotenv.js";
+import { setDotenvKey, unsetDotenvKey } from "../../src/config/dotenv.js";
 import { providerApiKeyName } from "../../src/providers/provider-specs.js";
 
 function makeTempDir(prefix: string): string {
