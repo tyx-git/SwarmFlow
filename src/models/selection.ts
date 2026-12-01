@@ -5,12 +5,12 @@
  * 以及思考级别的验证。
  */
 
-import { hasOAuthTokens } from "../auth/openai/token-store.js";
-import { findProviderPreset } from "../providers/presets.js";
-import { providerApiKeyName } from "../providers/provider-specs.js";
-import { getDotenvKey } from "../config/dotenv.js";
-import type { ModelApiKeySource } from "../config/types.js";
-import type { ModelResolutionSession } from "../session/contract.js";
+import { hasOAuthTokens } from "../auth/index.js";
+import { findProviderPreset } from "../providers/index.js";
+import { providerApiKeyName } from "../providers/index.js";
+import { getDotenvKey } from "../config/index.js";
+import type { ModelApiKeySource } from "../config/index.js";
+import type { ModelResolutionSession } from "../session/index.js";
 import { describeModel } from "./presentation.js";
 import { DEFAULT_CONTEXT_LENGTH } from "../env.js";
 

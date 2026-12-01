@@ -2,7 +2,7 @@
 
 import {
   findProviderPreset,
-} from "../../providers/presets.js";
+} from "../../providers/index.js";
 
 import { type ModelCredentialState, type ModelPickerTreeNode } from "./types.js";
 

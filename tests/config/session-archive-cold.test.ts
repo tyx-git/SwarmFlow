@@ -22,7 +22,7 @@ import { LOG_JSONL_VERSION } from "../../src/storage/log-jsonl.js";
 import { loadLog } from "../../src/storage/log-serialization.js";
 import { createLogSessionMeta } from "../../src/storage/session-meta.js";
 import { SessionStore } from "../../src/storage/session-store.js";
-import { projectSlug } from "../../src/storage/storage-layout.js";
+import { projectSlug } from "../../src/lib/project-path.js";
 import { acquireSessionLock, releaseSessionLock } from "../../src/storage/session-lock.js";
 import { createUserMessage } from "../../src/context/entry/factories.js";
 import { findSessionById } from "../../src/session/resume.js";

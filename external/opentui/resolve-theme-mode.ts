@@ -3,7 +3,7 @@ import {
   parseThemeModePref,
   type ThemeMode,
   type ThemeModePref,
-} from "../../src/config/theme.js";
+} from "../../src/config/index.js";
 
 export type { ThemeMode, ThemeModePref };
 export { DEFAULT_THEME_MODE, parseThemeModePref };

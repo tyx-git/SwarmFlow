@@ -6,16 +6,16 @@
  * 使运行时其余部分读写 _log 时保持不变。
  */
 
-import { LogIdAllocator } from "../context/entry/id-allocator.js";
-import type { LogEntry, TurnKind } from "../context/entry/types.js";
+import { LogIdAllocator } from "../context/index.js";
+import type { LogEntry, TurnKind } from "../context/index.js";
 import {
   collectPresentationStripIds,
   retainArchivedMeta,
   type ArchivedEntryRecord,
   type ArchivedTurnInfo,
-} from "../storage/archive.js";
-import { LOG_JSONL_VERSION, type EntryFlags, type JsonlRecord } from "../storage/log-jsonl.js";
-import { entryToSnake } from "../storage/log-codec.js";
+} from "../storage/index.js";
+import { LOG_JSONL_VERSION, type EntryFlags, type JsonlRecord } from "../storage/index.js";
+import { entryToSnake } from "../storage/index.js";
 
 /** 压缩提交所需的路由信息；marker/context 必须一起落盘。 */
 export interface CompactCheckpointMeta {

@@ -8,11 +8,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { Agent } from "../agents/agent.js";
-import type { Config } from "../config/loader.js";
-import type { MCPClientManager } from "../mcp/manager.js";
+import { Agent } from "../agents/index.js";
+import type { Config } from "../config/index.js";
+import type { MCPClientManager } from "../mcp/index.js";
 import { SafePathError, safePath } from "../security/index.js";
-import { loadTemplate, validateTemplate } from "../prompts/templates.js";
+import { loadTemplate, validateTemplate } from "../prompts/index.js";
 import type { PersistedRoleModelSelection, ResolvedRoleModel } from "./role-model-resolver.js";
 
 /**

@@ -15,7 +15,7 @@ import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import type { ToolDef } from "../../../providers/types.js";
+import type { ToolDef } from "../../../providers/index.js";
 import { TOOLS_DIR } from "../../intools-paths.js";
 import { truncateMiddle } from "../../runtime/output-truncation.js";
 

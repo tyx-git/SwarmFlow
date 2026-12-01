@@ -1,6 +1,6 @@
 /** 模型/凭据选择器的节点类型与上下文契约。 */
 
-import type { ModelPickerSessionView } from "../../session/contract.js";
+import type { ModelPickerSessionView } from "../../session/index.js";
 
 export type ModelPickerNodeKind =
   | "group"

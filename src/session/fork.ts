@@ -11,9 +11,9 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { randomSessionId } from "../storage/storage-layout.js";
-import { buildLogHead } from "../storage/log-codec.js";
-import { LOG_JSONL, parseRecordLine, readLogHeader, serializeRecord } from "../storage/log-jsonl.js";
+import { randomSessionId } from "../storage/index.js";
+import { buildLogHead } from "../storage/index.js";
+import { LOG_JSONL, parseRecordLine, readLogHeader, serializeRecord } from "../storage/index.js";
 import { discardRewindArtifacts } from "./rewind/artifacts.js";
 import { ARTIFACTS_DIR } from "../env.js";
 

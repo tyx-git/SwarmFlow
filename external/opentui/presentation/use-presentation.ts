@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 
-import type { ChildSessionSnapshot } from "../../../src/session/tree-types.js";
-import type { Session as TuiSession } from "../../../src/ui/contracts.js";
+import type { ChildSessionSnapshot } from "../../../src/session/index.js";
+import { type TuiSession } from "../../../src/ui/index.js";
 
 import { useTranscriptModel } from "../transcript/use-transcript-model.js";
 import type { PresentationEntry } from "./types.js";

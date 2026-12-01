@@ -2,7 +2,7 @@
  * 各类型日志条目的构造函数：把运行时事件落成 LogEntry。
  */
 
-import type { ThinkingArtifact } from "../../providers/artifact.js";
+import type { ThinkingArtifact } from "../../providers/index.js";
 import type {
   InputKind,
   LogEntry,

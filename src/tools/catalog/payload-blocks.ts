@@ -7,7 +7,7 @@
  * （该模块无入站依赖，不会形成环），本文件不复制第二份。
  */
 
-import type { LogEntry } from "../../context/entry/types.js";
+import type { LogEntry } from "../../context/index.js";
 import {
   BEGIN_PATCH_MARKER,
   END_PATCH_MARKER,

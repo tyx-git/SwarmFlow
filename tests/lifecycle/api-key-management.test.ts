@@ -3,12 +3,7 @@ import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getDotenvKey, setDotenvKey, unsetDotenvKey } from "../../src/config/dotenv.js";
-import {
-  resolveCredentialSlot,
-  isCredentialConfigured,
-  setCredentialKey,
-  removeCredentialKey,
-} from "../../src/auth/credential-flow.js";
+import { resolveCredentialSlot, isCredentialConfigured, setCredentialKey, removeCredentialKey } from "../../src/config/credentials.js";
 import { buildCredentialEndpointTree } from "../../src/models/picker/credential-tree.js";
 
 let home: string;

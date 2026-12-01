@@ -2,7 +2,7 @@
  * 恢复崩溃或异常终止的会话时，对日志条目做的校验与修复。
  */
 
-import type { LogEntry } from "../context/entry/types.js";
+import type { LogEntry } from "../context/index.js";
 
 // ------------------------------------------------------------------
 // validateAndRepairLog——日志验证与修复

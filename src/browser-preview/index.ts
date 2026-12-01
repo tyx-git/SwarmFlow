@@ -1,9 +1,5 @@
-/**
- * browser-preview 模块的公共出口。
- *
- * - `launchDesignHelper()` — 打开基于浏览器的设计助手（beta）
- * - `stopServer()` — 关闭正在运行的服务器
- */
+/** browser-preview 模块的公共出口；仅重导出本模块实现。 */
 
-export { launchDesignHelper, type DesignHelperOptions } from "./design-helper.js";
+export { launchDesignHelper } from "./design-helper.js";
+export type { DesignHelperOptions } from "./design-helper.js";
 export { stopServer } from "./server.js";

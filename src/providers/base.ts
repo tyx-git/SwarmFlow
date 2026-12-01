@@ -1,4 +1,4 @@
-﻿/** BaseProvider 抽象合约：发送、凭据刷新与 401/403 重发一次。 */
+/** BaseProvider 抽象合约：发送、凭据刷新与 401/403 重发一次。 */
 
 import { isUnauthorizedError } from "../lib/index.js";
 import { ProviderResponse } from "./response.js";

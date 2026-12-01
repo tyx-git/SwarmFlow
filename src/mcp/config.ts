@@ -10,8 +10,8 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { MCPServerConfig } from "../config/types.js";
-import { getDotenvKey } from "../config/dotenv.js";
+import type { MCPServerConfig } from "../config/index.js";
+import { getDotenvKey } from "../config/index.js";
 import { MCP } from "../env.js";
 
 /** 解析 ${ENV_VAR} 形式的环境变量占位符；密钥只从 ~/.swarmflow/.env 读取。 */

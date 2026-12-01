@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { type CommandContext } from "../types.js";
-import { ensureSwarmflowSessionDir, sessionDirName } from "../../session/plan-artifact.js";
+import { ensureSwarmflowSessionDir, sessionDirName } from "../../session/index.js";
 
 export function getSessionId(ctx: CommandContext): string {
   const store = ctx.store;

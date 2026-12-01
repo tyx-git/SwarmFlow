@@ -5,8 +5,8 @@
  * 真正的轮次执行仍在 Session（`_turnInner`），这里通过 host 虚分派调用。
  */
 
-import type { LogEntry } from "../context/entry/types.js";
-import { createUserMessage as createUserMessageEntry } from "../context/entry/factories.js";
+import type { LogEntry } from "../context/index.js";
+import { createUserMessage as createUserMessageEntry } from "../context/index.js";
 import type { TaskStore } from "../tasks/index.js";
 import type { DeliverMessageResult, MessageEnvelope } from "./tree-types.js";
 import type { SessionLog } from "./log.js";

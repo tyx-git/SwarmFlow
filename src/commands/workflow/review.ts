@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-import { getBundledAssetsDir } from "../../config/asset-paths.js";
+import { getBundledAssetsDir } from "../../config/index.js";
 import { PROMPTS_DIR, REVIEW_GIT_SHORT_TIMEOUT_MS, REVIEW_GIT_TIMEOUT_MS } from "../../env.js";
 
 import { type CommandContext, type CommandOption, type CommandOptionsContext } from "../types.js";

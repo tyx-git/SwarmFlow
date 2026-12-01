@@ -1,4 +1,4 @@
-import type { AskRequest } from "../../session/ask.js";
+import type { AskRequest } from "../../session/index.js";
 
 /**
  * Agent 共享的 tool loop 逻辑。
@@ -17,7 +17,7 @@ import type { AskRequest } from "../../session/ask.js";
  * - Compact：可在任意 provider 调用后触发中途压缩，返回 compactNeeded=true
  */
 
-import type { ToolCall } from "../../providers/types.js";
+import type { ToolCall } from "../../providers/index.js";
 
 import { type ToolCallTuiVisibility } from "./types.js";
 

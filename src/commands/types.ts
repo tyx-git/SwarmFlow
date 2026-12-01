@@ -1,13 +1,13 @@
 /** 斜杠命令系统的公共类型（命令、选项、执行上下文）。 */
 
-import type { CommandPickerResult } from "../ui/command-picker.js";
-import type { CommandPickerPresentation } from "../ui/picker.js";
-import type { SessionStore } from "../storage/session-store.js";
+import type { CommandPickerResult } from "../ui/index.js";
+import type { CommandPickerPresentation } from "../ui/index.js";
+import type { SessionStore } from "../storage/index.js";
 
-import { type PromptSecretRequest, type PromptSelectRequest } from "../auth/credential-flow.js";
+import { type PromptSecretRequest, type PromptSelectRequest } from "./credential-flow.js";
 
 import { CommandRegistry } from "./registry.js";
-import type { SessionLike } from "../session/contract.js";
+import type { SessionLike } from "../session/index.js";
 
 /**
  * 命令处理程序用来向用户显示消息的回调。

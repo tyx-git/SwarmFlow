@@ -1,21 +1,16 @@
 /** /provider 的凭据（API key / OAuth / 本地端点）选择树构建。 */
-﻿import { hasOAuthTokens } from "../../auth/openai/token-store.js";
+﻿import { hasOAuthTokens } from "../../auth/index.js";
 
 import {
   PROVIDER_PRESETS,
   findProviderPreset,
-} from "../../providers/presets.js";
+} from "../../providers/index.js";
 import {
   readModelEntries,
 } from "../selection.js";
 import { describeModel } from "../presentation.js";
-import {
-  currentCredentialKey,
-  isCredentialConfigured,
-  maskKey,
-  resolveCredentialSlot,
-} from "../../auth/credential-flow.js";
-import { loadGlobalSettings } from "../../config/settings/io.js";
+import { currentCredentialKey, isCredentialConfigured, maskKey, resolveCredentialSlot } from "../../config/index.js";
+import { loadGlobalSettings } from "../../config/index.js";
 import { type CredentialEndpointTreeContext, type CredentialEndpointTreeOptions, type ModelPickerTreeNode } from "./types.js";
 
 function credentialEndpointLeaf(providerId: string, label: string): ModelPickerTreeNode {

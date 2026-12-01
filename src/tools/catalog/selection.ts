@@ -5,8 +5,8 @@
  * ToolDef 列表；提示文案与模板加载本身留在 prompts 模块。
  */
 
-import type { ToolDef } from "../../providers/types.js";
-import type { MCPClientManager } from "../../mcp/manager.js";
+import type { ToolDef } from "../../providers/index.js";
+import type { MCPClientManager } from "../../mcp/index.js";
 import { BASIC_TOOLS, BASIC_TOOLS_MAP } from "./definitions.js";
 
 /**

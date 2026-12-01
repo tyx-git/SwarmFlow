@@ -9,7 +9,7 @@
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import type { LogEntry } from "../context/entry/types.js";
+import type { LogEntry } from "../context/index.js";
 import { entryFromSnake, entryToSnake } from "./log-codec.js";
 import {
   LOG_JSONL,

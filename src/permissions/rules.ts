@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { getSwarmflowHomeDir } from "../config/home-dir.js";
+import { getSwarmflowHomeDir } from "../lib/index.js";
 import { PERMISSIONS, HOME_DIR } from "../env.js";
 import { toPosixPath } from "../security/index.js";
 import { osCapabilities } from "../platform/index.js";

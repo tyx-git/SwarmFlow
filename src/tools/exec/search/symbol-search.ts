@@ -11,9 +11,9 @@ import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import type { ToolDef } from "../../../providers/types.js";
+import type { ToolDef } from "../../../providers/index.js";
 import { getSensitiveFileReadReason } from "../../../security/index.js";
-import { isExcludedDirName, isHiddenName } from "./scan-exclusions.js";
+import { isExcludedDirName, isHiddenName } from "../../../lib/index.js";
 import { truncateLine } from "../../runtime/output-truncation.js";
 
 import {

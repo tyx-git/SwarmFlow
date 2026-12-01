@@ -19,7 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { buildDefaultRegistry } from "../src/commands/registration.js";
 import { getBundledAssetsDir, resolveAssetPaths } from "../src/config/asset-paths.js";
-import { projectSlug } from "../src/storage/storage-layout.js";
+import { projectSlug } from "../src/lib/project-path.js";
 import { SessionStore } from "../src/storage/session-store.js";
 import { resolveOpenTuiEntry } from "../src/cli.js";
 import { bundledJqPath } from "../src/tools/exec/data/json-query.js";

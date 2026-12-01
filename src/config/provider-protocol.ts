@@ -1,6 +1,6 @@
 /** 提供商线协议与 settings.json 存储协议之间的映射及能力判断。 */
 
-import type { ProviderEntry } from "../../config/settings/types.js";
+import type { ProviderEntry } from "./settings/types.js";
 
 export type ProviderWireProtocol = "anthropic-messages" | "openai-chat-completions" | "openai-responses" | "gemini-generate-content";
 

@@ -11,7 +11,7 @@ import { extname } from "node:path";
 
 import { RGBA, StyledText, type TextChunk } from "@opentui/core";
 import { displayWidthWithNewlines } from "../composer-token-logic.js";
-import { getUiCommonColors } from "../../../src/config/ui-colors.js";
+import { getUiCommonColors } from "../../../src/ui/index.js";
 import { highlightToChunks } from "./syntax-highlighter.js";
 import { paintFileReferences } from "./path-highlight.js";
 import { inferCodeFiletype } from "../forked/core/lib/tree-sitter/resolve-ft.js";

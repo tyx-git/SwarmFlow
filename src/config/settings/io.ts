@@ -4,7 +4,7 @@
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { getSwarmflowHomeDir } from "../home-dir.js";
+import { getSwarmflowHomeDir } from "../../lib/index.js";
 import { SETTINGS, HOME_DIR } from "../../env.js";
 import { parseJsonc } from "../../lib/index.js";
 import type { SwarmflowSettings } from "./types.js";

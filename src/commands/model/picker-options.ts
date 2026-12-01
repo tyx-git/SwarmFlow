@@ -1,8 +1,8 @@
 /** /model 选择器的选项树构建（两级/分组/厂商前缀）。 */
 
-import { buildModelPickerTree } from "../../models/picker/model-tree.js";
-import { toCommandPickerOptions } from "../../models/picker/labels.js";
-import type { ModelPickerTreeContext } from "../../models/picker/types.js";
+import { buildModelPickerTree } from "../../models/index.js";
+import { toCommandPickerOptions } from "../../models/index.js";
+import type { ModelPickerTreeContext } from "../../models/index.js";
 
 import { type CommandOption, type CommandOptionsContext } from "../types.js";
 

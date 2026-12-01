@@ -15,9 +15,9 @@
  * - Compact：可在任意 provider 调用后触发中途压缩，返回 compactNeeded=true
  */
 
-import type { ProviderResponse, ToolResult } from "../../providers/response.js";
-import type { ToolCall, ToolDef } from "../../providers/types.js";
-import { ToolResult as ToolResultClass } from "../../providers/response.js";
+import type { ProviderResponse, ToolResult } from "../../providers/index.js";
+import type { ToolCall, ToolDef } from "../../providers/index.js";
+import { ToolResult as ToolResultClass } from "../../providers/index.js";
 import { STREAM_PARTIAL_ALWAYS_UPDATE_BYTES, STREAM_PARTIAL_UPDATE_INTERVAL_MS } from "../../env.js";
 import {
   isRetryableNetworkError,
@@ -37,10 +37,10 @@ import { type ToolCallTuiVisibility, type ToolLoopOptions, type ToolLoopResult, 
 /** 压缩阶段（suppressAsks）把审批/挂起类工具调用就地降级为该 ERROR 结果。 */
 const COMPACT_ASK_DENY_MESSAGE =
   "ERROR: Tool approvals are unavailable during compaction; respond with the continuation prompt only.";
-import { createReasoning, createAssistantText, createToolCall, createToolResult as createToolResultEntry } from "../../context/entry/factories.js";
+import { createReasoning, createAssistantText, createToolCall, createToolResult as createToolResultEntry } from "../../context/index.js";
 import { PAYLOAD_BLOCK_SPECS, resolveRoundPayloads } from "../catalog/payload-blocks.js";
-import type { ThinkingArtifact } from "../../providers/artifact.js";
-import type { AskRequest } from "../../session/ask.js";
+import type { ThinkingArtifact } from "../../providers/index.js";
+import type { AskRequest } from "../../session/index.js";
 
 // ------------------------------------------------------------------
 // 工具执行器类型
@@ -158,7 +158,7 @@ export async function asyncRunToolLoop(
 ): Promise<ToolLoopResult> {
   // 诊断：在主要循环入口加 trace，便于 native panic 时关联最后调用栈。
   try {
-    const { getLogger } = await import("../../logging/logger.js");
+    const { getLogger } = await import("../../logging/index.js");
     getLogger("tool-loop").info("asyncRunToolLoop:enter", {
       agent: opts.agentName,
       turn: opts.turnIndex,

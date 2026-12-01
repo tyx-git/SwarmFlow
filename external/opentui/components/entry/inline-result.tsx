@@ -4,7 +4,7 @@ import React, { useMemo } from "react";
 
 import { RGBA, StyledText, type TextChunk } from "@opentui/core";
 import type { InlineResultData } from "../../presentation/types.js";
-import { splitDisplayLines } from "../../../../src/lib/line-window.js";
+import { splitDisplayLines } from "../../../../src/lib/index.js";
 import type { ConversationPalette } from "../conversation-types.js";
 import { buildToolResultArtifacts, type ToolResultLineArtifact } from "../tool-result-artifacts.js";
 import { SelectableRow } from "../../display/primitives/selectable-row.js";

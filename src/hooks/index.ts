@@ -1,16 +1,9 @@
-﻿export { HookRuntime, type HookEvalResult } from "./dispatcher.js";
+/** hooks 模块的公共出口；仅重导出本模块实现。 */
+
+export { HookRuntime } from "./dispatcher.js";
+export type { HookEvalResult } from "./dispatcher.js";
 export { loadHooksFromDir, loadHooksMulti } from "./loader.js";
-export { runHookCommand, type HookRunResult } from "./runner.js";
-export type {
-  HookEvent,
-  HookManifest,
-  HookMatcher,
-  HookPayload,
-  HookOutput,
-} from "./types.js";
-export {
-  DECISION_EVENTS,
-  FAIL_CLOSED_EVENTS,
-  CONTEXT_EVENTS,
-  INPUT_UPDATE_EVENTS,
-} from "./types.js";
+export { runHookCommand } from "./runner.js";
+export type { HookRunResult } from "./runner.js";
+export { CONTEXT_EVENTS, DECISION_EVENTS, FAIL_CLOSED_EVENTS, INPUT_UPDATE_EVENTS } from "./types.js";
+export type { HookEvent, HookManifest, HookMatcher, HookOutput, HookPayload } from "./types.js";

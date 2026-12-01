@@ -1,12 +1,12 @@
 /** 子会话句柄、恢复载荷、spawn 选项与管理器依赖。 */
 
-import type { Agent } from "../../agents/agent.js";
+import type { Agent } from "../../agents/index.js";
 
 import type { HookEvent, HookPayload } from "../../hooks/index.js";
 
-import type { LogEntry } from "../../context/entry/types.js";
+import type { LogEntry } from "../../context/index.js";
 
-import { type LoadLogResult } from "../../storage/log-serialization.js";
+import { type LoadLogResult } from "../../storage/index.js";
 
 import type { ProgressReporter } from "../../logging/index.js";
 

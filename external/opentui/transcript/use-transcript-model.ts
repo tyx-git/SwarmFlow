@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { projectToTuiEntries } from "../../../src/context/projection/tui.js";
-import type { LogEntry } from "../../../src/context/entry/types.js";
-import type { ChildSessionSnapshot } from "../../../src/session/tree-types.js";
-import type { Session as TuiSession } from "../../../src/ui/contracts.js";
+import { projectToTuiEntries } from "../../../src/context/index.js";
+import type { LogEntry } from "../../../src/context/index.js";
+import type { ChildSessionSnapshot } from "../../../src/session/index.js";
+import { type TuiSession } from "../../../src/ui/index.js";
 
 import { reconcileEntries } from "./reconcile.js";
 import type { ReconciledConversationEntry } from "./types.js";

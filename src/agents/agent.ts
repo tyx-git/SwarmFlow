@@ -11,17 +11,17 @@
  * Agent 不是单例 — clone() 创建独立实例和独立 provider，支持并发多 Agent 会话而不产生状态渗透。
  */
 
-import type { Config } from "../config/loader.js";
-import type { ModelConfig } from "../config/types.js";
-import type { MessageBlock } from "../context/primitives.js";
-import type { BaseProvider } from "../providers/base.js";
-import type { ToolDef } from "../providers/types.js";
-import { createProvider } from "../providers/registry.js";
-import { executeTool } from "../tools/runtime/dispatch.js";
-import { createEphemeralLogState } from "../context/ephemeral-log.js";
-import { asyncRunToolLoop } from "../tools/loop/run.js";
-import type { OnToolCallCallback, ToolLoopOptions, ToolLoopResult } from "../tools/loop/types.js";
-import type { ToolExecutor } from "../tools/runtime/executor-types.js";
+import type { Config } from "../config/index.js";
+import type { ModelConfig } from "../config/index.js";
+import type { MessageBlock } from "../context/index.js";
+import type { BaseProvider } from "../providers/index.js";
+import type { ToolDef } from "../providers/index.js";
+import { createProvider } from "../providers/index.js";
+import { executeTool } from "../tools/index.js";
+import { createEphemeralLogState } from "../context/index.js";
+import { asyncRunToolLoop } from "../tools/index.js";
+import type { OnToolCallCallback, ToolLoopOptions, ToolLoopResult } from "../tools/index.js";
+import type { ToolExecutor } from "../tools/index.js";
 
 // ------------------------------------------------------------------
 // 输出前缀检测

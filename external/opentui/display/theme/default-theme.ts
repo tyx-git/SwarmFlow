@@ -6,8 +6,8 @@ import type {
   DisplayThemeColorTokens,
   DisplayThemeTokens,
 } from "./types.js";
-import type { ThemeMode } from "../../../../src/config/theme.js";
-import { THEME_MODES } from "../../../../src/config/theme.js";
+import type { ThemeMode } from "../../../../src/config/index.js";
+import { THEME_MODES } from "../../../../src/config/index.js";
 import { DARK_TOKENS } from "./tokens-dark.js";
 import { LIGHT_TOKENS } from "./tokens-light.js";
 import { BRIEF_TOKENS } from "./tokens-brief.js";

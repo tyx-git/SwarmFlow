@@ -2,16 +2,16 @@
  * MCP 连接生命周期、可用性快照与变更通知。
  *
  * 只搬何时连/何时重载/变更如何告知模型这层；具体客户端与工具注册由
- * clients/mcp 与 tools/runtime 负责。
+ * mcp 与 tools/runtime 负责。
  */
 
-import type { Agent } from "../agents/agent.js";
-import type { ToolExecutor } from "../tools/runtime/executor-types.js";
-import type { MCPClientManager, McpServerStatus } from "./manager.js";
-import { loadGlobalSettings, loadLocalSettings, mergeSettings } from "../config/settings/io.js";
-import { settingsToMcpServers } from "../config/loader.js";
-import { registerMcpTools } from "../tools/runtime/runtime.js";
-import type { DeliverMessageResult, MessageEnvelope } from "../session/tree-types.js";
+import type { Agent } from "../agents/index.js";
+import type { ToolExecutor } from "../tools/index.js";
+import type { MCPClientManager, McpServerStatus } from "../mcp/index.js";
+import { loadGlobalSettings, loadLocalSettings, mergeSettings } from "../config/index.js";
+import { settingsToMcpServers } from "../config/index.js";
+import { registerMcpTools } from "../tools/index.js";
+import type { DeliverMessageResult, MessageEnvelope } from "./tree-types.js";
 
 /** MCP 可用性快照：已连接服务器名与工具名（去重排序后）。 */
 export interface McpAvailabilitySnapshot {
@@ -208,7 +208,7 @@ export async function reloadMcp(host: McpHost, options?: { notice?: boolean; rea
   }
 
   if (mcpServers.length > 0) {
-    const { MCPClientManager } = await import("./manager.js");
+    const { MCPClientManager } = await import("../mcp/index.js");
     host._mcpManager = new MCPClientManager(mcpServers) as unknown as MCPClientManager;
     host._mcpConnected = false;
     await host._ensureMcp();

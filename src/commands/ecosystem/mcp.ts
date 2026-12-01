@@ -1,7 +1,7 @@
 /** /mcp MCP 服务器列表与启停。 */
 
 
-import { loadGlobalSettings } from "../../config/settings/io.js";
+import { loadGlobalSettings } from "../../config/index.js";
 
 import { persistSettingsPatch } from "../settings-patch.js";
 import {

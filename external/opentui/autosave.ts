@@ -5,7 +5,7 @@
  * 无会话目录、0 轮、缺少实现或抛错都视为未保存。
  */
 
-import type { Session as TuiSession } from "../../src/ui/contracts.js";
+import { type TuiSession } from "../../src/ui/index.js";
 
 export interface SessionLogSaver {
   getLogForPersistence?: () => { meta: { turnCount: number } };

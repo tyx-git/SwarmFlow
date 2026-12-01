@@ -3,12 +3,12 @@
 import React from "react";
 
 import type { InputRenderable, KeyBinding, ScrollBoxRenderable, TextareaRenderable } from "@opentui/core";
-import type { PendingAskUi } from "../../../../src/session/ask.js";
-import type { AgentQuestionItem } from "../../../../src/session/ask.js";
-import type { CommandPickerState } from "../../../../src/ui/command-picker.js";
+import type { PendingAskUi } from "../../../../src/session/index.js";
+import type { AgentQuestionItem } from "../../../../src/session/index.js";
+import type { CommandPickerState } from "../../../../src/ui/index.js";
 import type { PresentationEntry } from "../../presentation/types.js";
 import type { ComposerTokenVisuals } from "../../composer-tokens.js";
-import type { UiText } from "../../../../src/ui/text.js";
+import type { UiText } from "../../../../src/ui/index.js";
 import { createTextAttributes } from "@opentui/core";
 import { PresentationPanel } from "../../components/entry/presentation-panel.js";
 import { VERSION } from "../../../../src/env.js";

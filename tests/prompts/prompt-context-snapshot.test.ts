@@ -4,14 +4,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  GLOBAL_MEMORY,
-  SYSTEM_CONTEXT_BUDGET_BYTES,
-  assembleFullSystemPrompt,
-  ensureGlobalMemoryFile,
-  formatSkillsListing,
-  truncateUtf8,
-} from "../../src/prompts/assembler.js";
+import { GLOBAL_MEMORY, SYSTEM_CONTEXT_BUDGET_BYTES, assembleFullSystemPrompt, ensureGlobalMemoryFile, formatSkillsListing } from "../../src/prompts/assembler.js";
+import { truncateUtf8 } from "../../src/lib/utf8.js";
 import { makeScriptedSession } from "../helpers/session-harness.js";
 import { buildDefaultRegistry } from "../../src/commands/registration.js";
 import { SPAWN_TOOL } from "../../src/tools/catalog/comm.js";

@@ -11,8 +11,8 @@
  * thinking depth 必须跟随实际选中的 currentModel，也不使用供应商内部的推导默认值。
  */
 
-import type { Config } from "../config/loader.js";
-import type { SwarmflowSettings } from "../config/settings/types.js";
+import type { Config } from "../config/index.js";
+import type { SwarmflowSettings } from "../config/index.js";
 
 export interface StartupModelSelection {
   modelConfigName?: string;

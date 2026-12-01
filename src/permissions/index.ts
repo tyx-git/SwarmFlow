@@ -1,23 +1,8 @@
-/**
- * 权限系统导出。
- *
- * 提供工具分类、规则存储和权限决策的核心功能。
- */
+/** permissions 模块的公共出口；仅重导出本模块实现。 */
 
-export { classifyTool, classifyToolAsync, initBashParser } from "./classify.js";
-export { PermissionRuleStore } from "./rules.js";
 export { PermissionAdvisor } from "./advisor.js";
 export { resolveCdContextParsed } from "./cd-context.js";
-export type {
-  PermissionMode,
-  PermissionClass,
-  PermissionRule,
-  ToolPatternRule,
-  ExternalPathRule,
-  PermissionRuleFile,
-  InvocationAssessment,
-  AdvisorDecision,
-  ApprovalOffer,
-  ApprovalOfferType,
-} from "./types.js";
-export { effectiveMode, PERMISSION_MODE_ORDER } from "./types.js";
+export { classifyTool, classifyToolAsync, initBashParser } from "./classify.js";
+export { PermissionRuleStore } from "./rules.js";
+export { PERMISSION_MODE_ORDER, effectiveMode } from "./types.js";
+export type { AdvisorDecision, ApprovalOffer, ApprovalOfferType, ExternalPathRule, InvocationAssessment, PermissionClass, PermissionMode, PermissionRule, PermissionRuleFile, ToolPatternRule } from "./types.js";

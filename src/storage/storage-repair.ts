@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileS
 import { join } from "node:path";
 import { looksLikeSessionId, resolvePreferredBaseDir } from "./storage-layout.js";
 import { readLogHeader } from "./log-jsonl.js";
-import { nowTimestamps } from "../config/timestamps.js";
+import { nowTimestamps } from "../config/index.js";
 import type { SessionMetaSummary } from "./session-meta.js";
 import { LOG_JSONL, PROJECTS_DIR } from "../env.js";
 

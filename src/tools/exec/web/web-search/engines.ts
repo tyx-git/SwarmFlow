@@ -1,6 +1,6 @@
 /** 搜索后端的优先级解析与各引擎实现（API key / 免费 MCP / DuckDuckGo 抓取）。 */
 import { type SearchResult, normalizeResultTitle, parseSearchResultsText } from "./results.js";
-import { getDotenvKey } from "../../../../config/dotenv.js";
+import { getDotenvKey } from "../../../../config/index.js";
 
 // ------------------------------------------------------------------
 // 工具定义

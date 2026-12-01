@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { startServer } from "./server.js";
 import { browser } from "../platform/index.js";
-import { getUiCommonColors } from "../config/ui-colors.js";
+import { getUiCommonColors } from "../ui/index.js";
 import { CHROME_DIR, HOME_DIR } from "../env.js";
 
 // ── 辅助函数 ──

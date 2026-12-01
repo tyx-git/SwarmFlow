@@ -4,7 +4,7 @@ import React from "react";
 
 import type { ConversationPalette } from "../components/conversation-types.js";
 import { SelectableRow } from "../display/primitives/selectable-row.js";
-import { getUiCommonColors } from "../../../src/config/ui-colors.js";
+import { getUiCommonColors } from "../../../src/ui/index.js";
 
 const TRANSPARENT = getUiCommonColors().transparent;
 

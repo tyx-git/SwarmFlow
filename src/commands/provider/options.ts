@@ -1,20 +1,20 @@
 /** /provider 选择器选项构建。 */
 
-import { loadGlobalSettings } from "../../config/settings/io.js";
+import { loadGlobalSettings } from "../../config/index.js";
 
-import { PROVIDER_PRESETS, type ProviderPreset } from "../../providers/presets.js";
+import { PROVIDER_PRESETS, type ProviderPreset } from "../../providers/index.js";
 
-import { buildCredentialEndpointTree } from "../../models/picker/credential-tree.js";
-import { toCommandPickerOptions } from "../../models/picker/labels.js";
-import { hasProviderApiKey, readModelEntries } from "../../models/selection.js";
+import { buildCredentialEndpointTree } from "../../models/index.js";
+import { toCommandPickerOptions } from "../../models/index.js";
+import { hasProviderApiKey, readModelEntries } from "../../models/index.js";
 
-import { hasOAuthTokens, readOAuthAccessToken } from "../../auth/openai/token-store.js";
-import { isTokenExpiring } from "../../auth/openai/jwt.js";
+import { hasOAuthTokens, readOAuthAccessToken } from "../../auth/index.js";
+import { isTokenExpiring } from "../../auth/index.js";
 
-import { type UiText } from "../../ui/text.js";
+import { type UiText } from "../../ui/index.js";
 
 import { providerText } from "./presentation.js";
-import { WIRE_PROTOCOL_CHOICES } from "./protocol.js";
+import { WIRE_PROTOCOL_CHOICES } from "../../config/index.js";
 import { type CommandOption, type CommandOptionsContext } from "../types.js";
 
 export function keyOptions(ctx: CommandOptionsContext): CommandOption[] {

@@ -1,4 +1,4 @@
-import type { ModelConfig } from "../config/types.js";
+import type { ModelConfig } from "../config/index.js";
 import { BaseProvider } from "./base.js";
 import { normalizeStopReason } from "./stop-reason.js";
 import type { Message, SendMessageOptions, ToolDef } from "./types.js";

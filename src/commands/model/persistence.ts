@@ -1,21 +1,22 @@
 /** 模型与思考深度选择的持久化写回，以及思考级别选择提示。 */
 
-import type { ProviderEntry } from "../../config/settings/types.js";
+import type { ProviderEntry } from "../../config/index.js";
 
-import { saveGlobalSettingsPatch, loadGlobalSettings, persistCurrentModelSelection } from "../../config/settings/io.js";
+import { saveGlobalSettingsPatch, loadGlobalSettings, persistCurrentModelSelection } from "../../config/index.js";
 
-import { findProviderPreset } from "../../providers/presets.js";
-import { type ResolvedModelSelection } from "../../models/selection.js";
+import { findProviderPreset } from "../../providers/index.js";
+import { type ResolvedModelSelection } from "../../models/index.js";
 
-import { getCurrentModelDescriptor } from "../../models/presentation.js";
+import { getCurrentModelDescriptor } from "../../models/index.js";
 
-import { THINKING_LEVEL_LIST } from "../../config/thinking.js";
+import { THINKING_LEVEL_LIST } from "../../config/index.js";
 import { DEFAULT_CONTEXT_LENGTH } from "../../env.js";
-import { createUiText, getUiLanguage } from "../../ui/text.js";
+import { createUiText } from "../../ui/index.js";
+import { getUiLanguage } from "../../config/index.js";
 
 import { persistSettingsPatch } from "../settings-patch.js";
 import { type CommandContext } from "../types.js";
-import type { SessionLike } from "../../session/contract.js";
+import type { SessionLike } from "../../session/index.js";
 
 export function currentSessionModelDisplayName(session: SessionLike): string {
   return getCurrentModelDescriptor(session)?.compactScopedDetailedLabel ?? "";

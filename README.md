@@ -136,12 +136,12 @@ src/
 ├── models/           # 模型发现、选择与展示
 ├── config/           # 设置、模型配置、主题与能力表
 ├── mcp/              # MCP 客户端与服务器配置
-├── auth/             # 凭据流与 OpenAI OAuth
+├── auth/             # OpenAI OAuth 与令牌存储
 ├── permissions/      # 权限模式与 bash 审批分类
 ├── platform/         # 跨平台能力（浏览器、剪贴板、shell、代理）
 ├── ui/               # TUI 共享契约、选择器与文案
 ├── hooks/            # 生命周期钩子
-├── lib/              # 通用工具（文件哈希、JSONC、行窗口）
+├── lib/              # 通用纯函数（路径、文件哈希、JSONC、行窗口、UTF-8/扫描规则）
 ├── logging/          # 日志、进度与环境快照
 ├── security/         # 敏感文件与脱敏
 ├── tasks/            # 任务列表快照
@@ -156,7 +156,7 @@ scripts/              # 构建与安装脚本（SEA 打包、install.sh/ps1）
 external/             # opentui（fork 的 TUI 渲染核心）等
 ```
 
-每个模块目录都有 `index.ts` 作为对外唯一出口：模块之间只通过 `<模块>/index.js` 引用，模块内部文件不跨模块直连（type-only import 除外）。运行期依赖环由 `node scripts/check-module-graph.mjs` 检查，当前只允许一个已登记的 16 模块环。
+每个模块目录都有 `index.ts` 作为对外唯一出口：模块之间只通过 `<模块>/index.js` 引用，模块内部文件不跨模块直连（type-only import 除外）。运行期文件环和目录聚合环由 `node scripts/check-module-graph.mjs` 检查，新增跨模块入口必须通过对应 barrel。
 
 ## 构建
 

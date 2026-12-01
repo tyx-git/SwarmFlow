@@ -3,18 +3,18 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { Agent } from "../../agents/agent.js";
+import type { Agent } from "../../agents/index.js";
 import type { PendingAskUi } from "../ask.js";
 import { childRestartState } from "../../tasks/index.js";
 
-import { createAgentResult } from "../../context/entry/factories.js";
-import type { LogEntry } from "../../context/entry/types.js";
-import { describeModel } from "../../models/presentation.js";
-import { loadLog, type LoadLogResult } from "../../storage/log-serialization.js";
-import { validateAndRepairLog } from "../../storage/log-repair.js";
-import type { LogSessionMeta } from "../../storage/session-meta.js";
+import { createAgentResult } from "../../context/index.js";
+import type { LogEntry } from "../../context/index.js";
+import { describeModel } from "../../models/index.js";
+import { loadLog, type LoadLogResult } from "../../storage/index.js";
+import { validateAndRepairLog } from "../../storage/index.js";
+import type { LogSessionMeta } from "../../storage/index.js";
 import type { ProgressLevel } from "../../logging/index.js";
-import { ToolResult } from "../../providers/response.js";
+import { ToolResult } from "../../providers/index.js";
 import { getAgentRoleLabel } from "../subagent-settings.js";
 import { AGENTS_DIR, ARTIFACTS_DIR, CHILD_SETTLE_TIMEOUT_MS } from "../../env.js";
 import {
@@ -27,7 +27,7 @@ import {
   type ChildTaskHandoff,
   type MessageEnvelope,
 } from "../tree-types.js";
-import { SEND_TOOL } from "../../tools/catalog/comm.js";
+import { SEND_TOOL } from "../../tools/index.js";
 import { RoleModelResolutionError, type PersistedRoleModelSelection } from "../role-model-resolver.js";
 import { SUB_AGENT_OUTPUT_LIMIT, childPromptCacheKey, extractLatestAssistantText, formatTokenCount } from "./formatting.js";
 import { type ChildSessionHandle, type ChildSessionManagerDeps, type PreparedChildRestore } from "./types.js";

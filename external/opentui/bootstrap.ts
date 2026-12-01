@@ -1,27 +1,27 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { Config } from "../../src/config/loader.js";
-import { resolveAssetPaths, getBundledAssetsDir } from "../../src/config/asset-paths.js";
-import { Agent } from "../../src/agents/agent.js";
-import { Session } from "../../src/session/session.js";
-import { loadTemplates } from "../../src/prompts/templates.js";
-import { ensureBuiltinSkills, loadSkillsMulti } from "../../src/skills/loader.js";
-import { ensureGlobalMemoryFile } from "../../src/prompts/assembler.js";
-import { SessionStore } from "../../src/storage/session-store.js";
-import { loadGlobalSettings, loadLocalSettings, mergeSettings, parseSettingsOverrides } from "../../src/config/settings/io.js";
-import { loadDotenv } from "../../src/config/dotenv.js";
-import type { ThemeModePref } from "../../src/config/theme.js";
-import { getSwarmflowHomeDir } from "../../src/config/home-dir.js";
-import { buildDefaultRegistry } from "../../src/commands/registration.js";
-import { registerSkillCommands } from "../../src/commands/ecosystem/skills.js";
-import type { CommandRegistry } from "../../src/commands/registry.js";
-import type { PersistedModelSelection } from "../../src/models/selection.js";
-import { applyPersistedModelSelectionToSession } from "../../src/models/restore.js";
+import { Config } from "../../src/config/index.js";
+import { resolveAssetPaths, getBundledAssetsDir } from "../../src/config/index.js";
+import { Agent } from "../../src/agents/index.js";
+import { Session } from "../../src/session/index.js";
+import { loadTemplates } from "../../src/prompts/index.js";
+import { ensureBuiltinSkills, loadSkillsMulti } from "../../src/skills/index.js";
+import { ensureGlobalMemoryFile } from "../../src/prompts/index.js";
+import { SessionStore } from "../../src/storage/index.js";
+import { loadGlobalSettings, loadLocalSettings, mergeSettings, parseSettingsOverrides } from "../../src/config/index.js";
+import { loadDotenv } from "../../src/config/index.js";
+import type { ThemeModePref } from "../../src/config/index.js";
+import { getSwarmflowHomeDir } from "../../src/lib/index.js";
+import { buildDefaultRegistry } from "../../src/commands/index.js";
+import { registerSkillCommands } from "../../src/commands/index.js";
+import type { CommandRegistry } from "../../src/commands/index.js";
+import type { PersistedModelSelection } from "../../src/models/index.js";
+import { applyPersistedModelSelectionToSession } from "../../src/models/index.js";
 import {
   resolveStartupModelSelection,
   resolveTemplateFallbackModel,
-} from "../../src/models/startup-selection.js";
+} from "../../src/models/index.js";
 function identifyPrimaryAgent(
   agents: Record<string, Agent>,
   config: Config,
@@ -73,7 +73,7 @@ async function refreshActiveOpenAICodexToken(session: Session): Promise<void> {
   if (session.primaryAgent?.modelConfig?.provider !== "openai-codex") return;
 
   try {
-    const { ensureFreshToken } = await import("../../src/auth/openai/refresh.js");
+    const { ensureFreshToken } = await import("../../src/auth/index.js");
     await ensureFreshToken();
     session.reloadCurrentModelConfig();
   } catch (err) {
@@ -137,7 +137,7 @@ export async function bootstrapOpenTuiRuntime(opts?: {
   let mcpReadyPromise: Promise<void> | undefined;
   if (config.mcpServerConfigs.length > 0) {
     try {
-      const { MCPClientManager } = await import("../../src/mcp/manager.js");
+      const { MCPClientManager } = await import("../../src/mcp/index.js");
       mcpManager = new MCPClientManager(config.mcpServerConfigs);
       mcpReadyPromise = (mcpManager as any).connectAll().catch(() => {});
     } catch {

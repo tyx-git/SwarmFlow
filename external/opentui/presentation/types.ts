@@ -1,4 +1,4 @@
-import type { FileModifyDisplayData } from "../../../src/tools/exec/edit/hunk.js";
+import type { FileModifyDisplayData } from "../../../src/tools/index.js";
 
 export type PresentationKind =
   | "user"

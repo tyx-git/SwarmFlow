@@ -1,19 +1,20 @@
 /** 模型选择交互流程：就绪检查、选择器取值、结果解析。 */
 
-import type { CommandPickerPresentation } from "../../ui/picker.js";
+import type { CommandPickerPresentation } from "../../ui/index.js";
 
-import { resolveModelSelection as resolveModelSelectionCore, type ResolvedModelSelection, parseProviderModelTarget } from "../../models/selection.js";
-import { ensureProviderCredential, resolveCredentialSlot } from "../../auth/credential-flow.js";
+import { resolveModelSelection as resolveModelSelectionCore, type ResolvedModelSelection, parseProviderModelTarget } from "../../models/index.js";
+import { ensureProviderCredential } from "../credential-flow.js";
+import { resolveCredentialSlot } from "../../config/index.js";
 
-import { hasOAuthTokens, readOAuthAccessToken } from "../../auth/openai/token-store.js";
-import { isTokenExpiring } from "../../auth/openai/jwt.js";
-import { ensureFreshToken } from "../../auth/openai/refresh.js";
+import { hasOAuthTokens, readOAuthAccessToken } from "../../auth/index.js";
+import { isTokenExpiring } from "../../auth/index.js";
+import { ensureFreshToken } from "../../auth/index.js";
 
 import { type ModelPickerOverrides, flatModelOptionsWithTree, modelOptionsWithTree } from "./picker-options.js";
 import { createCommandPromptAdapter } from "../provider/credentials.js";
 import { cmdModelLocalDiscover } from "../provider/discovery.js";
 import { type CommandContext } from "../types.js";
-import type { SessionLike } from "../../session/contract.js";
+import type { SessionLike } from "../../session/index.js";
 
 export function resolveModelSelection(
   session: SessionLike,

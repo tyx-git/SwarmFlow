@@ -1,7 +1,7 @@
 /** /hooks 钩子列表与启停。 */
 
 
-import { resolveAssetPaths } from "../../config/asset-paths.js";
+import { resolveAssetPaths } from "../../config/index.js";
 
 import { loadHooksFromDir } from "../../hooks/index.js";
 

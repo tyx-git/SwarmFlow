@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 提供者工厂 — 将提供者标识符映射到具体提供者类。
  *
  * 分派是数据驱动的：provider id → providerClass（来自提供者
@@ -6,7 +6,7 @@
  * 在此保留显式类映射。
  */
 
-import type { ModelConfig } from "../config/types.js";
+import type { ModelConfig } from "../config/index.js";
 import { type ProviderClassKind, FACTORY_PROVIDER_SPECS } from "./provider-specs.js";
 import type { BaseProvider } from "./base.js";
 import { AnthropicProvider } from "./anthropic.js";

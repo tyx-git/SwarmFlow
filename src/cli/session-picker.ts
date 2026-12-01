@@ -12,8 +12,9 @@ import { join, relative, resolve } from "node:path";
 
 
 
-import { getSwarmflowHomeDir } from "../config/index.js";
-import { createUiText, getUiLanguage } from "../ui/index.js";
+import { getSwarmflowHomeDir } from "../lib/index.js";
+import { createUiText } from "../ui/index.js";
+import { getUiLanguage } from "../config/index.js";
 import { PROJECTS_DIR } from "../env.js";
 
 import { findSessionById, findSessionByName, listSessionsForProject, formatSize } from "../session/index.js";
@@ -203,7 +204,7 @@ export async function maybeHandleResumeFlag(
 /** 获取当前项目的 projectDir 和 projectPath。 */
 async function getCurrentProjectInfo(): Promise<{ projectDir: string; projectPath: string }> {
   const cwd = process.cwd();
-  const { projectSlug } = await import( "../storage/storage-layout.js");
+  const { projectSlug } = await import("../lib/index.js");
   const slug = projectSlug(cwd);
   const projectDir = join(getSwarmflowHomeDir(), PROJECTS_DIR, slug);
   return { projectDir, projectPath: cwd };

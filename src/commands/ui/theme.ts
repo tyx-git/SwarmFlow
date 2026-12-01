@@ -2,11 +2,11 @@
 
 import { basename } from "node:path";
 
-import { loadGlobalSettings } from "../../config/settings/io.js";
+import { loadGlobalSettings } from "../../config/index.js";
 
-import { THEME_MODES, normalizeThemeMode, type ThemeMode } from "../../config/theme.js";
+import { THEME_MODES, normalizeThemeMode, type ThemeMode } from "../../config/index.js";
 
-import { createUiText } from "../../ui/text.js";
+import { createUiText } from "../../ui/index.js";
 
 import { persistSettingsPatch } from "../settings-patch.js";
 import { type CommandContext, type CommandOption, type CommandOptionsContext } from "../types.js";

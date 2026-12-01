@@ -3,16 +3,16 @@
 import React from "react";
 
 import type { InputRenderable } from "@opentui/core";
-import type { CommandPickerState } from "../../../../src/ui/command-picker.js";
+import type { CommandPickerState } from "../../../../src/ui/index.js";
 import {
   getCommandPickerLevel,
   getCommandPickerPath,
   getCommandPickerVisibleRange,
   isCommandPickerActive,
   isCommandPickerCustomInputOption,
-} from "../../../../src/ui/command-picker.js";
+} from "../../../../src/ui/index.js";
 import type { DisplayTheme } from "../theme/index.js";
-import { createUiText, type UiLanguage } from "../../../../src/ui/text.js";
+import { createUiText, type UiLanguage } from "../../../../src/ui/index.js";
 import type {
   CommandOverlayState,
   OAuthOverlayState,

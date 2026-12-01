@@ -1,4 +1,4 @@
-﻿/**
+/**
  * `edit` 工具结果的文件修改展示模型。
  *
  * 结果侧构建 FileModifyDisplayData（replace / write），presentation 用

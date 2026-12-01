@@ -5,7 +5,7 @@ import { createEphemeralLogState } from "../../src/context/ephemeral-log.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 import { BaseProvider } from "../../src/providers/base.js";
 import { ProviderResponse, ToolResult, Usage } from "../../src/providers/response.js";
-import type { ToolCall, ToolDef } from "../../src/providers/types.js";
+import type { Message, ToolCall, ToolDef } from "../../src/providers/types.js";
 
 const WRITE_PLAN_TOOL = {
   name: "write_plan",
@@ -164,18 +164,20 @@ describe("tool-loop per-call lifecycle", () => {
       { role: "user", content: "hi" },
     ]);
     const events: string[] = [];
+    const requests: Message[][] = [];
 
     class MissingFinalToolCallsProvider extends BaseProvider {
       private _calls = 0;
 
       async sendMessage(
-        _messages: any[],
-        _tools?: any[],
+        messages: Message[],
+        _tools?: ToolDef[],
         options?: {
           onToolCallPartial?: (callId: string, name: string, rawArguments: string) => void;
           onToolCallClosed?: (call: ToolCall) => void;
         },
       ): Promise<ProviderResponse> {
+        requests.push(messages);
         this._calls += 1;
         if (this._calls === 1) {
           options?.onToolCallPartial?.("call_missing", "read_file", "{\"path\":\"late.txt\"}");
@@ -218,11 +220,29 @@ describe("tool-loop per-call lifecycle", () => {
       updateEntry: createUpdateEntry(runtime.entries),
     });
 
-    expect(events).toContain("tool:late.txt");
-    expect(events).toContain("provider:return-no-toolcalls");
-    expect(events).toContain("provider:second-round");
-    expect(events.indexOf("provider:return-no-toolcalls")).toBeLessThan(events.indexOf("tool:late.txt"));
-    expect(events.indexOf("tool:late.txt")).toBeLessThan(events.indexOf("provider:second-round"));
+    expect(events).toEqual([
+      "provider:return-no-toolcalls",
+      "tool:late.txt",
+      "provider:second-round",
+    ]);
+    expect(requests).toHaveLength(2);
+    expect(requests[0].filter((message) => message.role === "tool_result")).toEqual([]);
+    const secondRoundToolResults = requests[1]
+      .filter((message) => message.role === "tool_result")
+      .map((message) => ({
+        role: message.role,
+        tool_call_id: message["tool_call_id"],
+        tool_name: message["tool_name"],
+        content: message.content,
+      }));
+    expect(secondRoundToolResults).toEqual([
+      {
+        role: "tool_result",
+        tool_call_id: "call_missing",
+        tool_name: "read_file",
+        content: "OK",
+      },
+    ]);
     expect(result.text).toBe("done");
   });
 

@@ -15,19 +15,19 @@
  * 放在命令层会让下层反向依赖上层目录。全部为类型，运行时被擦除。
  */
 
-import type { Agent } from "../agents/agent.js";
-import type { MCPClientManager, McpServerStatus } from "../mcp/manager.js";
-import type { Config } from "../config/loader.js";
-import type { SessionStore } from "../storage/session-store.js";
-import type { GlobalTuiPreferences } from "../config/settings/tui-preferences.js";
+import type { Agent } from "../agents/index.js";
+import type { MCPClientManager, McpServerStatus } from "../mcp/index.js";
+import type { Config } from "../config/index.js";
+import type { SessionStore } from "../storage/index.js";
+import type { GlobalTuiPreferences } from "../config/index.js";
 import type { HookRuntime } from "../hooks/index.js";
-import type { PersistedModelSelection } from "../models/selection.js";
-import type { PermissionMode } from "../permissions/types.js";
+import type { PersistedModelSelection } from "../models/index.js";
+import type { PermissionMode } from "../permissions/index.js";
 import type { SkillMeta } from "../skills/index.js";
 import type { RewindTargetTurn } from "./rewind/types.js";
 import type { ChildSessionSnapshot } from "./tree-types.js";
 import type { SubagentSettings } from "./subagent-settings.js";
-import type { RewindApplyResult, RewindPlan } from "../ui/contracts.js";
+import type { RewindApplyResult, RewindPlan } from "../ui/index.js";
 
 export interface SessionLike {
   /* 会话状态面 */

@@ -7,9 +7,9 @@
 
 import { arch as osArch, platform as osPlatform, release as osRelease } from "node:os";
 import OpenAI from "openai";
-import { getCodexAccountId } from "../auth/openai/jwt.js";
-import { forceRefreshToken } from "../auth/openai/refresh.js";
-import type { ModelConfig } from "../config/types.js";
+import { getCodexAccountId } from "../auth/index.js";
+import { forceRefreshToken } from "../auth/index.js";
+import type { ModelConfig } from "../config/index.js";
 import { VERSION } from "../env.js";
 import { BaseProvider } from "./base.js";
 import {

@@ -5,10 +5,10 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { LogEntry } from "../context/entry/types.js";
-import { truncateUtf8 } from "../prompts/assembler.js";
-import { extractAndSaveImages, type AttachmentContext } from "../session/attachments.js";
-import { PERSISTED_IMAGES_DIR, PERSISTED_TOOL_OUTPUT_DIR, PERSISTED_TOOL_OUTPUT_MAX_BYTES, ARTIFACTS_DIR } from "../env.js";
+import type { LogEntry } from "../context/index.js";
+import { truncateUtf8 } from "../lib/index.js";
+import { extractAndSaveImages, type ImageStoreContext } from "../attachments/index.js";
+import { PERSISTED_IMAGES_DIR, PERSISTED_TOOL_OUTPUT_DIR, PERSISTED_TOOL_OUTPUT_MAX_BYTES } from "../env.js";
 
 export { PERSISTED_IMAGES_DIR, PERSISTED_TOOL_OUTPUT_DIR, PERSISTED_TOOL_OUTPUT_MAX_BYTES } from "../env.js";
 
@@ -103,11 +103,8 @@ export function capPersistedEntry(entry: LogEntry, opts: CapPersistedEntryOption
   const toolMetadata = meta["toolMetadata"];
   if (isPlainObject(toolMetadata) && Array.isArray(toolMetadata["_contentBlocks"])) {
     let nextImage = nextImageNumber(opts.sessionDir);
-    const context: AttachmentContext = {
-      projectRoot: opts.sessionDir,
+    const context: ImageStoreContext = {
       sessionDir: () => opts.sessionDir,
-      artifactsDir: () => join(opts.sessionDir, ARTIFACTS_DIR),
-      supportsMultimodal: () => true,
       nextImageNumber: () => nextImage++,
     };
     const blocks = extractAndSaveImages(

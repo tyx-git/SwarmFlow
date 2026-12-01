@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 共享终端 UI 合约定义。
  *
  * 这些类型描述了运行时与任何终端 UI 实现之间的边界。
@@ -7,22 +7,22 @@
 
 import type { ProgressReporter } from "../logging/index.js";
 import type { Task } from "../tasks/index.js";
-import type { SessionStore } from "../storage/session-store.js";
-import type { LogSessionMeta } from "../storage/session-meta.js";
+import type { SessionStore } from "../storage/index.js";
+import type { LogSessionMeta } from "../storage/index.js";
 import type {
   PendingAskUi,
   AgentQuestionDecision,
-} from "../session/ask.js";
-import type { LogEntry } from "../context/entry/types.js";
-import type { LogIdAllocator } from "../context/entry/id-allocator.js";
-import type { DeliverMessageResult } from "../session/tree-types.js";
-import type { CommandRegistry as ActualCommandRegistry } from "../commands/registry.js";
-import type { SessionLike } from "../session/contract.js";
+} from "../session/index.js";
+import type { LogEntry } from "../context/index.js";
+import type { LogIdAllocator } from "../context/index.js";
+import type { DeliverMessageResult } from "../session/index.js";
+import type { CommandRegistry as ActualCommandRegistry } from "../commands/index.js";
+import type { SessionLike } from "../session/index.js";
 import type {
   CommandContext,
   SlashCommand as ActualSlashCommand,
   CommandOption as ActualCommandOption,
-} from "../commands/types.js";
+} from "../commands/index.js";
 
 // ------------------------------------------------------------------
 // 回滚计划类型
@@ -69,7 +69,7 @@ export interface BashRewindEntry {
   conflictReason?: "dir_not_empty" | "dir_deleted" | "backup_missing" | "source_occupied" | "disk_modified" | "target_deleted" | "untracked";
   conflictDetails?: string[];
   /** 用于执行的原始 BashMutationEntry。 */
-  mutation: import("../tools/runtime/mutations.js").BashMutationEntry;
+  mutation: import("../tools/index.js").BashMutationEntry;
 }
 
 export interface RewindPlan {
@@ -99,7 +99,7 @@ export type SlashCommand = ActualSlashCommand;
 export type CommandOption = ActualCommandOption;
 export type { CommandContext };
 
-import type { InlineImageInput } from "../session/session.js";
+import type { InlineImageInput } from "../session/index.js";
 export type { InlineImageInput };
 
 /**

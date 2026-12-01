@@ -2,14 +2,14 @@
 
 import { basename } from "node:path";
 
-import { loadGlobalSettings } from "../../config/settings/io.js";
+import { loadGlobalSettings } from "../../config/index.js";
 
 import {
   createUiText,
   normalizeUiLanguage,
   UI_LANGUAGES,
   type UiLanguage,
-} from "../../ui/text.js";
+} from "../../ui/index.js";
 
 import { persistSettingsPatch } from "../settings-patch.js";
 import { type CommandContext, type CommandOption, type CommandOptionsContext } from "../types.js";

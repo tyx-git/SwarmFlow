@@ -11,11 +11,11 @@
  * Gate 层是未来权限系统的插入点。
  */
 
-import type { ToolDef } from "../../providers/types.js";
+import type { ToolDef } from "../../providers/index.js";
 import { TASK_CONTROL_TOOLS, TASK_TOOLS } from "../exec/tasks/tasks.js";
 import type { ToolExecutor } from "./executor-types.js";
 import type { ToolPreflightContext, ToolPreflightDecision } from "../loop/types.js";
-import type { ApprovalOffer, InvocationAssessment } from "../../permissions/types.js";
+import type { ApprovalOffer, InvocationAssessment } from "../../permissions/index.js";
 import {
   SPAWN_TOOL,
   KILL_AGENT_TOOL,
@@ -26,12 +26,12 @@ import {
   MEMORY_TOOL,
 } from "../catalog/comm.js";
 import { executeTool } from "./dispatch.js";
-import { ToolResult } from "../../providers/response.js";
+import { ToolResult } from "../../providers/index.js";
 import { KILL_SHELL_TOOL } from "../catalog/definitions.js";
 import type { AdoptShellFn } from "../exec/shell/bash.js";
-import type { SessionCapabilities } from "../../session/capabilities.js";
-import type { MCPClientManager } from "../../mcp/manager.js";
-import type { Agent } from "../../agents/agent.js";
+import type { SessionCapabilities } from "../../session/index.js";
+import type { MCPClientManager } from "../../mcp/index.js";
+import type { Agent } from "../../agents/index.js";
 
 // ------------------------------------------------------------------
 // 门控类型定义

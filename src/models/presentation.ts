@@ -1,12 +1,12 @@
 import {
   findProviderPreset,
-} from "../providers/presets.js";
+} from "../providers/index.js";
 import {
   FACTORY_PROVIDER_SPECS,
-} from "../providers/provider-specs.js";
-import { loadGlobalSettings } from "../config/settings/io.js";
-import { getSwarmflowHomeDir } from "../config/home-dir.js";
-import type { SessionLike } from "../session/contract.js";
+} from "../providers/index.js";
+import { loadGlobalSettings } from "../config/index.js";
+import { getSwarmflowHomeDir } from "../lib/index.js";
+import type { SessionLike } from "../session/index.js";
 
 function normalizeModelId(model: string): string {
   const idx = model.lastIndexOf("/");

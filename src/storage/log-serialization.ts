@@ -9,7 +9,7 @@ import { basename, dirname, join } from "node:path";
 
 import { LOG_JSONL, loadLogJsonl } from "./log-jsonl.js";
 import { saveSessionMeta, type LogSessionMeta } from "./session-meta.js";
-import { nowTimestamps, isSameUtcMinute } from "../config/timestamps.js";
+import { nowTimestamps, isSameUtcMinute } from "../config/index.js";
 
 export type { LoadLogResult } from "./log-codec.js";
 

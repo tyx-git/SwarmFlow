@@ -5,13 +5,13 @@
  * 这里只负责"在克隆数据上解析 → 提交到活会话 → 产出持久化 meta"。
  */
 
-import type { LogEntry } from "../context/entry/types.js";
-import { LogIdAllocator } from "../context/entry/id-allocator.js";
-import { createLogSessionMeta, type LogSessionMeta } from "../storage/session-meta.js";
-import type { SessionStore } from "../storage/session-store.js";
-import type { Agent } from "../agents/agent.js";
-import type { Config } from "../config/loader.js";
-import { resolvePersistedModelSelection, type PersistedModelSelection } from "../models/selection.js";
+import type { LogEntry } from "../context/index.js";
+import { LogIdAllocator } from "../context/index.js";
+import { createLogSessionMeta, type LogSessionMeta } from "../storage/index.js";
+import type { SessionStore } from "../storage/index.js";
+import type { Agent } from "../agents/index.js";
+import type { Config } from "../config/index.js";
+import { resolvePersistedModelSelection, type PersistedModelSelection } from "../models/index.js";
 import type { ChildSessionManager } from "./children/manager.js";
 import type { PreparedChildRestore } from "./children/types.js";
 import { parseRestoredState, type RestoredSessionState } from "./log-surgery.js";

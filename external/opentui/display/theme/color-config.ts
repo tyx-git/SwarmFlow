@@ -4,8 +4,8 @@ import type {
   DisplayThemeMarkdownTokens,
   DisplayThemePresentationTokens,
 } from "./types.js";
-import { getUiCommonColors, type UiColorCommonTokens } from "../../../../src/config/ui-colors.js";
-export type { UiColorCommonTokens } from "../../../../src/config/ui-colors.js";
+import { getUiCommonColors, type UiColorCommonTokens } from "../../../../src/ui/index.js";
+export type { UiColorCommonTokens } from "../../../../src/ui/index.js";
 
 interface ColorThemeEntry {
   colors: DisplayThemeColorTokens;

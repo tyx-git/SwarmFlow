@@ -1,6 +1,6 @@
 /** 子会话的展示辅助：token 计数、最新助手文本、prompt cache key。 */
 
-import type { LogEntry } from "../../context/entry/types.js";
+import type { LogEntry } from "../../context/index.js";
 
 
 export { SUB_AGENT_OUTPUT_LIMIT } from "../../env.js";

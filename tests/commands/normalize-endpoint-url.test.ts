@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeEndpointUrl } from "../../src/commands/provider/endpoint.js";
+import { normalizeEndpointUrl } from "../../src/config/provider-endpoint.js";
 
 describe("normalizeEndpointUrl", () => {
   it("strips /chat/completions and infers openai-chat, keeping /v1", () => {

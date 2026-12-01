@@ -3,9 +3,9 @@
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { forkSessionDirectory } from "../../session/fork.js";
-import { applySessionRestore } from "../../session/resume.js";
-import type { Session } from "../../session/session.js";
+import { forkSessionDirectory } from "../../session/index.js";
+import { applySessionRestore } from "../../session/index.js";
+import type { Session } from "../../session/index.js";
 
 import { reRegisterSkillCommands } from "../ecosystem/skills.js";
 import { type CommandContext } from "../types.js";

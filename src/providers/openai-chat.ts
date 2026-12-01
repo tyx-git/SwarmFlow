@@ -5,8 +5,8 @@
  */
 
 import OpenAI from "openai";
-import { forceRefreshToken } from "../auth/openai/refresh.js";
-import type { ModelConfig } from "../config/types.js";
+import { forceRefreshToken } from "../auth/index.js";
+import type { ModelConfig } from "../config/index.js";
 import { BaseProvider } from "./base.js";
 import {
   Citation,

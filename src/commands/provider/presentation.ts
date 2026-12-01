@@ -1,6 +1,7 @@
 /** 提供商命令的文案取词与切换回声提示。 */
 
-import { createUiText, getUiLanguage, type UiText } from "../../ui/text.js";
+import { createUiText, type UiText } from "../../ui/index.js";
+import { getUiLanguage } from "../../config/index.js";
 
 import { type CommandContext } from "../types.js";
 

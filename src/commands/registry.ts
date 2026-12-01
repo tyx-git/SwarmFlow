@@ -1,6 +1,6 @@
 /** 命令注册表：按名注册/查找/补全，以及命令描述的本地化解析。 */
 
-import { createUiText, hasUiText, type UiLanguage } from "../ui/text.js";
+import { createUiText, hasUiText, type UiLanguage } from "../ui/index.js";
 
 import { type SlashCommand } from "./types.js";
 

@@ -4,9 +4,9 @@
  * 日志条目在 log.jsonl 中的编解码规则。
  */
 
-import type { LogIdAllocator } from "../context/entry/id-allocator.js";
-import type { LogEntry, LogEntryType, TuiDisplayKind } from "../context/entry/types.js";
-import type { ChildSessionMetaRecord } from "../session/tree-types.js";
+import type { LogIdAllocator } from "../context/index.js";
+import type { LogEntry, LogEntryType, TuiDisplayKind } from "../context/index.js";
+import type { ChildSessionMetaRecord } from "../session/index.js";
 import type { LogSessionMeta } from "./session-meta.js";
 
 /** 日志加载结果。 */

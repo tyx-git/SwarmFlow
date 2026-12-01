@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { ConversationEntry } from "../../../src/ui/contracts.js";
+import type { ConversationEntry } from "../../../src/ui/index.js";
 
 import type { ReconciledConversationEntry } from "./types.js";
 

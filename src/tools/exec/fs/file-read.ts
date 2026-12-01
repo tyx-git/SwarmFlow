@@ -6,12 +6,12 @@ import path from "node:path";
 
 import { shell } from "../../../platform/index.js";
 
-import { ToolResult } from "../../../providers/response.js";
+import { ToolResult } from "../../../providers/index.js";
 
 import { getSensitiveFileReadReason } from "../../../security/index.js";
 
 import { isLegacyBinaryDocumentPath, isProjectedDocumentPath, legacyBinaryDocumentMessage, loadProjectedDocumentView, projectedDocumentLabel } from "../../../documents/index.js";
-import { classifyFile, IMAGE_MEDIA_TYPES } from "../../../attachments/file-kinds.js";
+import { classifyFile, IMAGE_MEDIA_TYPES } from "../../../attachments/index.js";
 import { readLineWindowFromFile, readLineWindowFromText, type LineWindowResult } from "../../../lib/index.js";
 
 import { truncateLine } from "../../runtime/output-truncation.js";

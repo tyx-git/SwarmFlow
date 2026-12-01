@@ -5,8 +5,8 @@
  * 达到 8 MiB 页缓存上限后只显示上限提示，不再触发加载。
  */
 
-import type { Session as TuiSession } from "../../../src/ui/contracts.js";
-import type { UiText } from "../../../src/ui/text.js";
+import { type TuiSession } from "../../../src/ui/index.js";
+import type { UiText } from "../../../src/ui/index.js";
 
 export interface HistoryBanner {
   label: string;

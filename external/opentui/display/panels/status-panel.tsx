@@ -3,10 +3,10 @@
 import React from "react";
 import { StyledText, RGBA, createTextAttributes, type TextChunk } from "@opentui/core";
 
-import type { Task } from "../../../../src/tasks/types.js";
-import type { ChildSessionSnapshot } from "../../../../src/session/tree-types.js";
+import type { Task } from "../../../../src/tasks/index.js";
+import type { ChildSessionSnapshot } from "../../../../src/session/index.js";
 import type { ConversationPalette } from "../../components/conversation-types.js";
-import { getAgentRoleLabel } from "../../../../src/session/subagent-settings.js";
+import { getAgentRoleLabel } from "../../../../src/session/index.js";
 import { SelectableRow } from "../primitives/selectable-row.js";
 import { formatCompactTokensShort } from "../utils/format.js";
 import { getCommonColors } from "../theme/color-config.js";

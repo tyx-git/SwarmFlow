@@ -11,7 +11,7 @@
 
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import type { LogEntry } from "../context/entry/types.js";
+import type { LogEntry } from "../context/index.js";
 import {
   readGzipJsonlEnvelope,
   readGzipJsonlEnvelopeIndexAsync,

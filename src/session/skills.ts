@@ -4,9 +4,9 @@
  * 只搬"哪些技能可用 / 何时重扫 / 如何执行 skill 工具"这层；技能内容解析仍由 skills/loader 负责。
  */
 
-import type { Agent } from "../agents/agent.js";
-import { ToolResult } from "../providers/response.js";
-import { ensureSkillTool } from "../tools/runtime/runtime.js";
+import type { Agent } from "../agents/index.js";
+import { ToolResult } from "../providers/index.js";
+import { ensureSkillTool } from "../tools/index.js";
 import { loadSkillsMulti, resolveSkillContent, type SkillMeta } from "../skills/index.js";
 import type { SessionCapabilities } from "./capabilities.js";
 

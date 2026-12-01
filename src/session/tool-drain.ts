@@ -8,24 +8,24 @@
 import { randomUUID } from "node:crypto";
 import { isAbsolute, relative, resolve } from "node:path";
 
-import type { ToolPreflightContext, ToolPreflightDecision } from "../tools/loop/types.js";
-import type { ToolExecutor } from "../tools/runtime/executor-types.js";
+import type { ToolPreflightContext, ToolPreflightDecision } from "../tools/index.js";
+import type { ToolExecutor } from "../tools/index.js";
 import { HookRuntime, type HookPayload } from "../hooks/index.js";
-import { ToolGate } from "../tools/runtime/runtime.js";
+import { ToolGate } from "../tools/index.js";
 import type { ApprovalRequest } from "./ask.js";
 import type { AskRequest } from "./ask.js";
-import { createAskRequest, createToolResult as createToolResultEntry } from "../context/entry/factories.js";
-import type { LogEntry } from "../context/entry/types.js";
+import { createAskRequest, createToolResult as createToolResultEntry } from "../context/index.js";
+import type { LogEntry } from "../context/index.js";
 import type { PermissionAdvisor } from "../permissions/index.js";
-import { ToolResult } from "../providers/response.js";
-import type { Agent } from "../agents/agent.js";
+import { ToolResult } from "../providers/index.js";
+import type { Agent } from "../agents/index.js";
 import type { DrainPendingToolCallsResult } from "./turn-types.js";
 import type { SessionLog } from "./log.js";
 
 import type { ProgressReporter } from "../logging/index.js";
-import { buildToolResultPreview } from "../tools/loop/display.js";
-import { resolvePayloadFromToolCallLog } from "../tools/catalog/payload-blocks.js";
-import { formatParseError, parsePatch, ParseError } from "../tools/exec/edit/apply-patch/index.js";
+import { buildToolResultPreview } from "../tools/index.js";
+import { resolvePayloadFromToolCallLog } from "../tools/index.js";
+import { formatParseError, parsePatch, ParseError } from "../tools/index.js";
 
 /** 工具排空所需的会话侧成员（B 策略下由 Session 公开）。 */
 export interface ToolDrainHost {

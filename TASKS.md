@@ -44,5 +44,5 @@ resume 期修复不落盘（每次加载重新推导，确定性）、迁移 + �
 
 - 每轮收尾：`npm run typecheck`、`npm run typecheck:tui`、`npm test`、`npm run test:node`、`npm run build`；改到写侧格式或打包清单再跑 `npm run build:exe` 并对 `release/SwarmFlow-win32-x64/SwarmFlow.exe` 冒烟。
 - 行尾：`src/**`、`tests/**`、`*.md` 用 CRLF（`tests` 不带 BOM；`src/session/session.ts` 带 BOM），`scripts/*.mjs` 用 LF。
-- 路径深度：`src/<module>/` 是一层的模块目录，`index.ts` 是模块对外唯一入口；模块内可按子目录分类（如 `tools/exec/*`、`storage/*`）。运行期环由 `scripts/check-module-graph.mjs` 守住，新增环必须显式登记白名单。
+- 路径深度：`src/<module>/` 是一层的模块目录，`index.ts` 是模块对外唯一入口；模块内可按子目录分类（如 `tools/exec/*`、`storage/*`）。运行期文件环和目录聚合环由 `scripts/check-module-graph.mjs` 守住，新增跨模块入口必须通过对应 barrel。
 - `tsconfig.json` 只编译 `src/**/*.ts`：测试辅助文件不要放进 `src/`。

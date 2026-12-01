@@ -1,33 +1,21 @@
 /** 自定义提供商的新增/管理交互流程（含模型批量录入）。 */
 
-import type { ProviderEntry, CustomModelEntry } from "../../config/settings/types.js";
+import type { ProviderEntry, CustomModelEntry } from "../../config/index.js";
 
-import { loadGlobalSettings } from "../../config/settings/io.js";
+import { loadGlobalSettings } from "../../config/index.js";
 
-import { getDotenvKey, setDotenvKey, unsetDotenvKey } from "../../config/dotenv.js";
-import { fetchModelsFromServer } from "../../models/discovery.js";
+import { getDotenvKey, setDotenvKey, unsetDotenvKey } from "../../config/index.js";
+import { fetchModelsFromServer } from "../../models/index.js";
 
-import { providerApiKeyName } from "../../providers/provider-specs.js";
+import { providerApiKeyName } from "../../providers/index.js";
 import { CONTEXT_LENGTH_OPTIONS, PROVIDER_PROBE_TIMEOUT_MS } from "../../env.js";
 
-import { type UiText } from "../../ui/text.js";
+import { type UiText } from "../../ui/index.js";
 
-import {
-  fmtTokens,
-  normalizeEndpointUrl,
-  resolveUniqueProviderId,
-  slugifyProviderId,
-  testEndpoint,
-} from "./endpoint.js";
+import { fmtTokens, resolveUniqueProviderId, slugifyProviderId, testEndpoint } from "./endpoint.js";
+import { normalizeEndpointUrl } from "../../config/index.js";
 import { appendProviderSwitchEcho, providerText } from "./presentation.js";
-import {
-  type ProviderWireProtocol,
-  type StoredProviderProtocol,
-  WIRE_PROTOCOL_CHOICES,
-  canDiscoverModels,
-  storedProtocolFromWire,
-  wireProtocolFromStored,
-} from "./protocol.js";
+import { type ProviderWireProtocol, type StoredProviderProtocol, WIRE_PROTOCOL_CHOICES, canDiscoverModels, storedProtocolFromWire, wireProtocolFromStored } from "../../config/index.js";
 import { persistSettingsPatch } from "../settings-patch.js";
 import { type CommandContext, type CommandOption } from "../types.js";
 

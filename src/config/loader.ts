@@ -5,18 +5,18 @@
  * getModel 时按需解析凭据并缓存。
  */
 
-import { normalizeEndpointUrl } from "../commands/provider/endpoint.js";
-import { readOAuthAccessToken, hasOAuthTokens } from "../auth/openai/token-store.js";
-import { getProviderDefaultBaseUrl } from "../providers/defaults.js";
-import { findProviderPreset } from "../providers/presets.js";
-import { providerApiKeyName } from "../providers/provider-specs.js";
+import { normalizeEndpointUrl } from "./provider-endpoint.js";
+import { readOAuthAccessToken, hasOAuthTokens } from "../auth/index.js";
+import { getProviderDefaultBaseUrl } from "../providers/index.js";
+import { findProviderPreset } from "../providers/index.js";
+import { providerApiKeyName } from "../providers/index.js";
 import { getDotenvKey, resolveDotenvRef } from "./dotenv.js";
 import type { CustomModelEntry, ProviderEntry, SwarmflowSettings } from "./settings/types.js";
 import {
   resolveSealedSchema,
   resolveThinkingEncryption,
   resolveTransportProtocol,
-} from "../providers/artifact.js";
+} from "../providers/index.js";
 import type { ModelApiKeySource, ModelConfig, ModelConfigEntry, MCPServerConfig } from "./types.js";
 import {
   getContextLength,

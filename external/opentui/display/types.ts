@@ -1,10 +1,10 @@
 import type { RefObject } from "react";
 import type { InputRenderable } from "@opentui/core";
-import type { PendingAskUi } from "../../../src/session/ask.js";
-import type { PromptChoice } from "../../../src/auth/credential-flow.js";
-import type { OAuthTokens } from "../../../src/auth/openai/token-store.js";
-import type { InputAreaPickerConfig } from "../../../src/ui/picker.js";
-import type { UiText } from "../../../src/ui/text.js";
+import type { PendingAskUi } from "../../../src/session/index.js";
+import type { PromptChoice } from "../../../src/commands/index.js";
+import type { OAuthTokens } from "../../../src/auth/index.js";
+import type { InputAreaPickerConfig } from "../../../src/ui/index.js";
+import type { UiText } from "../../../src/ui/index.js";
 
 export type OAuthProviderId = "codex";
 

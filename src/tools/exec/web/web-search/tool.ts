@@ -1,5 +1,5 @@
 /** web_search 工具定义、直通车处理器与主执行器。 */
-import type { ToolDef } from "../../../../providers/types.js";
+import type { ToolDef } from "../../../../providers/index.js";
 import { resolveBackend, searchBrave, searchDuckDuckGo, searchExaApi, searchExaFreeMcp, searchParallelFreeMcp, searchSerper, searchTavily } from "./engines.js";
 import { formatResults } from "./results.js";
 import { WEB_SEARCH_TIMEOUT_MS as SEARCH_TIMEOUT_MS } from "../../../../env.js";

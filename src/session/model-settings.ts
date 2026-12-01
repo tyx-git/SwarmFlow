@@ -5,11 +5,11 @@
  * currentModelName、currentModelConfigName）仍留在 Session，它们是状态面本身。
  */
 
-import type { Agent } from "../agents/agent.js";
-import type { Config } from "../config/loader.js";
-import { createGlobalTuiPreferences, type GlobalTuiPreferences } from "../config/settings/tui-preferences.js";
-import type { SwarmflowSettings } from "../config/settings/types.js";
-import type { PersistedModelSelection } from "../models/selection.js";
+import type { Agent } from "../agents/index.js";
+import type { Config } from "../config/index.js";
+import { createGlobalTuiPreferences, type GlobalTuiPreferences } from "../config/index.js";
+import type { SwarmflowSettings } from "../config/index.js";
+import type { PersistedModelSelection } from "../models/index.js";
 import type { PermissionAdvisor, PermissionMode } from "../permissions/index.js";
 import type { ContextManager } from "./context-manager.js";
 import { loadSubagentSettings, saveSubagentSettings, subagentSettingsPath, type SubagentSettings } from "./subagent-settings.js";

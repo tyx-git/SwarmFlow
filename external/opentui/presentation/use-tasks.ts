@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { Session } from "../../../src/ui/contracts.js";
-import type { Task } from "../../../src/tasks/types.js";
+import { type TuiSession as Session } from "../../../src/ui/index.js";
+import type { Task } from "../../../src/tasks/index.js";
 
 /**
  * 订阅当前会话的任务清单。

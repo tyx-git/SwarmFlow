@@ -13,9 +13,9 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ARTIFACTS_DIR, LOG_JSONL, SEALED_DIR } from "../env.js";
 
-import { loadArchivedContentIds } from "../storage/archive.js";
-import { loadLogJsonl, writeLogJsonlSnapshot } from "../storage/log-jsonl.js";
-import type { LogEntry } from "../context/entry/types.js";
+import { loadArchivedContentIds } from "../storage/index.js";
+import { loadLogJsonl, writeLogJsonlSnapshot } from "../storage/index.js";
+import type { LogEntry } from "../context/index.js";
 import { deleteTurnIndex } from "./turn-index.js";
 
 export interface PruneSessionOptions {

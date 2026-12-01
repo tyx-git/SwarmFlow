@@ -6,7 +6,7 @@
  * 避免与内置工具冲突。
  */
 
-import type { MCPServerConfig } from "../config/types.js";
+import type { MCPServerConfig } from "../config/index.js";
 import { osCapabilities } from "../platform/index.js";
 import { chmodSync, existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";

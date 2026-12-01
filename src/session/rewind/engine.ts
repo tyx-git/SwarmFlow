@@ -23,14 +23,14 @@ import { basename, dirname, join, relative, resolve, sep, isAbsolute } from "nod
 import { applyPatch, parsePatch } from "diff";
 import { hashFilesystemPath } from "../../lib/index.js";
 
-import type { FileMutation, BashMutation, BashMutationEntry } from "../../tools/runtime/mutations.js";
-import type { LogEntry } from "../../context/entry/types.js";
+import type { FileMutation, BashMutation, BashMutationEntry } from "../../tools/index.js";
+import type { LogEntry } from "../../context/index.js";
 import type {
   RewindPlan,
   RewindApplyResult,
   RewindPathMutation,
   BashRewindEntry,
-} from "../../ui/contracts.js";
+} from "../../ui/index.js";
 import { pathsOverlap } from "./paths.js";
 import {
   isRewindJournalBackupName,

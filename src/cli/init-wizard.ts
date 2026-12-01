@@ -13,7 +13,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import * as readline from "node:readline";
 import { select, input } from "@inquirer/prompts";
-import { getSwarmflowHomeDir } from "../config/index.js";
+import { getSwarmflowHomeDir } from "../lib/index.js";
 import { getDotenvKey, setDotenvKey } from "../config/index.js";
 import { PROMPTS_DIR, SKILLS_DIR, HOME_DIR, TEMPLATES_DIR } from "../env.js";
 import {
@@ -25,11 +25,8 @@ import {
 import type { SwarmflowSettings, ProviderEntry } from "../config/index.js";
 import { saveSettings, globalSettingsPath, loadGlobalSettings } from "../config/index.js";
 import { providerApiKeyName } from "../providers/index.js";
-import {
-  normalizeEndpointUrl,
-  resolveUniqueProviderId,
-  slugifyProviderId,
-} from "../commands/index.js";
+import { normalizeEndpointUrl } from "../config/index.js";
+import { resolveUniqueProviderId, slugifyProviderId } from "../commands/index.js";
 
 // ------------------------------------------------------------------
 // 向导结果

@@ -18,15 +18,16 @@ import {
   type AskRequest,
   type PendingAskUi,
 } from "./ask.js";
-import { createAskResolution, createToolResult as createToolResultEntry } from "../context/entry/factories.js";
-import { payloadBlockBody } from "../tools/catalog/payload-blocks.js";
-import { expectArgsObject } from "../tools/runtime/arg-validation.js";
-import { createUiText, getUiLanguage } from "../ui/text.js";
-import type { LogEntry } from "../context/entry/types.js";
+import { createAskResolution, createToolResult as createToolResultEntry } from "../context/index.js";
+import { payloadBlockBody } from "../tools/index.js";
+import { expectArgsObject } from "../tools/index.js";
+import { createUiText } from "../ui/index.js";
+import { getUiLanguage } from "../config/index.js";
+import type { LogEntry } from "../context/index.js";
 import type { ApprovalOffer, PermissionAdvisor, PermissionRule } from "../permissions/index.js";
 import { type ProgressLevel, type ProgressReporter } from "../logging/index.js";
-import { ToolResult } from "../providers/response.js";
-import type { Agent } from "../agents/agent.js";
+import { ToolResult } from "../providers/index.js";
+import type { Agent } from "../agents/index.js";
 import type { ChildSessionHandle } from "./children/types.js";
 import type { ChildSessionManager } from "./children/manager.js";
 

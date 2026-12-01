@@ -14,7 +14,8 @@
  * 空操作（提供商返回 null）。幂等操作。
  */
 
-import { systemProxy, type SystemProxyProvider } from "../index.js";
+import { systemProxy } from "../providers.js";
+import type { SystemProxyProvider } from "../types.js";
 
 /** 将系统代理应用到环境变量中（如缺失） */
 export function applySystemProxyToEnv(

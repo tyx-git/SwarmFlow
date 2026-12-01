@@ -29,12 +29,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import * as yaml from "js-yaml";
 
-import { Agent } from "../agents/agent.js";
+import { Agent } from "../agents/index.js";
 import { PROMPTS_DIR } from "../env.js";
-import type { Config } from "../config/loader.js";
-import type { ToolDef } from "../providers/types.js";
-import { resolveMcpTools, resolveTools, validateTemplateTools } from "../tools/catalog/selection.js";
-import type { MCPClientManager } from "../mcp/manager.js";
+import type { Config } from "../config/index.js";
+import type { ToolDef } from "../providers/index.js";
+import { resolveMcpTools, resolveTools, validateTemplateTools } from "../tools/index.js";
+import type { MCPClientManager } from "../mcp/index.js";
 
 // ------------------------------------------------------------------
 // 常量

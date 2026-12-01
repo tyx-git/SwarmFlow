@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 所有使用 Anthropic Messages API 的提供者共享的基类。
  *
  * 纯协议机制位于此处：消息/工具转换、响应解析、
@@ -18,7 +18,7 @@
  */
 
 import Anthropic from "@anthropic-ai/sdk";
-import type { ModelConfig } from "../config/types.js";
+import type { ModelConfig } from "../config/index.js";
 import { BaseProvider } from "./base.js";
 import {
   Citation,

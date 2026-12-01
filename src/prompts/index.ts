@@ -1,10 +1,6 @@
-/**
- * prompts 模块的公共出口。
- *
- * 只做 re-export；模块外代码应从这里引用本模块。
- */
+/** prompts 模块的公共出口；仅重导出本模块实现。 */
 
-export { assembleFullSystemPrompt, formatSkillsListing, globalMemoryPath, readMemoryFiles, truncateUtf8 } from "./assembler.js";
+export { assembleFullSystemPrompt, ensureGlobalMemoryFile, formatSkillsListing, globalMemoryPath, readMemoryFiles } from "./assembler.js";
 export type { SkillListingEntry } from "./assembler.js";
-export { assembleSystemPrompt, getPromptLayers, loadTemplate, validateTemplate } from "./templates.js";
+export { assembleSystemPrompt, getPromptLayers, loadTemplate, loadTemplates, validateTemplate } from "./templates.js";
 export type { PromptRecipe } from "./templates.js";

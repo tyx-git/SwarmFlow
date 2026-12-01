@@ -1,8 +1,4 @@
-/**
- * tasks 模块的公共出口。
- *
- * 只做 re-export；模块外代码应从这里引用本模块。
- */
+/** tasks 模块的公共出口；仅重导出本模块实现。 */
 
 export { normalizeTaskStatusInput } from "./normalize.js";
 export { childRestartState, decideChildResume, describeResumeReason } from "./reconcile.js";

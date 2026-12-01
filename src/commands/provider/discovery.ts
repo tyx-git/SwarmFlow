@@ -1,18 +1,18 @@
 /** 本地提供商的模型发现与录入。 */
 
-import type { ProviderEntry } from "../../config/settings/types.js";
+import type { ProviderEntry } from "../../config/index.js";
 
-import { loadGlobalSettings } from "../../config/settings/io.js";
+import { loadGlobalSettings } from "../../config/index.js";
 
-import { fetchModelsFromServer } from "../../models/discovery.js";
+import { fetchModelsFromServer } from "../../models/index.js";
 
-import { findProviderPreset } from "../../providers/presets.js";
-import { providerApiKeyName } from "../../providers/provider-specs.js";
-import { setDotenvKey } from "../../config/dotenv.js";
+import { findProviderPreset } from "../../providers/index.js";
+import { providerApiKeyName } from "../../providers/index.js";
+import { setDotenvKey } from "../../config/index.js";
 import { SMALL_CONTEXT_LENGTH, PROVIDER_DISCOVERY_TIMEOUT_MS } from "../../env.js";
 
 import { persistModelSelection, promptThinkingLevel } from "../model/persistence.js";
-import { normalizeEndpointUrl } from "./endpoint.js";
+import { normalizeEndpointUrl } from "../../config/index.js";
 import { providerText } from "./presentation.js";
 import { persistSettingsPatch } from "../settings-patch.js";
 import { type CommandContext } from "../types.js";

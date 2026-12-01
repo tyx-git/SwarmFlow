@@ -10,11 +10,11 @@
  *   - 80%：回合中 compact
  */
 
-import type { ModelConfig } from "../config/types.js";
+import type { ModelConfig } from "../config/index.js";
 import {
   type ContextThresholds,
   DEFAULT_THRESHOLDS,
-} from "../config/compact-thresholds.js";
+} from "../config/index.js";
 
 export interface ContextManagerDeps {
   getModelConfig(): ModelConfig;

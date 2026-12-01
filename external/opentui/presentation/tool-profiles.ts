@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { normalizeTaskStatusInput } from "../../../src/tasks/normalize.js";
+import { normalizeTaskStatusInput } from "../../../src/tasks/index.js";
 import type { ToolCategory } from "./types.js";
 
 const CWD = process.cwd();

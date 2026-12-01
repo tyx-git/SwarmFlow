@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 
 import path from "node:path";
 
-import { isExcludedDirName, isHiddenName } from "./scan-exclusions.js";
+import { isExcludedDirName, isHiddenName } from "../../../lib/index.js";
 
 import { GitIgnoreStack } from "../fs/gitignore.js";
 

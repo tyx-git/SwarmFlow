@@ -1,5 +1,5 @@
-import type { AskRequest } from "../../session/ask.js";
-import type { ThinkingArtifact } from "../../providers/artifact.js";
+import type { AskRequest } from "../../session/index.js";
+import type { ThinkingArtifact } from "../../providers/index.js";
 
 /**
  * Agent 共享的 tool loop 逻辑。
@@ -18,14 +18,14 @@ import type { ThinkingArtifact } from "../../providers/artifact.js";
  * - Compact：可在任意 provider 调用后触发中途压缩，返回 compactNeeded=true
  */
 
-import type { BaseProvider } from "../../providers/base.js";
-import type { ToolResult } from "../../providers/response.js";
-import type { ToolDef } from "../../providers/types.js";
+import type { BaseProvider } from "../../providers/index.js";
+import type { ToolResult } from "../../providers/index.js";
+import type { ToolDef } from "../../providers/index.js";
 
 import {
   type RetryKind,
 } from "../../lib/index.js";
-import type { LogEntry } from "../../context/entry/types.js";
+import type { LogEntry } from "../../context/index.js";
 
 /**
  * asyncRunToolLoop 的返回值。包含调用方（通常是 Session）
@@ -180,7 +180,7 @@ export interface ToolLoopOptions {
     blocks: Array<Record<string, unknown>>,
   ) => Array<Record<string, unknown>>;
   /** 每次 provider 响应后调用，报告最新输入 token 数和完整使用量。 */
-  onTokenUpdate?: (inputTokens: number, usage?: import("../../providers/response.js").Usage) => void;
+  onTokenUpdate?: (inputTokens: number, usage?: import("../../providers/index.js").Usage) => void;
   /**
    * 成功收到 provider 响应后调用。
    * Session 用它清理“下一轮”hook 上下文：这些内容已随本次请求发送，

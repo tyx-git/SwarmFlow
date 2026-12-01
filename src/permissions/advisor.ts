@@ -13,8 +13,8 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { toPosixPath } from "../security/index.js";
-import type { GateAdvisor, GateDecision } from "../tools/runtime/runtime.js";
-import type { ToolPreflightContext } from "../tools/loop/types.js";
+import type { GateAdvisor, GateDecision } from "../tools/index.js";
+import type { ToolPreflightContext } from "../tools/index.js";
 import { classifyToolAsync } from "./classify.js";
 import { PermissionRuleStore } from "./rules.js";
 import type { ShellKind } from "../platform/index.js";

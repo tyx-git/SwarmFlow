@@ -20,7 +20,8 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { ARTIFACTS_DIR, PROJECTS_DIR } from "../env.js";
 import { basename, dirname, join, resolve } from "node:path";
-import { looksLikeSessionId, projectSlug, randomSessionId, resolvePreferredBaseDir } from "./storage-layout.js";
+import { looksLikeSessionId, randomSessionId, resolvePreferredBaseDir } from "./storage-layout.js";
+import { projectSlug } from "../lib/index.js";
 import {
   acquireSessionLock,
   releaseSessionLock,
@@ -28,7 +29,7 @@ import {
 } from "./session-lock.js";
 import { listSessionsInProject, type SessionInfo } from "./session-list.js";
 import { COLD_ARCHIVE_DIR, archiveSessionDir, restoreSessionDir } from "./session-archive.js";
-import { nowTimestamps } from "../config/timestamps.js";
+import { nowTimestamps } from "../config/index.js";
 
 // ------------------------------------------------------------------
 // 冷会话归档结果

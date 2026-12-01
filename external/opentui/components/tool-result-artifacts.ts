@@ -3,7 +3,7 @@ import { extname } from "node:path";
 import { RGBA, type TextChunk } from "@opentui/core";
 import { highlightToChunks } from "./syntax-highlighter.js";
 
-import { splitDisplayLines } from "../../../src/lib/line-window.js";
+import { splitDisplayLines } from "../../../src/lib/index.js";
 import type { ConversationPalette } from "./conversation-types.js";
 import {
   LANGUAGE_BY_EXTENSION,

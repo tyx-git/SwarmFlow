@@ -1,5 +1,5 @@
-import type { ModelConfig } from "../config/types.js";
-import { resolvePersistedModelSelection, type PersistedModelSelection } from "../models/selection.js";
+import type { ModelConfig } from "../config/index.js";
+import { resolvePersistedModelSelection, type PersistedModelSelection } from "../models/index.js";
 import { isAgentRoleId, type AgentRole } from "./subagent-settings.js";
 import type { SessionLike } from "./contract.js";
 import type { SubagentSettings } from "./subagent-settings.js";

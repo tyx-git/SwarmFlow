@@ -1,5 +1,5 @@
-﻿import type { PersistedModelSelection, ResolvedModelSelection } from "./selection.js";
-import type { SessionLike } from "../session/contract.js";
+import type { PersistedModelSelection, ResolvedModelSelection } from "./selection.js";
+import type { SessionLike } from "../session/index.js";
 import { resolvePersistedModelSelection } from "./selection.js";
 
 export function applyPersistedModelSelectionToSession(

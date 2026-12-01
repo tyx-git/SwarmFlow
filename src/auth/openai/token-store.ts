@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { join } from "node:path";
 
-import { getSwarmflowHomeDir } from "../../config/home-dir.js";
+import { getSwarmflowHomeDir } from "../../lib/index.js";
 
 // =============================================================================
 // 常量

@@ -3,7 +3,7 @@
  */
 
 import type { ThemeMode } from "../theme.js";
-import type { UiLanguage } from "../../ui/text.js";
+import type { UiLanguage } from "../../ui/index.js";
 
 // ------------------------------------------------------------------
 // 设置类型（替代 GlobalTuiPreferences）

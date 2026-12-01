@@ -1,7 +1,8 @@
 /** /agents 子代理角色与角色模型配置。 */
 
 
-import { createUiText, getUiLanguage, type UiText } from "../../ui/text.js";
+import { createUiText, type UiText } from "../../ui/index.js";
+import { getUiLanguage } from "../../config/index.js";
 import {
   AGENT_ROLE_IDS,
   AGENT_ROLE_LABELS,
@@ -9,8 +10,8 @@ import {
   type SubagentRoleSettings,
   type SubagentSettings,
   type AgentRole,
-} from "../../session/subagent-settings.js";
-import { resolveRoleModel, type ResolvedRoleModel } from "../../session/role-model-resolver.js";
+} from "../../session/index.js";
+import { resolveRoleModel, type ResolvedRoleModel } from "../../session/index.js";
 import { persistRuntimeModelConfig, promptThinkingLevel } from "./persistence.js";
 import { pickResolvedModelSelection } from "./selection-flow.js";
 import { type CommandContext, type CommandOption, type CommandOptionsContext } from "../types.js";

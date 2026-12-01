@@ -5,10 +5,10 @@
  * 通过 host 虚分派调用。
  */
 
-import { isNoReply, NO_REPLY_MARKER } from "../agents/agent.js";
-import type { Agent } from "../agents/agent.js";
-import type { BeforeToolExecuteCallback, ResolveToolCallVisibilityCallback, ToolLoopResult } from "../tools/loop/types.js";
-import type { ToolExecutor } from "../tools/runtime/executor-types.js";
+import { isNoReply, NO_REPLY_MARKER } from "../agents/index.js";
+import type { Agent } from "../agents/index.js";
+import type { BeforeToolExecuteCallback, ResolveToolCallVisibilityCallback, ToolLoopResult } from "../tools/index.js";
+import type { ToolExecutor } from "../tools/index.js";
 import { type HookRuntime } from "../hooks/index.js";
 import {
   createAskRequest,
@@ -16,12 +16,12 @@ import {
   createReasoning,
   createStatus,
   createTokenUpdate,
-} from "../context/entry/factories.js";
-import { ContextTagStripBuffer } from "../context/context-tags.js";
+} from "../context/index.js";
+import { ContextTagStripBuffer } from "../context/index.js";
 import { NoReplyStreamBuffer } from "./no-reply-stream.js";
-import { projectToApiMessages } from "../context/projection/api.js";
-import type { LogEntry } from "../context/entry/types.js";
-import { stripContextTags } from "../context/context-tags.js";
+import { projectToApiMessages } from "../context/index.js";
+import type { LogEntry } from "../context/index.js";
+import { stripContextTags } from "../context/index.js";
 import { type ProgressLevel, type ProgressReporter } from "../logging/index.js";
 import type { AskRequest } from "./ask.js";
 import type { SessionLog } from "./log.js";
@@ -249,7 +249,7 @@ export async function runActivation(host: ActivationHost,
   // provider 结束 reasoning 流式输出后，把该 reasoning 条目标记为完成
   const onReasoningDone = (
     roundIndex: number,
-    thinkingArtifact?: import("../providers/artifact.js").ThinkingArtifact | null,
+    thinkingArtifact?: import("../providers/index.js").ThinkingArtifact | null,
     reasoningState?: unknown,
   ) => {
     const entry = streamedReasoningEntries.get(roundIndex);
@@ -313,7 +313,7 @@ export async function runActivation(host: ActivationHost,
 
   // token 更新回调：每次 provider 调用后更新 _lastInputTokens，
   // 供 TUI 实时显示上下文占用。
-  const onTokenUpdate = (inputTokens: number, usage?: import("../providers/response.js").Usage) => {
+  const onTokenUpdate = (inputTokens: number, usage?: import("../providers/index.js").Usage) => {
     if (!Number.isFinite(inputTokens) || inputTokens <= 0) {
       host._lastInputTokens = 0;
       host._lastTotalTokens = 0;

@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { archiveWindow } from "../../src/storage/archive.js";
 import { writeLogJsonlSnapshot } from "../../src/storage/log-jsonl.js";
 import { createLogSessionMeta } from "../../src/storage/session-meta.js";
-import { projectSlug } from "../../src/storage/storage-layout.js";
+import { projectSlug } from "../../src/lib/project-path.js";
 import {
   createAssistantText,
   createCompactMarker,

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 工具参数校验：单一实现，两种错误通道。
  *
  * 核心校验器抛 `ToolArgValidationError`（供 tools/dispatch.ts 统一格式化）；
@@ -7,7 +7,7 @@
  * 与错误文案。
  */
 
-import { ToolResult } from "../../providers/response.js";
+import { ToolResult } from "../../providers/index.js";
 import { coercePathString, coerceStringArray } from "./arg-repair.js";
 
 export class ToolArgValidationError extends Error {

@@ -1,46 +1,38 @@
 /** @jsxImportSource @opentui/react */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clipboard } from "../../src/platform/index.js";
-import type {
-  CommandRegistry,
-  CommandContext,
-  CommandOption,
-  Session as TuiSession,
-} from "../../src/ui/contracts.js";
-import type { SessionStore } from "../../src/storage/session-store.js";
-import type { ChildSessionSnapshot } from "../../src/session/tree-types.js";
+import { type CommandRegistry, type CommandContext, type CommandOption } from "../../src/commands/index.js";
+import { type TuiSession } from "../../src/ui/index.js";
+import type { SessionStore } from "../../src/storage/index.js";
+import type { ChildSessionSnapshot } from "../../src/session/index.js";
 import { shouldLoadEarlierHistory, shouldLoadOnPageUp } from "./transcript/history-autoload.js";
 import { buildHistoryBanner } from "./transcript/history-banner.js";
 import { persistSessionLog, SessionSaveController } from "./autosave.js";
-import { TUI_HISTORY_PAGE_ENTRIES } from "../../src/storage/log-history.js";
-import { resolveInheritedThinkingLevel } from "../../src/session/role-model-resolver.js";
-import { persistCurrentModelSelection } from "../../src/config/settings/io.js";
-import { projectQueuedInputs } from "../../src/context/projection/tui.js";
-import { enqueueDeferredCommand, takeReadyDeferredCommand, type DeferredCommand } from "../../src/ui/deferred-command.js";
-import { ProgressReporter, type ProgressEvent } from "../../src/logging/progress.js";
-import { getLocalizedCommandDescription } from "../../src/commands/registry.js";
-import { resolveTypedCommandEcho } from "../../src/commands/echo.js";
-import { scanCandidates } from "../../src/attachments/scanner.js";
+import { TUI_HISTORY_PAGE_ENTRIES } from "../../src/storage/index.js";
+import { resolveInheritedThinkingLevel } from "../../src/session/index.js";
+import { persistCurrentModelSelection } from "../../src/config/index.js";
+import { projectQueuedInputs } from "../../src/context/index.js";
+import { enqueueDeferredCommand, takeReadyDeferredCommand, type DeferredCommand } from "../../src/ui/index.js";
+import { ProgressReporter, type ProgressEvent } from "../../src/logging/index.js";
+import { getLocalizedCommandDescription } from "../../src/commands/index.js";
+import { resolveTypedCommandEcho } from "../../src/commands/index.js";
+import { scanCandidates } from "../../src/attachments/index.js";
 import {
   decideInterrupt,
   type InterruptScope,
 } from "./interrupt-flow.js";
-import { classifyPastedText, TurnPasteCounter } from "../../src/ui/input/paste.js";
-import { readClipboardImage } from "../../src/attachments/clipboard-image.js";
-import { processImage, type ProcessedImage } from "../../src/attachments/image-compress.js";
-import type { InlineImageInput } from "../../src/ui/contracts.js";
+import { classifyPastedText, TurnPasteCounter } from "../../src/ui/index.js";
+import { readClipboardImage } from "../../src/attachments/index.js";
+import { processImage, type ProcessedImage } from "../../src/attachments/index.js";
+import type { InlineImageInput } from "../../src/session/index.js";
 import type {
   PendingAskUi,
   AgentQuestionAnswer,
   AgentQuestionDecision,
   AgentQuestionItem,
-} from "../../src/session/ask.js";
-import type {
-  PromptChoice,
-  PromptSecretRequest,
-  PromptSelectRequest,
-} from "../../src/auth/credential-flow.js";
-import type { CommandPickerPresentation } from "../../src/ui/picker.js";
+} from "../../src/session/index.js";
+import type { PromptChoice, PromptSecretRequest, PromptSelectRequest } from "../../src/commands/index.js";
+import type { CommandPickerPresentation } from "../../src/ui/index.js";
 import {
   acceptCommandPickerSelection,
   createCommandPicker,
@@ -56,7 +48,7 @@ import {
   type CommandPickerAcceptResult,
   type CommandPickerResult,
   type CommandPickerState,
-} from "../../src/ui/command-picker.js";
+} from "../../src/ui/index.js";
 import {
   type InputRenderable,
   type KeyBinding,
@@ -72,16 +64,16 @@ import {
 import { usePresentationEntries } from "./presentation/use-presentation.js";
 import { useTurnTimer } from "./presentation/use-turn-timer.js";
 import type { TabState } from "./sidebar/sidebar-tabs.js";
-import { getCurrentModelDescriptor } from "../../src/models/presentation.js";
+import { getCurrentModelDescriptor } from "../../src/models/index.js";
 import {
   UsagePoller,
   type UsageSnapshot,
-} from "../../src/providers/usage.js";
-import { readOAuthAccessToken, hasOAuthTokens, saveOAuthTokens, type OAuthTokens } from "../../src/auth/openai/token-store.js";
-import { isTokenExpiring } from "../../src/auth/openai/jwt.js";
-import { browserLoginHeadless } from "../../src/auth/openai/pkce-flow.js";
-import { deviceCodeLoginHeadless } from "../../src/auth/openai/device-code-flow.js";
-import type { OAuthProgress } from "../../src/auth/openai/types.js";
+} from "../../src/providers/index.js";
+import { readOAuthAccessToken, hasOAuthTokens, saveOAuthTokens, type OAuthTokens } from "../../src/auth/index.js";
+import { isTokenExpiring } from "../../src/auth/index.js";
+import { browserLoginHeadless } from "../../src/auth/index.js";
+import { deviceCodeLoginHeadless } from "../../src/auth/index.js";
+import type { OAuthProgress } from "../../src/auth/index.js";
 import {
   buildFileReferenceLabel,
   createComposerTokenVisuals,
@@ -97,7 +89,7 @@ import {
   type ComposerTokenVisuals,
 } from "./composer-tokens.js";
 import { createDisplayTheme, type DisplayTheme, type DisplayThemeTokens, type DeepPartial, type ThemeMode } from "./display/theme/index.js";
-import { parseThemeModePref, normalizeThemeMode } from "../../src/config/theme.js";
+import { parseThemeModePref, normalizeThemeMode } from "../../src/config/index.js";
 import { ContextUsageCard, CodexUsageCard } from "./display/panels/usage-cards.js";
 import type { SessionStatusData } from "./display/overlays/session-status-panel.js";
 import {
@@ -121,8 +113,9 @@ import {
 import { clamp, computePickerMaxVisible, MAX_COMMAND_LIST_VISIBLE } from "./display/layout/metrics.js";
 import { OpenTuiScreen } from "./display/layout/open-tui-screen.js";
 import { resolveModelNameColor } from "./display/utils/model.js";
-import { createUiText, getUiLanguage, normalizeUiLanguage, resolveCommandEchoDisplay, type UiLanguage, type UiText } from "../../src/ui/text.js";
-import { getSwarmflowHomeDir } from "../../src/config/home-dir.js";
+import { createUiText, normalizeUiLanguage, resolveCommandEchoDisplay, type UiLanguage, type UiText } from "../../src/ui/index.js";
+import { getUiLanguage } from "../../src/config/index.js";
+import { getSwarmflowHomeDir } from "../../src/lib/index.js";
 import { getDeleteToVisualLineStartAction } from "./input/delete-to-visual-line-start.js";
 import { appendPromptHistory, getPromptHistoryNavigationDirection, navigatePromptHistory } from "./input/prompt-history.js";
 

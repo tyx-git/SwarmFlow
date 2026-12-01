@@ -1,8 +1,8 @@
 /** 提供商 API Key 凭据的选择与写入。 */
 
-import { loadGlobalSettings } from "../../config/settings/io.js";
+import { loadGlobalSettings } from "../../config/index.js";
 
-import { runCredentialManageFlow, type CredentialPromptAdapter } from "../../auth/credential-flow.js";
+import { runCredentialManageFlow, type CredentialPromptAdapter } from "../credential-flow.js";
 
 import { keyOptions } from "./options.js";
 import { providerText } from "./presentation.js";

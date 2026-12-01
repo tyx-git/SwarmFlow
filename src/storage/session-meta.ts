@@ -4,8 +4,8 @@
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ChildSessionMetaRecord, ChildSessionPhase } from "../session/tree-types.js";
-import { isSameUtcMinute } from "../config/timestamps.js";
+import type { ChildSessionMetaRecord, ChildSessionPhase } from "../session/index.js";
+import { isSameUtcMinute } from "../config/index.js";
 
 // ------------------------------------------------------------------
 // LogSessionMeta——会话元数据接口
@@ -52,7 +52,7 @@ export interface LogSessionMeta {
   /** 子会话元数据记录 */
   childSessions?: ChildSessionMetaRecord[];
   /** 根会话的冻结收件箱（关闭时持久化，用于快照/恢复） */
-  inbox?: import("../session/tree-types.js").MessageEnvelope[];
+  inbox?: import("../session/index.js").MessageEnvelope[];
   /**
    * 追加安全：各 ID 前缀已用的最大序号。
    * 有界恢复只加载活动窗口，窗口里可能没有某个前缀的条目；靠这份快照避免从 001 重号。

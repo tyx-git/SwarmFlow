@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { buildLogHead, entryToSnake } from "../../src/storage/log-codec.js";
 import { LOG_JSONL_VERSION } from "../../src/storage/log-jsonl.js";
 import { createLogSessionMeta } from "../../src/storage/session-meta.js";
-import { projectSlug } from "../../src/storage/storage-layout.js";
+import { projectSlug } from "../../src/lib/project-path.js";
 import { createUserMessage } from "../../src/context/entry/factories.js";
 import { main } from "../../src/cli.js";
 

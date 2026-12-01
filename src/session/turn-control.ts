@@ -5,16 +5,16 @@
  * 每次进入临界区都把它们清零，是所有错误/生命周期只发一次的判据。
  */
 
-import type { Agent } from "../agents/agent.js";
-import type { LogEntry } from "../context/entry/types.js";
+import type { Agent } from "../agents/index.js";
+import type { LogEntry } from "../context/index.js";
 import type { SessionLog } from "./log.js";
 import type { HookRuntime } from "../hooks/index.js";
-import type { MCPClientManager } from "../mcp/manager.js";
+import type { MCPClientManager } from "../mcp/index.js";
 import type { AskRequest } from "./ask.js";
 import type { ChildSessionManager } from "./children/manager.js";
 import type { MessageEnvelope } from "./tree-types.js";
-import { createAssistantText } from "../context/entry/factories.js";
-import { stripContextTags } from "../context/context-tags.js";
+import { createAssistantText } from "../context/index.js";
+import { stripContextTags } from "../context/index.js";
 import { discardInterruptedRoundReasoningInLog } from "./log-surgery.js";
 
 /** 轮次控制所需的会话侧成员（B 策略下由 Session 公开）。 */

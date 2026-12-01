@@ -1,13 +1,14 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { getSwarmflowHomeDir } from "../config/home-dir.js";
-import { LOG_JSONL, loadModelContext } from "../storage/log-jsonl.js";
-import { validateAndRepairLog } from "../storage/log-repair.js";
-import { listSessionsInProject, type SessionInfo } from "../storage/session-list.js";
-import type { SessionStore } from "../storage/session-store.js";
+import { getSwarmflowHomeDir } from "../lib/index.js";
+import { LOG_JSONL, loadModelContext } from "../storage/index.js";
+import { validateAndRepairLog } from "../storage/index.js";
+import { listSessionsInProject, type SessionInfo } from "../storage/index.js";
+import type { SessionStore } from "../storage/index.js";
 import type { Session } from "./session.js";
-import { createUiText, getUiLanguage } from "../ui/text.js";
+import { createUiText } from "../ui/index.js";
+import { getUiLanguage } from "../config/index.js";
 import { PROJECTS_DIR } from "../env.js";
 
 export type { SessionInfo };

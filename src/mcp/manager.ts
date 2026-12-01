@@ -9,9 +9,9 @@
  *   await manager.closeAll();
  */
 
-import type { MCPServerConfig } from "../config/types.js";
-import { ToolDef } from "../providers/types.js";
-import { ToolResult } from "../providers/response.js";
+import type { MCPServerConfig } from "../config/index.js";
+import { ToolDef } from "../providers/index.js";
+import { ToolResult } from "../providers/index.js";
 import { VERSION } from "../env.js";
 
 import { buildMcpServerEnv, ensureCredentialFilePermissions, validateMcpSseUrl } from "./security-policy.js";

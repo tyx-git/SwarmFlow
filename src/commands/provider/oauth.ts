@@ -1,7 +1,7 @@
 /** Codex 的 OAuth 登录/登出/状态命令。 */
 
-import { hasOAuthTokens, readOAuthAccessToken, clearOAuthTokens } from "../../auth/openai/token-store.js";
-import { isTokenExpiring } from "../../auth/openai/jwt.js";
+import { hasOAuthTokens, readOAuthAccessToken, clearOAuthTokens } from "../../auth/index.js";
+import { isTokenExpiring } from "../../auth/index.js";
 
 import { providerText } from "./presentation.js";
 import { type CommandContext } from "../types.js";

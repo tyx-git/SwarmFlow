@@ -1,7 +1,8 @@
 /** /permission 权限模式设置与持久化。 */
 
 
-import { createUiText, getUiLanguage, type UiText } from "../../ui/text.js";
+import { createUiText, type UiText } from "../../ui/index.js";
+import { getUiLanguage } from "../../config/index.js";
 
 import { persistSettingsPatch } from "../settings-patch.js";
 import { type CommandContext, type CommandOption, type CommandOptionsContext } from "../types.js";

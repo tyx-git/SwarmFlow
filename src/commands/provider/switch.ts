@@ -5,7 +5,7 @@ import { cmdAddCustomProvider, cmdManageCustomProvider } from "./custom.js";
 import { cmdCodex } from "./oauth.js";
 import { providerOptions } from "./options.js";
 import { providerText } from "./presentation.js";
-import { type ProviderWireProtocol } from "./protocol.js";
+import { type ProviderWireProtocol } from "../../config/index.js";
 import { type CommandContext } from "../types.js";
 
 export async function cmdProvider(ctx: CommandContext, args: string): Promise<void> {

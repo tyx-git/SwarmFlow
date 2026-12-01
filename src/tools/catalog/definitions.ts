@@ -2,7 +2,7 @@
 
 import { shell } from "../../platform/index.js";
 
-import type { ToolDef } from "../../providers/types.js";
+import type { ToolDef } from "../../providers/index.js";
 
 import { WEB_SEARCH } from "../exec/web/web-search/tool.js";
 import { WEB_FETCH } from "../exec/web/web-fetch.js";

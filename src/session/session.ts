@@ -11,21 +11,21 @@ import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { getLogger, initLogger } from "../logging/index.js";
 
-import { assembleSystemPrompt } from "../prompts/templates.js";
+import { assembleSystemPrompt } from "../prompts/index.js";
 
-import { Agent } from "../agents/agent.js";
-import type { ToolLoopResult, ToolPreflightContext, ToolPreflightDecision, ResolveToolCallVisibilityCallback } from "../tools/loop/types.js";
-import type { ToolExecutor } from "../tools/runtime/executor-types.js";
+import { Agent } from "../agents/index.js";
+import type { ToolLoopResult, ToolPreflightContext, ToolPreflightDecision, ResolveToolCallVisibilityCallback } from "../tools/index.js";
+import type { ToolExecutor } from "../tools/index.js";
 import type { SessionLike } from "./contract.js";
-import { allocateContextId, stripContextTags } from "../context/context-tags.js";
+import { allocateContextId, stripContextTags } from "../context/index.js";
 
-import type { Config } from "../config/loader.js";
-import type { ModelConfig } from "../config/types.js";
-import type { MCPClientManager, McpServerStatus } from "../mcp/manager.js";
+import type { Config } from "../config/index.js";
+import type { ModelConfig } from "../config/index.js";
+import type { MCPClientManager, McpServerStatus } from "../mcp/index.js";
 import { type ProgressReporter } from "../logging/index.js";
-import { ToolResult } from "../providers/response.js";
-import type { FileMutation } from "../tools/runtime/mutations.js";
-import type { RewindPlan, RewindApplyResult } from "../ui/contracts.js";
+import { ToolResult } from "../providers/index.js";
+import type { FileMutation } from "../tools/index.js";
+import type { RewindPlan, RewindApplyResult } from "../ui/index.js";
 import { RewindEngine } from "./rewind/engine.js";
 import type { RewindTargetTurn } from "./rewind/types.js";
 import { ChildSessionManager } from "./children/manager.js";
@@ -45,7 +45,7 @@ import {
 import { resolveRoleModel as resolveRoleModelConfig, type PersistedRoleModelSelection } from "./role-model-resolver.js";
 
 import { type SkillMeta } from "../skills/index.js";
-import { toolBuiltinWebSearchPassthrough } from "../tools/exec/web/web-search/tool.js";
+import { toolBuiltinWebSearchPassthrough } from "../tools/index.js";
 
 import { TaskStore } from "../tasks/index.js";
 import { formatTaskSnapshot } from "../tasks/index.js";
@@ -59,7 +59,7 @@ import {
   buildToolExecutors,
   ensureCommTools,
   ToolGate,
-} from "../tools/runtime/runtime.js";
+} from "../tools/index.js";
 import { BackgroundShellManager } from "./background-shell/manager.js";
 import type { BackgroundShellDetail, BackgroundShellSnapshot } from "./background-shell/types.js";
 import { PermissionAdvisor, PermissionRuleStore, initBashParser, type PermissionMode } from "../permissions/index.js";
@@ -67,17 +67,17 @@ import { HookRuntime } from "../hooks/index.js";
 import type { HookManifest } from "../hooks/index.js";
 import {
   assembleFullSystemPrompt,
-} from "../prompts/assembler.js";
-import { getSwarmflowHomeDir } from "../config/home-dir.js";
+} from "../prompts/index.js";
+import { getSwarmflowHomeDir } from "../lib/index.js";
 import { shell } from "../platform/index.js";
 
-import { buildShellNotes } from "../tools/exec/shell/shell-notes.js";
+import { buildShellNotes } from "../tools/index.js";
 import {
   argOptionalString,
   argOptionalPath,
   argRequiredString,
   argRequiredStringArray,
-} from "../tools/runtime/arg-validation.js";
+} from "../tools/index.js";
 import {
   ASK_DISCUSS_FURTHER_GUIDANCE,
   isAskPendingError,
@@ -90,9 +90,9 @@ import {
   type PendingTurnState,
 } from "./ask.js";
 import { writeApprovedPlan } from "./plan-artifact.js";
-import { LogIdAllocator } from "../context/entry/id-allocator.js";
-import type { LogEntry } from "../context/entry/types.js";
-import { createSystemPrompt, createStatus, createCommandEcho, createError as createErrorEntry } from "../context/entry/factories.js";
+import { LogIdAllocator } from "../context/index.js";
+import type { LogEntry } from "../context/index.js";
+import { createSystemPrompt, createStatus, createCommandEcho, createError as createErrorEntry } from "../context/index.js";
 
 import {
   loadArchiveFile,
@@ -107,18 +107,18 @@ import {
   stripEntryForPersistence,
   type ArchivedMutationInfo,
   type ArchivedTurnInfo,
-} from "../storage/archive.js";
+} from "../storage/index.js";
 import {
   SEALED_INLINE_BUDGET_BYTES,
   isSealedRef,
   maybeExternalizeReasoning,
   pruneSealed,
   readSealed,
-} from "../storage/log-sealed.js";
-import { normalizeThinkingArtifact } from "../providers/artifact.js";
-import { type GlobalTuiPreferences } from "../config/settings/tui-preferences.js";
-import { type LogSessionMeta } from "../storage/session-meta.js";
-import { saveSessionSidecars } from "../storage/log-serialization.js";
+} from "../storage/index.js";
+import { normalizeThinkingArtifact } from "../providers/index.js";
+import { type GlobalTuiPreferences } from "../config/index.js";
+import { type LogSessionMeta } from "../storage/index.js";
+import { saveSessionSidecars } from "../storage/index.js";
 import {
   LOG_JSONL,
   LOG_JSONL_VERSION,
@@ -127,13 +127,13 @@ import {
   readLastSeq,
   recordHasCompactMarker,
   writeLogJsonlSnapshot,
-} from "../storage/log-jsonl.js";
+} from "../storage/index.js";
 import {
   HISTORY_PAGE_CACHE_BYTES,
   estimateEntriesBytes,
   openTuiHistoryPager,
   type TuiHistoryPager,
-} from "../storage/log-history.js";
+} from "../storage/index.js";
 import {
   TURN_INDEX_VERSION,
   appendTurnIndex,
@@ -145,9 +145,9 @@ import {
   type TurnIndexMutation,
   type TurnIndexOp,
 } from "./turn-index.js";
-import { capPersistedEntry, shouldPersistEntry } from "../storage/log-write-policy.js";
+import { capPersistedEntry, shouldPersistEntry } from "../storage/index.js";
 
-import type { SwarmflowSettings } from "../config/settings/types.js";
+import type { SwarmflowSettings } from "../config/index.js";
 import { AGENTS_DIR, HISTORY_PAGE_DEFAULT_ENTRIES, SHELLS_DIR, HOME_DIR, TURN_INDEX_AUTOCREATE_MAX_ENTRIES } from "../env.js";
 
 interface TurnMutationAggregate {
@@ -179,11 +179,11 @@ import {
 } from "./tree-types.js";
 import {
   type PersistedModelSelection,
-} from "../models/selection.js";
-import { describeModel } from "../models/presentation.js";
+} from "../models/index.js";
+import { describeModel } from "../models/index.js";
 import {
   type ContextThresholds,
-} from "../config/compact-thresholds.js";
+} from "../config/index.js";
 import { encode as gptEncode } from "gpt-tokenizer/model/gpt-5";
 import {
   type DrainPendingToolCallsResult,
@@ -200,7 +200,7 @@ import {
   type PromptSectionEstimates,
   type UsageStats,
 } from "./usage-accounting.js";
-import { estimateEntryTokens } from "../context/token-estimate.js";
+import { estimateEntryTokens } from "../context/index.js";
 import {
   ensureSkillToolForSession,
   execSkill,
@@ -212,19 +212,8 @@ import {
   setSkillEnabled,
   skillsDirty,
 } from "./skills.js";
-import {
-  ensureMcp,
-  ensureMcpReady,
-  ensureMcpReadyFromCommand,
-  getMcpManager,
-  queueToolAvailabilityNotice,
-  reconnectMcpServer,
-  reconnectMcpServerFromCommand,
-  reloadMcp,
-  reloadMcpFromCommand,
-  snapshotMcpAvailability,
-} from "../mcp/session.js";
-import type { McpAvailabilitySnapshot, ToolAvailabilityNotice } from "../mcp/session.js";
+import { ensureMcp, ensureMcpReady, ensureMcpReadyFromCommand, getMcpManager, queueToolAvailabilityNotice, reconnectMcpServer, reconnectMcpServerFromCommand, reloadMcp, reloadMcpFromCommand, snapshotMcpAvailability } from "./mcp.js";
+import type { McpAvailabilitySnapshot, ToolAvailabilityNotice } from "./mcp.js";
 import {
   applyGlobalPreferences,
   applySettings,
@@ -341,11 +330,8 @@ import {
   reconcileTaskListAfterRestore,
   subscribeTaskState,
 } from "./task-list.js";
-import {
-  extractAndSaveImages,
-  processAttachments,
-  resolveImageRef,
-} from "./attachments.js";
+import { extractAndSaveImages, resolveImageRef } from "../attachments/index.js";
+import { processAttachments } from "./attachments.js";
 
 export type { InlineImageInput, TurnLifecycleEvent, TurnLifecycleStatus } from "./turn-types.js";
 // ------------------------------------------------------------------
@@ -2234,7 +2220,7 @@ export class Session implements SessionLike {
   private _updateTurnIndexAfterAppend(
     dir: string,
     beforeSeq: number,
-    records: readonly import("../storage/log-jsonl.js").JsonlRecord[],
+    records: readonly import("../storage/index.js").JsonlRecord[],
   ): boolean {
     if (records.length === 0) return true;
     const current = readTurnIndex(dir, beforeSeq);
@@ -3879,8 +3865,8 @@ export class Session implements SessionLike {
   get systemPromptTokens(): number { return this._computeUsageStats().systemPromptTotal; }
   get contextBreakdown(): ContextBreakdown { return this._computeUsageStats().systemPromptBreakdown; }
 
-  computeGlobalTokenStats(): import("../storage/session-store.js").GlobalTokenStats {
-    return (this._store as import("../storage/session-store.js").SessionStore)?.computeGlobalTokenStats?.()
+  computeGlobalTokenStats(): import("../storage/index.js").GlobalTokenStats {
+    return (this._store as import("../storage/index.js").SessionStore)?.computeGlobalTokenStats?.()
       ?? { cumulativeInput: 0, cumulativeOutput: 0, cumulativeCacheRead: 0, cumulativeUncached: 0, sessionCount: 0 };
   }
 
@@ -5324,8 +5310,7 @@ export class Session implements SessionLike {
           primaryAgent: o.primaryAgent,
           config: this.config,
           promptsDirs: this._promptsDirs,
-          projectRoot: this._projectRoot,
-          homeDir: this._swarmflowHomeDir,
+             homeDir: this._swarmflowHomeDir,
           sessionArtifactsDir: o.artifactsDir,
           shellLogDir: o.shellLogDir,
           capabilities: CHILD_SESSION_CAPABILITIES,
@@ -5400,7 +5385,7 @@ export class Session implements SessionLike {
   private _imageCounter = 0;
 
   // ==================================================================
-  // 附件处理（实现见 ./session/attachments.ts）
+  // 附件处理（实现见 ./attachments.ts）
   // ==================================================================
 
 
@@ -5408,12 +5393,9 @@ export class Session implements SessionLike {
     content: string | Array<Record<string, unknown>>,
   ): string | Array<Record<string, unknown>> {
     return extractAndSaveImages({
-      projectRoot: this._projectRoot,
       sessionDir: () => this._store?.sessionDir,
-      artifactsDir: () => this._sessionArtifactsOverride ?? this._getArtifactsDirIfAvailable?.(),
-      supportsMultimodal: () => this.primaryAgent.modelConfig.supportsMultimodal,
-      nextImageNumber: () => ++this._imageCounter,
-    }, content);
+       nextImageNumber: () => ++this._imageCounter,
+     }, content);
   }
 
   _resolveImageRef(refPath: string): { data: string; media_type: string } | null {

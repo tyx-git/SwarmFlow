@@ -4,9 +4,9 @@ import type {
   PresentationState,
   InlineResultData,
 } from "./types.js";
-import type { FileModifyDisplayData } from "../../../src/tools/exec/edit/hunk.js";
+import type { FileModifyDisplayData } from "../../../src/tools/index.js";
 import { splitTaskHandoffForDisplay } from "./handoff-blocks.js";
-import { findPayloadBlocks, removePayloadBlocks } from "../../../src/tools/catalog/payload-blocks.js";
+import { findPayloadBlocks, removePayloadBlocks } from "../../../src/tools/index.js";
 import { getToolProfile } from "./tool-profiles.js";
 import { formatDuration } from "../display/utils/format.js";
 

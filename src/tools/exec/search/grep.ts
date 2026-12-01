@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { getSensitiveFileReadReason } from "../../../security/index.js";
 
-import { isExcludedDirName, isHiddenName } from "./scan-exclusions.js";
+import { isExcludedDirName, isHiddenName } from "../../../lib/index.js";
 import { SEARCH_BUDGET_MS } from "../../../env.js";
 import { truncateLine, truncateMiddle } from "../../runtime/output-truncation.js";
 

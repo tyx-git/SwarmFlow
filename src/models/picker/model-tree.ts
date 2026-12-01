@@ -1,8 +1,8 @@
 /** /model 的模型选择树构建（两级/分组）。 */
-﻿import { hasOAuthTokens } from "../../auth/openai/token-store.js";
+﻿import { hasOAuthTokens } from "../../auth/index.js";
 import {
   PROVIDER_PRESETS,
-} from "../../providers/presets.js";
+} from "../../providers/index.js";
 import {
   hasProviderApiKey,
   readModelEntries,

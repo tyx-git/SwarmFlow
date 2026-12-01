@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { readLogHeaderForList } from "./log-jsonl.js";
 import { looksLikeSessionId } from "./storage-layout.js";
-import { toLocalIsoFromUtc } from "../config/timestamps.js";
+import { toLocalIsoFromUtc } from "../config/index.js";
 import { PERSISTED_IMAGES_DIR, SEALED_DIR, LOG_JSONL, TURN_INDEX } from "../env.js";
 
 export interface SessionInfo {

@@ -9,8 +9,8 @@ import {
   writeOpenTuiDiag,
 } from "./forked/core/lib/diagnostic.js";
 import type { OpenTuiRuntime } from "./bootstrap.js";
-import { rotateLogFile } from "../../src/logging/rotation.js";
-import { getUiCommonColors } from "../../src/config/ui-colors.js";
+import { rotateLogFile } from "../../src/logging/index.js";
+import { getUiCommonColors } from "../../src/ui/index.js";
 
 const TRANSPARENT = getUiCommonColors().transparent;
 // 必须在任何 renderable 创建之前装上：它给 @opentui/core 预编译产物补上
@@ -68,7 +68,7 @@ export async function launchTui(options: LaunchTuiOptions = {}): Promise<void> {
   const { createRoot } = await import("@opentui/react");
   const { bootstrapOpenTuiRuntime } = await import("./bootstrap.js");
   const { OpenTuiApp } = await import("./app.js");
-  const { parseSettingsOverrides } = await import("../../src/config/settings/io.js");
+  const { parseSettingsOverrides } = await import("../../src/config/index.js");
 
   configureOpenTuiDiagnostics(options.diagnosticPath);
 
@@ -104,7 +104,7 @@ export async function launchTui(options: LaunchTuiOptions = {}): Promise<void> {
 
   // 恢复会话日志
   if (resumeDir) {
-    const { applySessionRestore } = await import("../../src/session/resume.js");
+    const { applySessionRestore } = await import("../../src/session/index.js");
     const result = await applySessionRestore(runtime.session, runtime.store, resumeDir);
 
     // 恢复完成，停止动画并清屏
@@ -120,7 +120,7 @@ export async function launchTui(options: LaunchTuiOptions = {}): Promise<void> {
   // Redirect stderr to a log file before the TUI takes over the terminal.
   // Without this, console.warn/error from libraries (e.g. markitdown-ts) and
   // MCP server child process stderr corrupt the TUI display.
-  const { getSwarmflowHomeDir } = await import("../../src/config/home-dir.js");
+  const { getSwarmflowHomeDir } = await import("../../src/lib/index.js");
   const stderrLogDir = getSwarmflowHomeDir();
   if (!existsSync(stderrLogDir)) mkdirSync(stderrLogDir, { recursive: true });
   const stderrLogPath = join(stderrLogDir, "stderr.log");

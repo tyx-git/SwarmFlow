@@ -3,7 +3,8 @@
 
 import { resolveSkillContent, type SkillMeta } from "../../skills/index.js";
 
-import { createUiText, getUiLanguage, type UiText } from "../../ui/text.js";
+import { createUiText, type UiText } from "../../ui/index.js";
+import { getUiLanguage } from "../../config/index.js";
 
 import { CommandRegistry } from "../registry.js";
 import { persistSettingsPatch } from "../settings-patch.js";

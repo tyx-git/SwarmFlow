@@ -5,7 +5,7 @@
 import { existsSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getSwarmflowHomeDir } from "./home-dir.js";
+import { getSwarmflowHomeDir } from "../lib/index.js";
 import {
   HOOKS_DIR,
   PROJECTS_DIR,
@@ -15,7 +15,7 @@ import {
   HOME_DIR,
   TEMPLATES_DIR,
 } from "../env.js";
-import { projectSlug } from "../storage/storage-layout.js";
+import { projectSlug } from "../lib/index.js";
 
 /**
  * 四层扩展发现路径（优先级从高到低）：

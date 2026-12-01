@@ -6,7 +6,7 @@
 
 import type { LogEntry, TuiDisplayKind } from "../entry/types.js";
 import { buildAgentResultTuiPreview } from "../entry/agent-result-preview.js";
-import type { ConversationEntry, ConversationEntryKind } from "../../ui/contracts.js";
+import type { ConversationEntry, ConversationEntryKind } from "../../ui/index.js";
 import { DEFAULT_COMPACT_FOLD_THRESHOLD } from "../../env.js";
 
 export { DEFAULT_COMPACT_FOLD_THRESHOLD } from "../../env.js";

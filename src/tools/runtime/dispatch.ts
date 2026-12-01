@@ -8,7 +8,7 @@ import { rmSync } from "node:fs";
 
 import path from "node:path";
 
-import { ToolResult } from "../../providers/response.js";
+import { ToolResult } from "../../providers/index.js";
 import type { ToolExecutor } from "./executor-types.js";
 import { SafePathError } from "../../security/index.js";
 import { getSensitiveFileReadReason } from "../../security/index.js";

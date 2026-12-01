@@ -6,21 +6,21 @@
  * 它之前的失败必须完整回滚，之后的表现层异常只告警。
  */
 
-import { isNoReply } from "../agents/agent.js";
-import type { Agent } from "../agents/agent.js";
-import type { ToolLoopResult } from "../tools/loop/types.js";
-import { createAssistantText, createCompactContext, createCompactMarker, createReasoning } from "../context/entry/factories.js";
-import { estimateEntryTokens } from "../context/token-estimate.js";
-import { archiveWindowById, deleteArchiveFiles, type ArchiveWindowResult } from "../storage/archive.js";
-import type { LogEntry } from "../context/entry/types.js";
-import type { SessionStore } from "../storage/session-store.js";
+import { isNoReply } from "../agents/index.js";
+import type { Agent } from "../agents/index.js";
+import type { ToolLoopResult } from "../tools/index.js";
+import { createAssistantText, createCompactContext, createCompactMarker, createReasoning } from "../context/index.js";
+import { estimateEntryTokens } from "../context/index.js";
+import { archiveWindowById, deleteArchiveFiles, type ArchiveWindowResult } from "../storage/index.js";
+import type { LogEntry } from "../context/index.js";
+import type { SessionStore } from "../storage/index.js";
 import type { ContextManager } from "./context-manager.js";
 import type { ProgressReporter } from "../logging/index.js";
 import type { Task } from "../tasks/index.js";
 import type { SessionLog } from "./log.js";
 import type { AskRequest } from "./ask.js";
 import { appendManualInstruction, COMPACT_PROMPT_OUTPUT, COMPACT_PROMPT_TOOLCALL } from "./prompts.js";
-import { createUserMessage as createUserMessageEntry } from "../context/entry/factories.js";
+import { createUserMessage as createUserMessageEntry } from "../context/index.js";
 import { MAX_AUTO_COMPACTS_PER_TURN, MAX_COMPACT_PHASE_ROUNDS, MAX_CONTINUATION_CHARS, MIN_CONTINUATION_CHARS, VERBATIM_ASSISTANT_CAP, VERBATIM_TOOL_CAP, VERBATIM_USER_CAP } from "../env.js";
 
 export { MAX_AUTO_COMPACTS_PER_TURN, MAX_CONTINUATION_CHARS, MIN_CONTINUATION_CHARS, VERBATIM_ASSISTANT_CAP, VERBATIM_TOOL_CAP, VERBATIM_USER_CAP } from "../env.js";

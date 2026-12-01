@@ -20,8 +20,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { LogIdAllocator } from "../context/entry/id-allocator.js";
-import type { LogEntry } from "../context/entry/types.js";
+import { LogIdAllocator } from "../context/index.js";
+import type { LogEntry } from "../context/index.js";
 import { retainArchivedMeta } from "./archive.js";
 import {
   buildLogHead,

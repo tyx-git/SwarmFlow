@@ -5,7 +5,7 @@
  * 和 `src/tools/loop/run.ts` 之间的循环依赖。
  */
 
-import type { ToolResult } from "../../providers/response.js";
+import type { ToolResult } from "../../providers/index.js";
 
 /**
  * 传递给工具执行器的按调用运行时上下文。

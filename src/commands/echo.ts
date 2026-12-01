@@ -1,6 +1,6 @@
 /** 用户键入斜杠命令时，主界面回显条目的判定。 */
 
-import { resolveCommandEchoDisplay, type UiLanguage } from "../ui/text.js";
+import { resolveCommandEchoDisplay, type UiLanguage } from "../ui/index.js";
 
 import { type SlashCommand } from "./types.js";
 

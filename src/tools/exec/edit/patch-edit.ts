@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { ToolResult } from "../../../providers/response.js";
+import { ToolResult } from "../../../providers/index.js";
 import { PATCH_MAX_DISPLAY_LINES as MAX_DISPLAY_LINES } from "../../../env.js";
 import {
   ApplyPatchFailure,

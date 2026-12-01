@@ -7,7 +7,7 @@
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { getSwarmflowHomeDir } from "./home-dir.js";
+import { getSwarmflowHomeDir } from "../lib/index.js";
 import { ENV } from "../env.js";
 
 const ENV_REF_PATTERN = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/;

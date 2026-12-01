@@ -1,4 +1,4 @@
-﻿/** 文件写入基础设施：按路径串行化进程内写入并原子落盘，避免并发覆盖。 */
+/** 文件写入基础设施：按路径串行化进程内写入并原子落盘，避免并发覆盖。 */
 
 import fs from "node:fs/promises";
 import { realpathSync } from "node:fs";

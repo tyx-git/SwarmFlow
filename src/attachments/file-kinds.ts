@@ -3,7 +3,7 @@
 import path from "node:path";
 
 import { isProjectedDocumentPath } from "../documents/index.js";
-import { EXCLUDE_DIRS } from "../tools/exec/search/scan-exclusions.js";
+import { EXCLUDE_DIRS } from "../lib/index.js";
 
 export {
   CODE_LINE_LIMIT,

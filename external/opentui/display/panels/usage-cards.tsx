@@ -3,11 +3,11 @@
 import React from "react";
 import { createTextAttributes } from "@opentui/core";
 
-import { formatResetRemaining, type UsageSnapshot } from "../../../../src/providers/usage.js";
+import { formatResetRemaining, type UsageSnapshot } from "../../../../src/providers/index.js";
 
 const ATTRS_BOLD = createTextAttributes({ bold: true });
-import { readOAuthAccessToken } from "../../../../src/auth/openai/token-store.js";
-import { getTokenExpiry } from "../../../../src/auth/openai/jwt.js";
+import { readOAuthAccessToken } from "../../../../src/auth/index.js";
+import { getTokenExpiry } from "../../../../src/auth/index.js";
 import type { DisplayTheme } from "../theme/index.js";
 import {
   formatCompactTokens,

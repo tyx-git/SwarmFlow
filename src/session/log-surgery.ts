@@ -22,15 +22,15 @@
  *      作用于克隆数据）。
  */
 
-import { allocateContextId } from "../context/context-tags.js";
-import { LogIdAllocator } from "../context/entry/id-allocator.js";
-import { createAskResolution, createToolResult as createToolResultEntry, createUserMessage as createUserMessageEntry, createWorkEnd, createWorkStart } from "../context/entry/factories.js";
-import type { LogEntry } from "../context/entry/types.js";
-import type { LogSessionMeta } from "../storage/session-meta.js";
-import type { ModelConfig } from "../config/types.js";
+import { allocateContextId } from "../context/index.js";
+import { LogIdAllocator } from "../context/index.js";
+import { createAskResolution, createToolResult as createToolResultEntry, createUserMessage as createUserMessageEntry, createWorkEnd, createWorkStart } from "../context/index.js";
+import type { LogEntry } from "../context/index.js";
+import type { LogSessionMeta } from "../storage/index.js";
+import type { ModelConfig } from "../config/index.js";
 import type { AskAuditRecord } from "./ask.js";
 import type { ChildSessionPhase } from "./tree-types.js";
-import type { PersistedModelSelection } from "../models/selection.js";
+import type { PersistedModelSelection } from "../models/index.js";
 import { stampProviderRoundId } from "./log.js";
 import { aggregateTokenUsage } from "./usage-accounting.js";
 
@@ -279,7 +279,7 @@ export function discardInterruptedRoundReasoningInLog(
   entries: readonly LogEntry[],
   fromIdx: number,
   interruptedTurnIndex: number,
-  patchFlags?: (ids: readonly string[], flags: import("../storage/log-jsonl.js").EntryFlags) => void,
+  patchFlags?: (ids: readonly string[], flags: import("../storage/index.js").EntryFlags) => void,
 ): void {
   let latestRound: number | undefined;
 
@@ -334,7 +334,7 @@ export function discardInterruptedRoundReasoningInLog(
 export function normalizeInterruptedTurnInLog(
   s: LogSurgery,
   message: string,
-  patchFlags?: (ids: readonly string[], flags: import("../storage/log-jsonl.js").EntryFlags) => void,
+  patchFlags?: (ids: readonly string[], flags: import("../storage/index.js").EntryFlags) => void,
 ): void {
   let turnStartIndex = -1;
   let interruptedTurnIndex = -1;

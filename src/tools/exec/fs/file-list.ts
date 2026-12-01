@@ -5,7 +5,7 @@ import { existsSync, statSync } from "node:fs";
 
 import path from "node:path";
 
-import { isExcludedDirName, isHiddenName } from "../search/scan-exclusions.js";
+import { isExcludedDirName, isHiddenName } from "../../../lib/index.js";
 
 import {
   LIST_MAX_DEPTH_DEFAULT,

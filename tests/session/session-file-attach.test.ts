@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import JSZip from "jszip";
 
 import { Session } from "../../src/session/session.js";
-import { resolveImageRef, extractAndSaveImages } from "../../src/session/attachments.js";
+import { resolveImageRef, extractAndSaveImages } from "../../src/attachments/image-store.js";
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
 
 // All four document formats below are real minimal files run through the real

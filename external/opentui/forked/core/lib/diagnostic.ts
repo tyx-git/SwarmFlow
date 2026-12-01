@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import { rotateLogFile } from "../../../../../src/logging/rotation.js"
+import { rotateLogFile } from "../../../../../src/logging/index.js"
 import { DIAG, HOME_DIR } from "../../../../../src/env.js"
 
 let diagPath = join(homedir(), HOME_DIR, DIAG)

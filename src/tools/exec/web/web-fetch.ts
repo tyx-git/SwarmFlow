@@ -7,7 +7,7 @@
  */
 
 import { isIP } from "node:net";
-import type { ToolDef } from "../../../providers/types.js";
+import type { ToolDef } from "../../../providers/index.js";
 import { truncateMiddle } from "../../runtime/output-truncation.js";
 
 // ------------------------------------------------------------------
