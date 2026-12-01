@@ -14,7 +14,16 @@ export const WIRE_PROTOCOL_CHOICES: Array<{ key: "anthropic" | "chat" | "respons
 ];
 
 export function storedProtocolFromWire(protocol: ProviderWireProtocol): StoredProviderProtocol {
-  return WIRE_PROTOCOL_CHOICES.find((p) => p.value === protocol)?.stored ?? "openai-chat";
+  switch (protocol) {
+    case "anthropic-messages":
+      return "anthropic";
+    case "openai-chat-completions":
+      return "openai-chat";
+    case "openai-responses":
+      return "openai-responses";
+    case "gemini-generate-content":
+      return "gemini";
+  }
 }
 
 export function wireProtocolFromStored(protocol: string | undefined): ProviderWireProtocol {

@@ -31,7 +31,6 @@ export async function processAttachments(
   const [, refs] = parseReferences(userInput);
   const explicitAttachmentRoots = new Set<string>();
   for (const raw of refs) {
-    if (!raw || typeof raw !== "string") continue;
     try {
       safePath({
         baseDir: ctx.projectRoot,

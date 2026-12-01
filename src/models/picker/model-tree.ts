@@ -1,5 +1,4 @@
 /** /model 的模型选择树构建（两级/分组）。 */
-﻿import { hasOAuthTokens } from "../../auth/index.js";
 import {
   PROVIDER_PRESETS,
 } from "../../providers/index.js";
@@ -16,7 +15,6 @@ import { type ModelPickerTreeContext, type ModelPickerTreeNode } from "./types.j
 export function buildModelPickerTree(ctx: ModelPickerTreeContext): ModelPickerTreeNode[] {
   const session = ctx.session;
   const config = session.config;
-  if (!config) return [];
   const allowedProviderIds = ctx.allowedProviderIds
     ? new Set(Array.from(ctx.allowedProviderIds))
     : null;
@@ -40,11 +38,6 @@ export function buildModelPickerTree(ctx: ModelPickerTreeContext): ModelPickerTr
     if (hasProviderApiKey(preset.id)) {
       providerHasKey.set(preset.id, true);
     }
-  }
-  try {
-    if (hasOAuthTokens()) providerHasKey.set("openai-codex", true);
-  } catch {
-    // 此处忽略认证查询失败。
   }
 
   // 只填充当前配置中已注册的模型。provider 预设仅作为分组、标签和凭据的

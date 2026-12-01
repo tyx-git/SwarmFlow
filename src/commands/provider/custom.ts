@@ -138,7 +138,7 @@ export async function cmdAddCustomProvider(ctx: CommandContext, initialProtocol?
   );
 
   // 2. 先确定协议，再按协议解释和规范化用户输入的 URL。
-  let protocol: StoredProviderProtocol | undefined;
+  let protocol: StoredProviderProtocol;
   if (initialProtocol) {
     protocol = storedProtocolFromWire(initialProtocol);
   } else {
@@ -152,7 +152,6 @@ export async function cmdAddCustomProvider(ctx: CommandContext, initialProtocol?
     if (!picked) return false;
     protocol = storedProtocolFromWire(picked as ProviderWireProtocol);
   }
-  if (!protocol) return false;
   const protocolChoice = WIRE_PROTOCOL_CHOICES.find((choice) => choice.stored === protocol)!;
 
   // 3. 接口地址：接受完整端点或 base URL，并保存为所选协议需要的 base URL。
@@ -176,14 +175,14 @@ export async function cmdAddCustomProvider(ctx: CommandContext, initialProtocol?
   if (!added || added.length === 0) return false;
 
   // 7. 保留到设置。Json +注册在运行时配置
-  const entry: ProviderEntry = { custom: true, label, base_url: baseUrl, protocol: protocol as ProviderEntry["protocol"], models: added };
+  const entry: ProviderEntry = { custom: true, label, base_url: baseUrl, protocol, models: added };
   if (apiKey) {
     setDotenvKey(providerApiKeyName(providerId), apiKey, ctx.swarmflowHomeDir);
   }
   const cur = loadGlobalSettings(ctx.swarmflowHomeDir);
   const nextProviders = { ...(cur.providers ?? {}), [providerId]: entry };
   persistSettingsPatch({ providers: nextProviders }, ctx.swarmflowHomeDir);
-  config?.updateSettings?.({ providers: nextProviders });
+  config.updateSettings({ providers: nextProviders });
   appendProviderSwitchEcho(ctx, t.get(["Commands", "/provider", "custom", "addedProvider"], { label, count: added.length }));
   return true;
 }
@@ -216,7 +215,7 @@ export async function cmdManageCustomProvider(ctx: CommandContext, providerId: s
   const apiKeyForDiscover = getDotenvKey(apiKeyName) ?? "local";
   const saveProviders = (next: Record<string, ProviderEntry>) => {
     persistSettingsPatch({ providers: next }, ctx.swarmflowHomeDir);
-    config?.updateSettings?.({ providers: next });
+    config.updateSettings({ providers: next });
   };
 
   if (action === "edit") {

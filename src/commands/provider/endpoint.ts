@@ -38,14 +38,13 @@ export async function testEndpoint(baseUrl: string, apiKey: string | undefined, 
   if (wireProtocolFromStored(protocol) !== "openai-chat-completions") {
     return { ok: true, detail: t.get(["Commands", "/provider", "custom", "endpointSkipped"]) };
   }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROVIDER_PROBE_TIMEOUT_MS);
   try {
     const url = `${baseUrl.replace(/\/+$/, "")}/models`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), PROVIDER_PROBE_TIMEOUT_MS);
     const headers: Record<string, string> = {};
     if (apiKey && apiKey !== "local") headers["Authorization"] = `Bearer ${apiKey}`;
     const res = await fetch(url, { headers, signal: controller.signal });
-    clearTimeout(timer);
     if (res.ok) {
       return { ok: true, detail: t.get(["Commands", "/provider", "custom", "endpointHttp"], { status: res.status }) };
     }
@@ -60,5 +59,7 @@ export async function testEndpoint(baseUrl: string, apiKey: string | undefined, 
         message: e instanceof Error ? e.message : String(e),
       }),
     };
+  } finally {
+    clearTimeout(timer);
   }
 }

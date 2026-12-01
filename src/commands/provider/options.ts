@@ -1,15 +1,15 @@
 /** /provider 选择器选项构建。 */
 
 import { loadGlobalSettings } from "../../config/index.js";
+import type { SwarmflowSettings } from "../../config/index.js";
 
 import { PROVIDER_PRESETS, type ProviderPreset } from "../../providers/index.js";
 
 import { buildCredentialEndpointTree } from "../../models/index.js";
 import { toCommandPickerOptions } from "../../models/index.js";
-import { hasProviderApiKey, readModelEntries } from "../../models/index.js";
+import { hasProviderApiKey } from "../../models/index.js";
 
-import { hasOAuthTokens, readOAuthAccessToken } from "../../auth/index.js";
-import { isTokenExpiring } from "../../auth/index.js";
+import { hasOAuthTokens, isTokenExpiring, readOAuthAccessToken } from "../../auth/index.js";
 
 import { type UiText } from "../../ui/index.js";
 
@@ -24,29 +24,14 @@ export function keyOptions(ctx: CommandOptionsContext): CommandOption[] {
 }
 
 function isCodexLoggedIn(): boolean {
-  try {
-    const token = readOAuthAccessToken();
-    if (!hasOAuthTokens() || !token) return false;
-    return !isTokenExpiring(token);
-  } catch {
-    return false;
-  }
-}
-
-/** 配置里已解析出密钥的 provider 集合；与 /model 树的凭据判定同源。 */
-function configuredEntryProviders(ctx: CommandOptionsContext): Set<string> {
-  const config = (ctx.session as { config?: unknown } | undefined)?.config;
-  if (!config) return new Set<string>();
-  const ids = new Set<string>();
-  for (const entry of readModelEntries(config)) {
-    if (entry.provider && entry.hasResolvedApiKey) ids.add(entry.provider);
-  }
-  return ids;
+  const token = readOAuthAccessToken();
+  if (!hasOAuthTokens() || !token) return false;
+  return !isTokenExpiring(token);
 }
 
 /** 当前主模型落在哪个 provider 上；用于把那一行标成“使用中”。 */
 function currentProviderId(ctx: CommandOptionsContext): string {
-  const provider = ctx.session?.primaryAgent?.modelConfig?.provider;
+  const provider = ctx.session.primaryAgent?.modelConfig?.provider;
   return typeof provider === "string" ? provider : "";
 }
 
@@ -56,7 +41,11 @@ function currentProviderId(ctx: CommandOptionsContext): string {
  * 节标题行同时置 `section` + `disabled`，选择器状态机靠 disabled 跳过它；
  * 只有整节同属一个 `group` id 时才上色标，混牌的独立供应商节留中性色。
  */
-function presetPickerOptions(t: UiText, ctx: CommandOptionsContext): CommandOption[] {
+function presetPickerOptions(
+  t: UiText,
+  ctx: CommandOptionsContext,
+  providers: SwarmflowSettings["providers"],
+): CommandOption[] {
   const presets = PROVIDER_PRESETS
     .filter((preset) => !preset.localServer)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -78,7 +67,6 @@ function presetPickerOptions(t: UiText, ctx: CommandOptionsContext): CommandOpti
     .sort((a, b) => a.localeCompare(b));
   const orderedKeys = buckets.has(standalone) ? [...familyKeys, standalone] : familyKeys;
 
-  const configured = configuredEntryProviders(ctx);
   const liveProvider = currentProviderId(ctx);
   const options: CommandOption[] = [];
   for (const key of orderedKeys) {
@@ -97,7 +85,7 @@ function presetPickerOptions(t: UiText, ctx: CommandOptionsContext): CommandOpti
       const live = Boolean(liveProvider) && preset.id === liveProvider;
       const ready = live
         || (preset.id === "openai-codex" ? isCodexLoggedIn()
-          : hasProviderApiKey(preset.id) || configured.has(preset.id));
+          : hasProviderApiKey(preset.id, providers?.[preset.id]));
       options.push({
         label: preset.subLabel ?? preset.name,
         value: preset.id,
@@ -117,6 +105,7 @@ function presetPickerOptions(t: UiText, ctx: CommandOptionsContext): CommandOpti
 
 export function providerOptions(ctx: CommandOptionsContext, homeDir?: string): CommandOption[] {
   const t = providerText(homeDir);
+  const settings = loadGlobalSettings(homeDir);
   const codexLoggedIn = isCodexLoggedIn();
   const presetCount = PROVIDER_PRESETS.filter((preset) => !preset.localServer).length;
   const options: CommandOption[] = [
@@ -143,12 +132,11 @@ export function providerOptions(ctx: CommandOptionsContext, homeDir?: string): C
       label: t.get(["Commands", "/provider", "common"]),
       value: "__presets__",
       detail: t.get(["Commands", "/provider", "presetCount"], { count: presetCount }),
-      children: presetPickerOptions(t, ctx),
+      children: presetPickerOptions(t, ctx, settings.providers),
     },
     { label: t.get(["Commands", "/provider", "manageKeys"]), value: "__keys__", children: keyOptions(ctx) },
   ];
 
-  const settings = loadGlobalSettings(homeDir);
   const providers = settings.providers ?? {};
   const allProviders = Object.entries(providers)
     .sort(([a], [b]) => a.localeCompare(b));

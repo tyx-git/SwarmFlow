@@ -1,7 +1,6 @@
 /** 提供者凭据槽位与本地密钥存储。 */
 import { setDotenvKey, unsetDotenvKey, getDotenvKey } from "./dotenv.js";
-import { providerApiKeyName } from "../providers/index.js";
-import { findProviderPreset } from "../providers/index.js";
+import { findProviderPreset, providerApiKeyName } from "../providers/index.js";
 
 // ------------------------------------------------------------------
 // 凭据槽位 — 密钥只存放在 `~/.swarmflow/.env`。OAuth 与本地
@@ -50,7 +49,7 @@ export function resolveCredentialSlot(
 /** 当前槽位的密钥值（修整后非空），或 undefined。 */
 export function currentCredentialKey(slot: CredentialSlot): string | undefined {
   const raw = getDotenvKey(slot.apiKeyName);
-  return typeof raw === "string" && raw.trim() !== "" ? raw : undefined;
+  return raw?.trim() || undefined;
 }
 
 export function isCredentialConfigured(slot: CredentialSlot): boolean {

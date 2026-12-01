@@ -13,8 +13,8 @@ export function normalizeEndpointUrl(raw: string, selectedProtocol?: string): {
 } {
   const cleaned = raw.trim().replace(/\/+$/, "");
   const wireProtocol = selectedProtocol ? wireProtocolFromStored(selectedProtocol) : undefined;
-  let protocol: StoredProviderProtocol | null = selectedProtocol
-    ? storedProtocolFromWire(wireProtocol!)
+  let protocol: StoredProviderProtocol | null = wireProtocol
+    ? storedProtocolFromWire(wireProtocol)
     : null;
   let baseUrl = cleaned;
 
@@ -30,7 +30,6 @@ export function normalizeEndpointUrl(raw: string, selectedProtocol?: string): {
     protocol ??= "openai-responses";
   } else if (wireProtocol === "gemini-generate-content" || (!wireProtocol && /\/models\/[^/]+:generateContent$/i.test(cleaned))) {
     baseUrl = baseUrl.replace(/\/models\/[^/]+:generateContent$/i, "");
-    baseUrl = baseUrl.replace(/:generateContent$/i, "");
     protocol ??= "gemini";
   }
 

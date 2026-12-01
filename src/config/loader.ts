@@ -6,18 +6,18 @@
  */
 
 import { normalizeEndpointUrl } from "./provider-endpoint.js";
-import { readOAuthAccessToken, hasOAuthTokens } from "../auth/index.js";
-import { getProviderDefaultBaseUrl } from "../providers/index.js";
-import { findProviderPreset } from "../providers/index.js";
-import { providerApiKeyName } from "../providers/index.js";
-import { getDotenvKey, resolveDotenvRef } from "./dotenv.js";
-import type { CustomModelEntry, ProviderEntry, SwarmflowSettings } from "./settings/types.js";
+import { hasOAuthTokens, readOAuthAccessToken } from "../auth/index.js";
 import {
+  findProviderPreset,
+  getProviderDefaultBaseUrl,
   resolveSealedSchema,
   resolveThinkingEncryption,
   resolveTransportProtocol,
 } from "../providers/index.js";
-import type { ModelApiKeySource, ModelConfig, ModelConfigEntry, MCPServerConfig } from "./types.js";
+import { resolveDotenvRef } from "./dotenv.js";
+import { currentCredentialKey, resolveCredentialSlot } from "./credentials.js";
+import type { CustomModelEntry, ProviderEntry, SwarmflowSettings } from "./settings/types.js";
+import type { ModelConfig, ModelConfigEntry, MCPServerConfig } from "./types.js";
 import {
   getContextLength,
   getMultimodalSupport,
@@ -27,12 +27,11 @@ import {
 
 import { DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE } from "../env.js";
 
-/** 凭据解析结果：不解析密钥值，只描述来源与是否可用。 */
-interface CredentialDescription {
-  source: ModelApiKeySource;
-  apiKeyName?: string;
-  resolved: boolean;
-}
+/** 凭据解析结果：来源、密钥名与实际密钥值（仅 dotenv/oauth 可能带值）。 */
+type CredentialDescription =
+  | { source: "oauth"; resolved: boolean; apiKey?: string }
+  | { source: "local"; resolved: true }
+  | { source: "dotenv"; resolved: boolean; apiKeyName: string; apiKey?: string };
 
 /** settings 中声明的一个模型，与它所属的 provider 条目。 */
 interface DeclaredModel {
@@ -119,29 +118,36 @@ export class Config {
 
   /**
    * 描述声明的模型使用哪条凭据路径：OAuth、本地端点，或 `.env` 中的
-   * `<PROVIDER>_API_KEY`。
+   * `<PROVIDER>_API_KEY`。密钥只在这里读取一次。
    */
   private _describeCredential(declared: DeclaredModel): CredentialDescription {
     const { providerId, entry } = declared;
-    if (providerId === "openai-codex") {
-      return { source: "oauth", resolved: hasOAuthTokens() };
+    const slot = resolveCredentialSlot(providerId, { label: entry.label });
+    if (slot) {
+      const apiKey = currentCredentialKey(slot);
+      if (apiKey) {
+        return { source: "dotenv", apiKeyName: slot.apiKeyName, resolved: true, apiKey };
+      }
+      if (entry.custom === true || entry.base_url) {
+        return { source: "local", resolved: true };
+      }
+      return { source: "dotenv", apiKeyName: slot.apiKeyName, resolved: false };
     }
+
     const preset = findProviderPreset(providerId);
     if (preset?.localServer) return { source: "local", resolved: true };
 
-    const apiKeyName = providerApiKeyName(providerId);
-    if (getDotenvKey(apiKeyName)?.trim()) {
-      return { source: "dotenv", apiKeyName, resolved: true };
-    }
-    if (entry.custom === true || entry.base_url) {
-      return { source: "local", resolved: true };
-    }
-    return { source: "dotenv", apiKeyName, resolved: false };
+    const apiKey = readOAuthAccessToken();
+    return { source: "oauth", resolved: hasOAuthTokens(), apiKey: apiKey ?? undefined };
   }
 
   /** 缺少密钥时的统一错误文案。 */
-  private _missingKeyError(name: string, provider: string, modelName: string): Error {
-    const apiKeyName = providerApiKeyName(provider);
+  private _missingKeyError(
+    name: string,
+    provider: string,
+    modelName: string,
+    apiKeyName: string,
+  ): Error {
     return new Error(
       `Missing API key for model config '${name}' (${provider}/${modelName}).\n` +
       `Set ${apiKeyName} in ~/.swarmflow/.env (run 'swarmflow init').`,
@@ -156,23 +162,21 @@ export class Config {
 
     let resolvedApiKey: string;
     if (credential.source === "oauth") {
-      const token = readOAuthAccessToken();
-      if (!token) {
+      if (!credential.apiKey) {
         throw new Error(
           `Missing OAuth token for model config '${name}' (${provider}/${modelName}): ` +
           "no OpenAI OAuth credentials stored.\n" +
           "Run 'swarmflow oauth' to log in with your ChatGPT account.",
         );
       }
-      resolvedApiKey = token;
+      resolvedApiKey = credential.apiKey;
     } else if (credential.source === "local") {
       resolvedApiKey = "local";
     } else {
-      const key = credential.apiKeyName ? getDotenvKey(credential.apiKeyName) : undefined;
-      if (!key || key.trim() === "") {
-        throw this._missingKeyError(name, provider, modelName);
+      if (!credential.apiKey) {
+        throw this._missingKeyError(name, provider, modelName, credential.apiKeyName);
       }
-      resolvedApiKey = key;
+      resolvedApiKey = credential.apiKey;
     }
 
     const transportProtocol = entry.protocol
@@ -196,7 +200,7 @@ export class Config {
       model: modelName,
       apiKey: resolvedApiKey,
       apiKeySource: credential.source,
-      apiKeyName: credential.apiKeyName,
+      apiKeyName: credential.source === "dotenv" ? credential.apiKeyName : undefined,
       baseUrl,
       custom: entry.custom === true,
       label: entry.label,
@@ -262,7 +266,7 @@ export class Config {
         model: declared.model.id,
         label: declared.entry.label,
         apiKeySource: credential.source,
-        apiKeyName: credential.apiKeyName,
+        apiKeyName: credential.source === "dotenv" ? credential.apiKeyName : undefined,
         hasResolvedApiKey: credential.resolved,
       });
     }

@@ -1,5 +1,5 @@
 /** /provider 的凭据（API key / OAuth / 本地端点）选择树构建。 */
-﻿import { hasOAuthTokens } from "../../auth/index.js";
+import { hasOAuthTokens } from "../../auth/index.js";
 
 import {
   PROVIDER_PRESETS,
@@ -44,12 +44,7 @@ function endpointLabel(providerId: string): string {
 }
 
 function oauthEndpointLeaf(providerId: string): ModelPickerTreeNode {
-  let loggedIn = false;
-  try {
-    loggedIn = providerId === "openai-codex" ? hasOAuthTokens() : false;
-  } catch {
-    loggedIn = false;
-  }
+  const loggedIn = providerId === "openai-codex" ? hasOAuthTokens() : false;
   return {
     kind: "model",
     id: providerId,
@@ -81,8 +76,7 @@ export function buildCredentialEndpointTree(
   ctx: CredentialEndpointTreeContext,
   opts?: CredentialEndpointTreeOptions,
 ): ModelPickerTreeNode[] {
-  const session = ctx.session;
-  const config = session?.config;
+  const config = ctx.session.config;
   const nodes: ModelPickerTreeNode[] = [];
   const processed = new Set<string>();
 
@@ -132,13 +126,11 @@ export function buildCredentialEndpointTree(
   // 来自 settings/config 的自定义（非注册表）提供者
   const settings = loadGlobalSettings();
   const customLabels = new Map<string, string>();
-  if (config) {
-    for (const entry of readModelEntries(config)) {
-      const id = entry.provider;
-      if (!id || customLabels.has(id)) continue;
-      if (findProviderPreset(id)) continue;
-      customLabels.set(id, settings.providers?.[id]?.label ?? id);
-    }
+  for (const entry of readModelEntries(config)) {
+    const id = entry.provider;
+    if (!id || customLabels.has(id)) continue;
+    if (findProviderPreset(id)) continue;
+    customLabels.set(id, settings.providers?.[id]?.label ?? id);
   }
   for (const [id, label] of customLabels) {
     nodes.push(credentialEndpointLeaf(id, label));

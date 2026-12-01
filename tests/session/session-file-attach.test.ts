@@ -159,6 +159,18 @@ describe("Session file attachment integration", () => {
     }
   });
 
+  it("returns null for an unknown image extension", () => {
+    const sessionDir = mkdtempSync(join(tmpdir(), "swarmflow-image-ext-session-"));
+    try {
+      mkdirSync(join(sessionDir, "images"));
+      writeFileSync(join(sessionDir, "images", "img-001.bin"), "not an image");
+
+      expect(resolveImageRef(sessionDir, "images/img-001.bin")).toBeNull();
+    } finally {
+      rmSync(sessionDir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects image media types that could escape the images directory", () => {
     const sessionDir = mkdtempSync(join(tmpdir(), "swarmflow-image-write-session-"));
     const escaped = join(dirname(sessionDir), "escape.bin");

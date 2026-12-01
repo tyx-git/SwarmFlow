@@ -669,6 +669,7 @@ describe("/model command", () => {
     const switchModel = vi.fn();
     const session = {
       config: {
+        settings: { providers: {} },
         modelNames: ["my-claude"],
         listModelEntries: () => ([
           {

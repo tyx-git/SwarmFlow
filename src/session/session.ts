@@ -5310,7 +5310,7 @@ export class Session implements SessionLike {
           primaryAgent: o.primaryAgent,
           config: this.config,
           promptsDirs: this._promptsDirs,
-             homeDir: this._swarmflowHomeDir,
+          homeDir: this._swarmflowHomeDir,
           sessionArtifactsDir: o.artifactsDir,
           shellLogDir: o.shellLogDir,
           capabilities: CHILD_SESSION_CAPABILITIES,
@@ -5394,7 +5394,7 @@ export class Session implements SessionLike {
   ): string | Array<Record<string, unknown>> {
     return extractAndSaveImages({
       sessionDir: () => this._store?.sessionDir,
-       nextImageNumber: () => ++this._imageCounter,
+      nextImageNumber: () => ++this._imageCounter,
      }, content);
   }
 

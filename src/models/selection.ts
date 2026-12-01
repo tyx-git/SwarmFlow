@@ -6,10 +6,8 @@
  */
 
 import { hasOAuthTokens } from "../auth/index.js";
-import { findProviderPreset } from "../providers/index.js";
-import { providerApiKeyName } from "../providers/index.js";
-import { getDotenvKey } from "../config/index.js";
-import type { ModelApiKeySource } from "../config/index.js";
+import { findProviderPreset, providerApiKeyName } from "../providers/index.js";
+import { isCredentialConfigured, resolveCredentialSlot, type Config, type ModelApiKeySource, type ProviderEntry } from "../config/index.js";
 import type { ModelResolutionSession } from "../session/index.js";
 import { describeModel } from "./presentation.js";
 import { DEFAULT_CONTEXT_LENGTH } from "../env.js";
@@ -46,50 +44,26 @@ export interface ResolvedModelSelection {
 /**
  * 从配置中读取模型条目列表。
  */
-export function readModelEntries(config: any): ModelEntryLike[] {
-  if (typeof config?.listModelEntries === "function") {
-    try {
-      const entries = config.listModelEntries();
-      if (Array.isArray(entries)) return entries as ModelEntryLike[];
-    } catch {
-      // 回退到兼容模式
-    }
-  }
-
-  const out: ModelEntryLike[] = [];
-  for (const name of (config?.modelNames as string[]) ?? []) {
-    try {
-      const mc = config.getModel(name);
-      out.push({
-        name,
-        provider: String(mc.provider ?? ""),
-        model: String(mc.model ?? ""),
-        apiKeySource: (mc.apiKeySource ?? "dotenv") as ModelApiKeySource,
-        apiKeyName: mc.apiKeyName,
-        hasResolvedApiKey: Boolean(mc.apiKey),
-      });
-    } catch {
-      // 忽略无效条目
-    }
-  }
-  return out;
+export function readModelEntries(config: Config): ModelEntryLike[] {
+  return config.listModelEntries();
 }
 
 /**
  * 检查 `~/.swarmflow/.env` 或 OAuth 是否提供该 provider 的凭据。
- * 本地 provider 不需要密钥。
+ * 本地 provider 与带 base_url 的自定义端点不需要密钥。
  */
-export function hasProviderApiKey(providerId: string): boolean {
+export function hasProviderApiKey(
+  providerId: string,
+  entry?: Pick<ProviderEntry, "custom" | "base_url">,
+): boolean {
+  const slot = resolveCredentialSlot(providerId);
+  if (slot) {
+    return isCredentialConfigured(slot) || entry?.custom === true || Boolean(entry?.base_url);
+  }
+
   const preset = findProviderPreset(providerId);
   if (preset?.credentialKind === "local") return true;
-  if (preset?.credentialKind === "oauth") {
-    try {
-      return hasOAuthTokens();
-    } catch {
-      return false;
-    }
-  }
-  return Boolean(getDotenvKey(providerApiKeyName(providerId))?.trim());
+  return preset?.credentialKind === "oauth" ? hasOAuthTokens() : false;
 }
 
 /**
@@ -115,7 +89,7 @@ export function resolveModelSelection(
   const config = session.config;
   let selectedConfigName = target;
 
-  const knownNames = new Set<string>((config?.modelNames as string[]) ?? []);
+  const knownNames = new Set<string>(config.modelNames);
   if (knownNames.has(selectedConfigName)) {
     const existing = config.getModel(selectedConfigName);
     const descriptor = describeModel({
@@ -152,10 +126,9 @@ export function resolveModelSelection(
   if (exactWithKey) {
     selectedConfigName = exactWithKey.name;
   } else {
-    const providerEntry = (config as any)?.settings?.providers?.[parsed.provider];
-    const hasEndpoint = Boolean(providerEntry?.base_url);
+    const providerEntry = config.settings.providers?.[parsed.provider];
 
-    if (!hasProviderApiKey(parsed.provider) && !hasEndpoint) {
+    if (!hasProviderApiKey(parsed.provider, providerEntry)) {
       if (parsed.provider === "openai-codex") {
         throw new Error(
           "Not logged in to OpenAI (ChatGPT).\n" +
@@ -172,17 +145,14 @@ export function resolveModelSelection(
     }
 
     // 无现成条目：把该模型写入 settings 的 provider 条目，交给统一投影解析。
-    const settingsProviders = { ...((config as any)?.settings?.providers ?? {}) };
+    const settingsProviders = { ...(config.settings.providers ?? {}) };
     const entry = { ...(settingsProviders[parsed.provider] ?? {}) };
     const models = [...(entry.models ?? [])];
-    if (!models.some((item: { id: string }) => item.id === resolvedModel)) {
+    if (!models.some((item) => item.id === resolvedModel)) {
       models.push({ id: resolvedModel, context_length: DEFAULT_CONTEXT_LENGTH, web_search: false });
     }
     entry.models = models;
     settingsProviders[parsed.provider] = entry;
-    if (typeof (config as any)?.updateSettings !== "function") {
-      throw new Error("Runtime model creation is not supported by this config object.");
-    }
     config.updateSettings({ providers: settingsProviders });
     selectedConfigName = `${parsed.provider}:${resolvedModel}`;
   }

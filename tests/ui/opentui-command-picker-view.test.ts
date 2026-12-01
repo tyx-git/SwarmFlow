@@ -23,6 +23,7 @@ import {
 } from "../../src/ui/command-picker.js";
 import { providerOptions } from "../../src/commands/provider/options.js";
 import type { CommandOption } from "../../src/commands/types.js";
+import { Config } from "../../src/config/loader.js";
 import { createDisplayTheme } from "../../external/opentui/display/theme/default-theme.js";
 import { CommandPickerView } from "../../external/opentui/display/overlays/views.js";
 import { resolveSpineColor } from "../../external/opentui/display/utils/model.js";
@@ -40,7 +41,10 @@ afterEach(() => {
 
 function pickerContext(): never {
   return {
-    session: { primaryAgent: { modelConfig: { provider: LIVE_PROVIDER, model: "deepseek-chat" } } } as never,
+    session: {
+      config: new Config({}),
+      primaryAgent: { modelConfig: { provider: LIVE_PROVIDER, model: "deepseek-chat" } },
+    } as never,
   } as never;
 }
 

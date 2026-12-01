@@ -29,7 +29,7 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
     ctx.showMessage(t.get(["Commands", "/provider", "local", "notLocal"], { provider: providerId }));
     return;
   }
-  if (!ctx.promptSelect) {
+  if (!ctx.promptSelect || !ctx.promptSecret) {
     ctx.showMessage(t.get(["Commands", "/provider", "custom", "notAvailable"]));
     return;
   }
@@ -48,8 +48,8 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
 
   let baseUrl = normalizeEndpointUrl(urlChoice, "openai-chat").baseUrl;
   if (urlChoice === "__custom__") {
-    const custom = await ctx.promptSecret?.({
-        message: t.get(["Commands", "/provider", "local", "enterUrl"], { provider: preset.name }),
+    const custom = await ctx.promptSecret({
+      message: t.get(["Commands", "/provider", "local", "enterUrl"], { provider: preset.name }),
     });
     if (!custom?.trim()) return;
     baseUrl = normalizeEndpointUrl(custom, "openai-chat").baseUrl;
@@ -61,7 +61,7 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
   let discovered = await fetchModelsFromServer(baseUrl, PROVIDER_DISCOVERY_TIMEOUT_MS, apiKey);
   if (discovered.length === 0) {
     // 可能是一个验证问题-要求API密钥
-    const keyInput = await ctx.promptSecret?.({
+    const keyInput = await ctx.promptSecret({
       message: t.get(["Commands", "/provider", "local", "apiKey"], { provider: preset.name }),
       allowEmpty: true,
     });
@@ -105,7 +105,7 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
     });
     if (!ctxChoice) return;
     if (ctxChoice === "__custom__") {
-      const ctxInput = await ctx.promptSecret?.({
+      const ctxInput = await ctx.promptSecret({
         message: t.get(["Commands", "/provider", "local", "contextTokens"], { provider: preset.name }),
       });
       contextLength = parseInt(ctxInput ?? "", 10) || SMALL_CONTEXT_LENGTH;
@@ -123,7 +123,7 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
     base_url: baseUrl,
     models: [
       ...((existing.providers?.[providerId]?.models ?? []).filter((m) => m.id !== modelChoice)),
-      { id: modelChoice, context_length: contextLength ?? SMALL_CONTEXT_LENGTH, web_search: false },
+      { id: modelChoice, context_length: contextLength, web_search: false },
     ],
   };
   if (apiKey !== "local") {
@@ -131,7 +131,7 @@ export async function cmdModelLocalDiscover(ctx: CommandContext, providerId: str
   }
   const nextProviders = { ...(existing.providers ?? {}), [providerId]: providerEntry };
   persistSettingsPatch({ providers: nextProviders }, ctx.swarmflowHomeDir);
-  config?.updateSettings?.({ providers: nextProviders });
+  config.updateSettings({ providers: nextProviders });
 
   // 切换到新的模型。
   session.switchModel(selectionName);

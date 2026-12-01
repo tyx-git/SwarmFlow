@@ -14,12 +14,16 @@ import { PROVIDER_PRESETS } from "../../src/providers/presets.js";
 import { providerOptions } from "../../src/commands/provider/options.js";
 import type { CommandOption, CommandOptionsContext } from "../../src/commands/types.js";
 import { loadDotenv } from "../../src/config/dotenv.js";
+import { Config } from "../../src/config/loader.js";
 
 const HOME = mkdtempSync(path.join(os.tmpdir(), "swarmflow-provider-options-"));
 
 function contextWithProvider(provider: string): CommandOptionsContext {
   return {
-    session: { primaryAgent: { modelConfig: { provider, model: "test-model" } } } as never,
+    session: {
+      config: new Config({}),
+      primaryAgent: { modelConfig: { provider, model: "test-model" } },
+    } as never,
   } as CommandOptionsContext;
 }
 

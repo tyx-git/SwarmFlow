@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { getDotenvKey, setDotenvKey, unsetDotenvKey } from "../../src/config/dotenv.js";
 import { resolveCredentialSlot, isCredentialConfigured, setCredentialKey, removeCredentialKey } from "../../src/config/credentials.js";
 import { buildCredentialEndpointTree } from "../../src/models/picker/credential-tree.js";
+import { hasProviderApiKey } from "../../src/models/selection.js";
+import { Config } from "../../src/config/loader.js";
 
 let home: string;
 
@@ -75,8 +77,18 @@ describe("set/remove credential key", () => {
   });
 });
 
+describe("hasProviderApiKey", () => {
+  test("custom base_url counts as configured without a .env key", () => {
+    expect(hasProviderApiKey("my-llm", { custom: true, base_url: "http://localhost:1234/v1" })).toBe(true);
+  });
+
+  test("api_key provider without a key is not configured", () => {
+    expect(hasProviderApiKey("openai")).toBe(false);
+  });
+});
+
 describe("buildCredentialEndpointTree", () => {
-  const session = { config: undefined };
+  const session = { config: new Config({}) };
 
   test("keyed registry endpoints only by default; oauth/local excluded", () => {
     const tree = buildCredentialEndpointTree({ session });

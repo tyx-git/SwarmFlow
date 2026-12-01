@@ -1,7 +1,5 @@
 /** 分类器与执行追踪器共用的可回滚 bash 命令解析。 */
 
-export const TRACKED_BASH_COMMANDS = new Set(["mkdir", "cp", "mv"]);
-
 export interface TrackableBashParsed {
   cmd: "mkdir" | "cp" | "mv";
   flags: string[];
@@ -39,8 +37,8 @@ export function parseTrackableBashMutation(segment: string): TrackableBashParsed
   if (inSingle || inDouble) return null;
 
   if (tokens.length < 2) return null;
-  const cmd = (tokens[0]!.split("/").pop() ?? tokens[0]!) as string;
-  if (!TRACKED_BASH_COMMANDS.has(cmd)) return null;
+  const cmd = tokens[0]!.split("/").pop() ?? tokens[0]!;
+  if (cmd !== "mkdir" && cmd !== "cp" && cmd !== "mv") return null;
 
   const flags: string[] = [];
   const args: string[] = [];
@@ -60,6 +58,6 @@ export function parseTrackableBashMutation(segment: string): TrackableBashParsed
     if (args.length !== 2) return null;
   }
 
-  return { cmd: cmd as "mkdir" | "cp" | "mv", flags, args };
+  return { cmd, flags, args };
 }
 

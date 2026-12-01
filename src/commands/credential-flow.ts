@@ -32,6 +32,22 @@ function describeCurrentKey(slot: CredentialSlot, t: UiText): string {
     : t.get(["Commands", "/provider", "credential", "currentDescription"], { keyName: slot.apiKeyName });
 }
 
+/** 读取一次密钥并写入槽位；取消返回 false。 */
+async function promptAndSaveKey(
+  slot: CredentialSlot,
+  adapter: CredentialPromptAdapter,
+  t: UiText,
+  homeDir?: string,
+): Promise<boolean> {
+  const pasted = await adapter.secret({
+    message: t.get(["Commands", "/provider", "credential", "pasteMessage"], { label: slot.label }),
+    allowEmpty: false,
+  });
+  if (pasted === undefined) return false;
+  setCredentialKey(slot, pasted, homeDir);
+  return true;
+}
+
 // ------------------------------------------------------------------
 // 交互流程
 // ------------------------------------------------------------------
@@ -80,18 +96,10 @@ async function configureNewKey(
     return { status: "skipped", apiKeyName: slot.apiKeyName };
   }
 
-  while (true) {
-    const pasted = await adapter.secret({
-      message: t.get(["Commands", "/provider", "credential", "pasteMessage"], { label: slot.label }),
-      allowEmpty: false,
-    });
-    if (pasted === undefined) {
-      return { status: "skipped", apiKeyName: slot.apiKeyName };
-    }
-    if (pasted.trim() === "") continue;
-    setCredentialKey(slot, pasted.trim(), options.homeDir);
-    return { status: "configured", source: "pasted", apiKeyName: slot.apiKeyName };
-  }
+  const saved = await promptAndSaveKey(slot, adapter, t, options.homeDir);
+  return saved
+    ? { status: "configured", source: "pasted", apiKeyName: slot.apiKeyName }
+    : { status: "skipped", apiKeyName: slot.apiKeyName };
 }
 
 /**
@@ -198,17 +206,9 @@ export async function runCredentialManageFlow(
     return { status: "removed", apiKeyName: slot.apiKeyName, label: slot.label };
   }
 
-  // set / replace → 粘贴循环
-  while (true) {
-    const pasted = await adapter.secret({
-      message: t.get(["Commands", "/provider", "credential", "pasteMessage"], { label: slot.label }),
-      allowEmpty: false,
-    });
-    if (pasted === undefined) {
-      return { status: "skipped", apiKeyName: slot.apiKeyName, label: slot.label };
-    }
-    if (pasted.trim() === "") continue;
-    setCredentialKey(slot, pasted.trim(), opts?.homeDir);
-    return { status: "configured", source: "pasted", apiKeyName: slot.apiKeyName, label: slot.label };
-  }
+  // set / replace → 粘贴一次并保存
+  const saved = await promptAndSaveKey(slot, adapter, t, opts?.homeDir);
+  return saved
+    ? { status: "configured", source: "pasted", apiKeyName: slot.apiKeyName, label: slot.label }
+    : { status: "skipped", apiKeyName: slot.apiKeyName, label: slot.label };
 }

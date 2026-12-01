@@ -20,7 +20,6 @@ export function extractAndSaveImages(
   content: string | Array<Record<string, unknown>>,
 ): string | Array<Record<string, unknown>> {
   if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return content;
 
   let hasImage = false;
   for (const block of content) {
@@ -84,9 +83,9 @@ export function resolveImageRef(
   sessionDir: string | undefined,
   refPath: string,
 ): { data: string; media_type: string } | null {
-  if (!sessionDir || typeof refPath !== "string") return null;
+  if (!sessionDir) return null;
   const parts = refPath.split(/[\\/]/);
-  if (parts.length !== 2 || parts[0] !== PERSISTED_IMAGES_DIR || !parts[1] || parts[1] === "." || parts[1] === "..") {
+  if (parts.length !== 2 || parts[0] !== PERSISTED_IMAGES_DIR || !parts[1]) {
     return null;
   }
   const imagesDir = join(sessionDir, PERSISTED_IMAGES_DIR);
@@ -99,15 +98,17 @@ export function resolveImageRef(
       expectFile: true,
       accessKind: "read",
     });
-    const data = readFileSync(checked.safePath!);
-    const ext = parts[1].split(".").pop() || "png";
+    const data = readFileSync(checked.resolvedPath);
+    const ext = parts[1].split(".").pop();
     const mediaTypeMap: Record<string, string> = {
       png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
       gif: "image/gif", webp: "image/webp", bmp: "image/bmp",
     };
+    const mediaType = ext ? mediaTypeMap[ext] : undefined;
+    if (!mediaType) return null;
     return {
       data: data.toString("base64"),
-      media_type: mediaTypeMap[ext] || "image/png",
+      media_type: mediaType,
     };
   } catch {
     return null;
