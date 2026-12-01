@@ -61,3 +61,36 @@ export const BASH_SPILL_KEEP_LAST = 32;
 
 // 后台交接失败时的兜底信号：必须杀掉进程，避免留下无人跟踪的孤儿进程。
 export const BASH_TIMEOUT_KILL_SIGNAL: NodeJS.Signals = "SIGKILL";
+
+// search_context工具限制
+export const DEFAULT_LIMIT = 10;
+export const MAX_LIMIT = 50;
+
+// ------------------------------------------------------------------
+// context 压缩阈值
+// 单值来源：compact/threshold.ts 只负责组装成 CompactThresholds 对象。
+// ------------------------------------------------------------------
+
+// 上下文超过预算的 80% 时触发自动压缩（before_turn / mid_turn）。
+export const COMPACT_TRIGGER_PCT = 0.8;
+
+// 压缩后至少保留预算的 40% 给后续工作，否则拒绝提交。
+export const COMPACT_WORKSPACE_FLOOR_PCT = 0.4;
+
+// 单个 turn 自动压缩次数上限，防止压缩死循环。
+export const COMPACT_MAX_AUTO_PER_TURN = 3;
+
+// 摘要阶段最多轮数（多轮 compact 的总预算）。
+export const COMPACT_MAX_PHASE_ROUNDS = 10;
+
+// 单条摘要硬上限（字符）；超过时拆成多条 summary，不截断正文。
+export const COMPACT_MAX_SUMMARY_CHARS = 20_000;
+
+// continuation 校验：长度与内容边界。
+export const COMPACT_MIN_CONTINUATION_CHARS = 200;
+export const COMPACT_MAX_CONTINUATION_CHARS = 16_000;
+
+// compact 阶段允许回放的 verbatim 上限（字符）。
+export const COMPACT_VERBATIM_USER_CHARS = 4_000;
+export const COMPACT_VERBATIM_ASSISTANT_CHARS = 4_000;
+export const COMPACT_VERBATIM_TOOL_CHARS = 2_000;

@@ -24,7 +24,7 @@ import {
   READ_MAX_LINE_CHARS,
 } from "../env.js";
 import { appError, err, ok, type AppError } from "../error/base.js";
-import type { ToolContext, ToolOutcome } from "./share/base.js";
+import type { ToolContext, ToolOutcome } from "./share/types.js";
 import { addLineNumbers } from "./share/linenum.js";
 import { truncateLine } from "./share/outlimit.js";
 import { resolveToolPath, toDisplayPath } from "./share/scoping.js";

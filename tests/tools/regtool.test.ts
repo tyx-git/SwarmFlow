@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import { BASH_TOOL } from "../../src/tools/bash.js";
-import { EDIT_TOOL, READ_FILE_TOOL, TOOL_DEFINITIONS } from "../../src/tools/regtool.js";
+import {
+  EDIT_TOOL,
+  READ_FILE_TOOL,
+  SEARCH_CONTEXT_TOOL,
+  TOOL_DEFINITIONS,
+} from "../../src/tools/regtool.js";
 
 describe("tool registry", () => {
   it("registers every tool in a stable order", () => {
-    expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual(["read_file", "edit", "bash"]);
+    expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual([
+      "read_file",
+      "edit",
+      "bash",
+      "search_context",
+    ]);
   });
 
   it("gives every tool a description, an object schema and an executor", () => {
@@ -50,5 +60,18 @@ describe("tool registry", () => {
     });
     expect(BASH_TOOL.description).toContain("600 seconds");
     expect(typeof BASH_TOOL.execute).toBe("function");
+  });
+
+  it("describes search_context by usage and bounds the limit", () => {
+    expect(SEARCH_CONTEXT_TOOL.description).toContain("compressed context");
+    expect(SEARCH_CONTEXT_TOOL.description.toLowerCase()).not.toContain("codex");
+    expect(SEARCH_CONTEXT_TOOL.inputSchema).toMatchObject({
+      type: "object",
+      additionalProperties: false,
+      required: ["query"],
+    });
+    const properties = SEARCH_CONTEXT_TOOL.inputSchema["properties"] as Record<string, unknown>;
+    expect(properties["limit"]).toMatchObject({ type: "integer", minimum: 1, maximum: 50 });
+    expect(typeof SEARCH_CONTEXT_TOOL.execute).toBe("function");
   });
 });

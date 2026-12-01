@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { executeBash, type BashInput } from "../../src/tools/bash.js";
-import type { ToolOutcome } from "../../src/tools/share/base.js";
+import type { ToolOutcome } from "../../src/tools/share/types.js";
 
 const roots: string[] = [];
 

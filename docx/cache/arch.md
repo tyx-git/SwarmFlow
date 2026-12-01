@@ -24,3 +24,5 @@
 ⑥ 发送 + 记账
    activation.ts:317-361 onTokenUpdate → token_update 条目（cacheRead/cacheCreation/cacheSupported）
    usage-accounting.ts:75-112 aggregateTokenUsage
+
+> 本文件记录参考实现现状；重构目标设计见 docx/context/README.md（数据模型 / 投影 / 压缩 / API）。

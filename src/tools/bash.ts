@@ -41,7 +41,7 @@ import type {
   ToolDefinition,
   ToolOutcome,
   ToolResult,
-} from "./share/base.js";
+} from "./share/types.js";
 import { truncateMiddle } from "./share/outlimit.js";
 
 export interface BashInput {

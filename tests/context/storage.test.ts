@@ -1,0 +1,149 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { createAssistantText, createUserMessage } from "../../src/context/entry/factories.js";
+import type { LogEntry } from "../../src/context/entry/types.js";
+import { JsonlContextStore } from "../../src/context/storage/jsonl.js";
+import type {
+  CheckpointRecord,
+  JsonlRecord,
+  MetaCounters,
+} from "../../src/context/storage/types.js";
+
+const dirs: string[] = [];
+
+function tempDir(): string {
+  const dir = join(".tmp", "tests", "context", randomUUID());
+  dirs.push(dir);
+  return dir;
+}
+
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+function upsert(seq: number, entry: LogEntry): JsonlRecord {
+  return { v: 1, seq, op: "upsert", ts: entry.timestamp, entry };
+}
+
+const checkpoint: CheckpointRecord = {
+  checkpointId: "cp-001",
+  archiveFile: "cp-001.jsonl",
+  archiveIndexFile: "cp-001.meta.json",
+  compactIndex: 1,
+  scenario: "auto",
+  markerId: "cm-001",
+  contextId: "§ab12§",
+};
+
+describe("JsonlContextStore", () => {
+  it("追加后按 seq 顺序重放条目", async () => {
+    const store = new JsonlContextStore(tempDir());
+    const user = createUserMessage("user-001", 1, "hello");
+    const assistant = createAssistantText("asst-001", 1, 1, "hi");
+    await store.append([upsert(1, user), upsert(2, assistant)]);
+
+    const ids: string[] = [];
+    for await (const entry of store.readAll()) ids.push(entry.id);
+    expect(ids).toEqual(["user-001", "asst-001"]);
+  });
+
+  it("重放 patch 与 truncate", async () => {
+    const store = new JsonlContextStore(tempDir());
+    const user = createUserMessage("user-001", 1, "hello");
+    const assistant = createAssistantText("asst-001", 1, 1, "hi");
+    await store.append([
+      upsert(1, user),
+      upsert(2, assistant),
+      { v: 1, seq: 3, op: "patch", ids: ["asst-001"], flags: { archived: true } },
+      { v: 1, seq: 4, op: "truncate", fromEntryId: "user-001" },
+    ]);
+
+    const entries: LogEntry[] = [];
+    for await (const entry of store.readAll()) entries.push(entry);
+    expect(entries.map((entry) => entry.id)).toEqual(["user-001"]);
+  });
+
+  it("checkpoint 必须是最后一条，且一次最多一个", async () => {
+    const store = new JsonlContextStore(tempDir());
+    const user = createUserMessage("user-001", 1, "hello");
+
+    await expect(
+      store.append([{ v: 1, seq: 1, op: "checkpoint", checkpoint }, upsert(2, user)]),
+    ).rejects.toThrow(/checkpoint/i);
+
+    await expect(
+      store.append([
+        { v: 1, seq: 1, op: "checkpoint", checkpoint },
+        { v: 1, seq: 2, op: "checkpoint", checkpoint: { ...checkpoint, checkpointId: "cp-002" } },
+      ]),
+    ).rejects.toThrow(/checkpoint/i);
+  });
+
+  it("坏 JSON 在中间行抛 E_CONTEXT_LOG_CORRUPT，末尾截断行容忍", async () => {
+    const dir = tempDir();
+    await mkdir(dir, { recursive: true });
+    const store = new JsonlContextStore(dir);
+    const user = createUserMessage("user-001", 1, "hello");
+    const valid = JSON.stringify(upsert(1, user));
+
+    await writeFile(join(dir, "log.jsonl"), `${valid}\nnot-json\n${valid}\n`, "utf8");
+    await expect((async () => {
+      for await (const _entry of store.readAll()) {
+        // 消费完整个流
+      }
+    })()).rejects.toMatchObject({ code: "E_CONTEXT_LOG_CORRUPT" });
+
+    await writeFile(join(dir, "log.jsonl"), `${valid}\n{"v":1,`, "utf8");
+    const ids: string[] = [];
+    for await (const entry of store.readAll()) ids.push(entry.id);
+    expect(ids).toEqual(["user-001"]);
+  });
+
+  it("目录不存在时返回空流", async () => {
+    const store = new JsonlContextStore(tempDir());
+    let count = 0;
+    for await (const _entry of store.readAll()) count += 1;
+    expect(count).toBe(0);
+  });
+
+  it("writeArchive 写归档与索引；readCheckpoints 返回提交记录", async () => {
+    const dir = tempDir();
+    const store = new JsonlContextStore(dir);
+    const user = createUserMessage("user-001", 1, "hello");
+    await store.append([upsert(1, user), { v: 1, seq: 2, op: "checkpoint", checkpoint }]);
+
+    expect(await store.readCheckpoints()).toEqual([checkpoint]);
+
+    const result = await store.writeArchive("cp-001", [user]);
+    expect(result.recordCount).toBe(1);
+
+    const archive = await readFile(join(dir, "archive", "cp-001.jsonl"), "utf8");
+    expect(archive.trim().split("\n")).toHaveLength(1);
+    const index = JSON.parse(await readFile(join(dir, "archive", "cp-001.meta.json"), "utf8")) as {
+      recordCount: number;
+    };
+    expect(index.recordCount).toBe(1);
+  });
+
+  it("meta 缺失返回 null，写入后可读回", async () => {
+    const store = new JsonlContextStore(tempDir());
+    expect(await store.readMeta()).toBeNull();
+
+    const meta: MetaCounters = {
+      version: 1,
+      sessionId: "session-1",
+      lastSeq: 2,
+      lastCheckpointId: "cp-001",
+      counters: { entry: { user: 1 }, ref: 1 },
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    await store.writeMeta(meta);
+    expect(await store.readMeta()).toEqual(meta);
+  });
+});

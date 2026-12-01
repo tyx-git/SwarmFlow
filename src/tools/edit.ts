@@ -19,7 +19,7 @@ import { basename, dirname, join } from "node:path";
 
 import { FILE_CONTENT_MAX_BYTES } from "../env.js";
 import { appError, err, ok, type AppError } from "../error/base.js";
-import type { ToolContext, ToolOutcome } from "./share/base.js";
+import type { ToolContext, ToolOutcome } from "./share/types.js";
 import { resolveToolPath, toDisplayPath } from "./share/scoping.js";
 import {
   ApplyPatchFailure,

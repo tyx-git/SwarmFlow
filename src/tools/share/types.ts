@@ -3,6 +3,7 @@
 // 模型可见的 "ERROR: ..." 文本由未来 dispatcher 统一渲染。
 
 import type { AppError, Result } from "../../error/base.js";
+import type { SearchProvider } from "../../context/search.js";
 
 // 工具返回给模型的内容块；图片块由 provider 适配器映射成各自的原生格式。
 export type ToolContentBlock =
@@ -26,6 +27,9 @@ export interface ToolContext {
   // 零参数工具的外部输入：edit 的补丁正文（运行时从 assistant 消息的
   // "*** Begin Patch" … "*** End Patch" 之间抽取，不经过 JSON 参数）。
   patchText?: string;
+  // 压缩历史的检索入口；上下文存储落地后由 session 注入，未注入时
+  // search_context 返回 SEARCH_CONTEXT_UNAVAILABLE。
+  searchContext?: SearchProvider;
 }
 
 export interface ToolDefinition<I> {

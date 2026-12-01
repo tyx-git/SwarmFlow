@@ -17,6 +17,7 @@
         │
         └─ Session.applySettings()
               thinking_level / context_budget_percent / disabled_skills / permission_mode
+              （context_budget_percent 语义见 docx/context/compaction.md §1）
 
   new Config(inputs)
         │  _rawModels["provider:model"]

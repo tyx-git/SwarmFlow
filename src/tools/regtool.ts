@@ -5,7 +5,11 @@ import { READ_MAX_LINES } from "../env.js";
 import { BASH_TOOL } from "./bash.js";
 import { executeEdit, type EditInput } from "./edit.js";
 import { executeReadFile, type ReadFileInput } from "./read_file.js";
-import type { ToolDefinition } from "./share/base.js";
+import {
+  executeSearchContext,
+  type SearchContextInput,
+} from "./search_context.js";
+import type { ToolDefinition } from "./share/types.js";
 
 export const READ_FILE_TOOL: ToolDefinition<ReadFileInput> = {
   name: "read_file",
@@ -79,4 +83,36 @@ export const EDIT_TOOL: ToolDefinition<EditInput> = {
   execute: executeEdit,
 };
 
-export const TOOL_DEFINITIONS = [READ_FILE_TOOL, EDIT_TOOL, BASH_TOOL] as const;
+export const SEARCH_CONTEXT_TOOL: ToolDefinition<SearchContextInput> = {
+  name: "search_context",
+  description:
+    "Search this session's compressed context history (compression summaries and archived conversation " +
+    "entries) for a keyword or phrase. Use it when a detail may have been folded away by context " +
+    "compression; it does not search the currently visible conversation. Returns ranked excerpts with " +
+    "block ids, turns and archive paths.",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["query"],
+    properties: {
+      query: {
+        type: "string",
+        description: "Keyword or phrase to search for.",
+      },
+      limit: {
+        type: "integer",
+        minimum: 1,
+        maximum: 50,
+        description: "Maximum number of matches (default 10).",
+      },
+    },
+  },
+  execute: executeSearchContext,
+};
+
+export const TOOL_DEFINITIONS = [
+  READ_FILE_TOOL,
+  EDIT_TOOL,
+  BASH_TOOL,
+  SEARCH_CONTEXT_TOOL,
+] as const;

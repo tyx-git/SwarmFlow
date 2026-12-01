@@ -155,3 +155,42 @@ describe("repairAutolinkPath — 退化 markdown 自动链接", () => {
     }
   });
 });
+
+describe("repair — 回退与边界补充", () => {
+  it("畸形 JSON 数组回退为裸字符串包装", () => {
+    expect(repairToStringArray('["a",]')).toEqual({
+      value: ['["a",]'],
+      kind: "bare_string_to_array",
+    });
+  });
+
+  it("非数组 JSON 文本按裸字符串包装", () => {
+    expect(repairToStringArray('{"a":"b"}')).toEqual({
+      value: ['{"a":"b"}'],
+      kind: "bare_string_to_array",
+    });
+  });
+
+  it("undefined 与嵌套对象值返回 null", () => {
+    expect(repairToStringArray(undefined)).toBeNull();
+    expect(repairToStringArray({ a: { b: "x" } })).toBeNull();
+  });
+
+  it("带外层空白的 autolink 解包后不含空白", () => {
+    expect(repairAutolinkPath(" [a.txt](http://a.txt) ")).toEqual({
+      value: "a.txt",
+      repaired: true,
+    });
+  });
+
+  it("coerceStringArray 上报完整 tool/key/kind", () => {
+    const seen: Array<{ tool: string; key: string; kind: ArgRepairKind }> = [];
+    setArgRepairSink((info) => seen.push(info));
+    try {
+      expect(coerceStringArray("kill_shell", "ids", "s1")).toEqual(["s1"]);
+      expect(seen).toEqual([{ tool: "kill_shell", key: "ids", kind: "bare_string_to_array" }]);
+    } finally {
+      setArgRepairSink(null);
+    }
+  });
+});

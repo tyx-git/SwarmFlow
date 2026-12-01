@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { FILE_CONTENT_MAX_BYTES } from "../../src/env.js";
 import type { AppError } from "../../src/error/base.js";
-import type { ToolOutcome, ToolResult } from "../../src/tools/share/base.js";
+import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 import { executeEdit } from "../../src/tools/edit.js";
 import { EDIT_TOOL } from "../../src/tools/regtool.js";
 
@@ -313,5 +313,157 @@ describe("executeEdit", () => {
 
     expect(readFileSync(join(root, "sub", "dir", "c.txt"), "utf8")).toBe("x\n");
     expect(textOf(result)).toBe("Success. Updated the following files:\nA sub\\dir\\c.txt");
+  });
+});
+
+describe("edit: patch format variants", () => {
+  it("rejects a patch missing the end marker", async () => {
+    const root = createWorkspace();
+    const error = expectErr(
+      await executeEdit({}, withPatch(root, "*** Begin Patch\n*** Add File: a.txt\n+x")),
+    );
+    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.message).toContain("last line");
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  it("rejects a patch missing the begin marker", async () => {
+    const root = createWorkspace();
+    const error = expectErr(
+      await executeEdit({}, withPatch(root, "*** Add File: a.txt\n+x\n*** End Patch")),
+    );
+    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.message).toContain("first line");
+  });
+
+  it("rejects text outside the patch markers", async () => {
+    const root = createWorkspace();
+    const before = expectErr(
+      await executeEdit({}, withPatch(root, `junk\n${patch("*** Add File: a.txt", "+x")}`)),
+    );
+    expect(before.code).toBe("EDIT_PARSE_ERROR");
+    expect(before.message).toContain("first line");
+
+    const after = expectErr(
+      await executeEdit({}, withPatch(root, `${patch("*** Add File: b.txt", "+x")}\njunk`)),
+    );
+    expect(after.code).toBe("EDIT_PARSE_ERROR");
+    expect(after.message).toContain("last line");
+  });
+
+  it("rejects an unknown hunk marker with its line number", async () => {
+    const root = createWorkspace();
+    const error = expectErr(
+      await executeEdit({}, withPatch(root, patch("*** Rename File: a.txt"))),
+    );
+    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.message).toContain("not a valid hunk header");
+    expect(error.message).toContain("line 2");
+  });
+
+  it("rejects an Add header without a path", async () => {
+    const root = createWorkspace();
+    const error = expectErr(await executeEdit({}, withPatch(root, patch("*** Add File:", "+x"))));
+    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.message).toContain("not a valid hunk header");
+  });
+
+  it("reports a patch that contains no file operations", async () => {
+    const root = createWorkspace();
+    const error = expectErr(await executeEdit({}, withPatch(root, patch())));
+    expect(error.code).toBe("EDIT_APPLY_FAILED");
+    expect(error.message).toContain("No files were modified.");
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  it("rejects JSON text in the patch body", async () => {
+    const root = createWorkspace();
+    const error = expectErr(
+      await executeEdit({}, withPatch(root, '{"patch":"*** Begin Patch\\n*** End Patch"}')),
+    );
+    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.message).toContain("first line");
+  });
+
+  it("accepts CRLF patch text and writes LF content", async () => {
+    const root = createWorkspace();
+    const crlf = patch("*** Add File: crlf.txt", "+x").replace(/\n/g, "\r\n");
+    const result = expectOk(await executeEdit({}, withPatch(root, crlf)));
+
+    expect(readFileSync(join(root, "crlf.txt"), "utf8")).toBe("x\n");
+    expect(textOf(result)).toBe("Success. Updated the following files:\nA crlf.txt");
+  });
+});
+
+describe("edit: path and apply variants", () => {
+  it("fails preflight when deleting a missing file", async () => {
+    const root = createWorkspace();
+    const error = expectErr(
+      await executeEdit({}, withPatch(root, patch("*** Delete File: nope.txt"))),
+    );
+    expect(error.code).toBe("EDIT_PATH_INVALID");
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  it("rejects Add over an existing binary file", async () => {
+    const root = createWorkspace();
+    writeFileSync(join(root, "bin.dat"), Buffer.from([0, 1, 2, 3]));
+    const error = expectErr(
+      await executeEdit({}, withPatch(root, patch("*** Add File: bin.dat", "+x"))),
+    );
+    expect(error.code).toBe("EDIT_BINARY_FILE");
+    expect(readFileSync(join(root, "bin.dat"))).toEqual(Buffer.from([0, 1, 2, 3]));
+  });
+
+  it("keeps earlier file changes and reports them when a later file fails", async () => {
+    const root = createWorkspace();
+    writeFileSync(join(root, "a.txt"), "a\nb\n");
+    writeFileSync(join(root, "c.txt"), "x\n");
+
+    const error = expectErr(
+      await executeEdit(
+        {},
+        withPatch(
+          root,
+          patch("*** Update File: a.txt", "@@", "-a", "+A", "*** Update File: c.txt", "@@", "-nope", "+C"),
+        ),
+      ),
+    );
+
+    expect(error.code).toBe("EDIT_APPLY_FAILED");
+    expect(error.message).toContain("Applied before the failure:");
+    expect(error.message).toContain("M a.txt");
+    expect(readFileSync(join(root, "a.txt"), "utf8")).toBe("A\nb\n");
+    expect(readFileSync(join(root, "c.txt"), "utf8")).toBe("x\n");
+  });
+
+  it("overwrites an existing Move destination and reports the destination", async () => {
+    const root = createWorkspace();
+    writeFileSync(join(root, "a.txt"), "old\n");
+    writeFileSync(join(root, "b.txt"), "existing\n");
+
+    const result = expectOk(
+      await executeEdit(
+        {},
+        withPatch(root, patch("*** Update File: a.txt", "*** Move to: b.txt", "@@", "-old", "+new")),
+      ),
+    );
+
+    expect(readFileSync(join(root, "b.txt"), "utf8")).toBe("new\n");
+    expect(existsSync(join(root, "a.txt"))).toBe(false);
+    expect(textOf(result)).toBe("Success. Updated the following files:\nM b.txt");
+    expect(result.meta?.patchFiles).toEqual([{ kind: "M", path: "b.txt", from: "a.txt" }]);
+  });
+
+  it("detects duplicate paths after lexical normalization", async () => {
+    const root = createWorkspace();
+    const error = expectErr(
+      await executeEdit(
+        {},
+        withPatch(root, patch("*** Add File: a.txt", "+x", "*** Update File: sub/../a.txt", "@@", "-x", "+y")),
+      ),
+    );
+    expect(error.code).toBe("EDIT_DUPLICATE_PATH");
+    expect(readdirSync(root)).toEqual([]);
   });
 });

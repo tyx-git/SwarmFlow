@@ -14,7 +14,7 @@ import {
   executeReadFile,
   type ReadFileInput,
 } from "../../src/tools/read_file.js";
-import type { ToolOutcome } from "../../src/tools/share/base.js";
+import type { ToolOutcome } from "../../src/tools/share/types.js";
 
 const BASE_DIR = join(process.cwd(), ".tmp", "tests", "read-file");
 const createdDirs: string[] = [];
@@ -415,5 +415,162 @@ describe("read_file: tool definition", () => {
       "max_line_chars",
       "tail_lines",
     ]);
+  });
+});
+
+describe("read_file: malformed model arguments", () => {
+  it("rejects non-string paths with the field name", async () => {
+    for (const path of [123, null, true, [], {}]) {
+      const error = errorOf(
+        await executeReadFile({ path } as unknown as ReadFileInput, { workspaceRoot: "." }),
+      );
+      expect(error.code).toBe("READ_FILE_INVALID_ARGUMENT");
+      expect(error.message).toContain("path");
+    }
+  });
+
+  it("rejects invalid numeric fields with their names", async () => {
+    const dir = await makeDir();
+    const filePath = await makeFile(dir, "ok.txt", "x\n");
+    const base = { path: filePath };
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [{ ...base, start_line: 0 }, "start_line"],
+      [{ ...base, start_line: -1 }, "start_line"],
+      [{ ...base, start_line: 1.5 }, "start_line"],
+      [{ ...base, start_line: Number.NaN }, "start_line"],
+      [{ ...base, start_line: Number.POSITIVE_INFINITY }, "start_line"],
+      [{ ...base, start_line: "2" }, "start_line"],
+      [{ ...base, end_line: 0 }, "end_line"],
+      [{ ...base, end_line: -2 }, "end_line"],
+      [{ ...base, end_line: "3" }, "end_line"],
+      [{ ...base, limit: 0 }, "limit"],
+      [{ ...base, limit: -1 }, "limit"],
+      [{ ...base, limit: 1.5 }, "limit"],
+      [{ ...base, tail_lines: 0 }, "tail_lines"],
+      [{ ...base, max_line_chars: 0 }, "max_line_chars"],
+      [{ ...base, max_line_chars: 1.5 }, "max_line_chars"],
+    ];
+
+    for (const [input, field] of cases) {
+      const error = errorOf(
+        await executeReadFile(input as unknown as ReadFileInput, { workspaceRoot: dir }),
+      );
+      expect(error.code).toBe("READ_FILE_INVALID_ARGUMENT");
+      expect(error.message).toContain(field);
+    }
+  });
+
+  it("treats explicit null optional fields as omitted", async () => {
+    const dir = await makeDir();
+    const filePath = await makeFile(dir, "ok.txt", "a\nb\n");
+    const text = textOf(
+      await executeReadFile(
+        {
+          path: filePath,
+          start_line: null,
+          end_line: null,
+          limit: null,
+          tail_lines: null,
+          max_line_chars: null,
+        } as unknown as ReadFileInput,
+        { workspaceRoot: dir },
+      ),
+    );
+    expect(text).toContain("Lines 1-2 of 2");
+  });
+
+  it("rejects unknown keys with the key name", async () => {
+    const dir = await makeDir();
+    const filePath = await makeFile(dir, "ok.txt", "x\n");
+    const error = errorOf(
+      await executeReadFile(
+        { path: filePath, cwd: dir } as unknown as ReadFileInput,
+        { workspaceRoot: dir },
+      ),
+    );
+    expect(error.code).toBe("READ_FILE_INVALID_ARGUMENT");
+    expect(error.message).toContain("cwd");
+  });
+
+  it("does not apply string-array repair to a path today", async () => {
+    const dir = await makeDir();
+    await makeFile(dir, "ok.txt", "x\n");
+    const error = errorOf(
+      await executeReadFile({ path: '["ok.txt"]' }, { workspaceRoot: dir }),
+    );
+    expect(error.code).toBe("READ_FILE_NOT_FOUND");
+  });
+
+  it("clamps max_line_chars below the floor instead of failing", async () => {
+    const dir = await makeDir();
+    const filePath = await makeFile(dir, "long.txt", "x".repeat(120));
+    const text = textOf(
+      await executeReadFile({ path: filePath, max_line_chars: 1 }, { workspaceRoot: dir }),
+    );
+    expect(text).toContain("—(line truncated at 80 chars)");
+  });
+
+  it("accepts tail_lines above the schema maximum at runtime", async () => {
+    const dir = await makeDir();
+    const filePath = await makeFile(dir, "three.txt", "a\nb\nc\n");
+    const text = textOf(
+      await executeReadFile({ path: filePath, tail_lines: 2001 }, { workspaceRoot: dir }),
+    );
+    expect(text).toContain("Lines 1-3 of 3");
+  });
+});
+
+describe("read_file: content edge cases", () => {
+  it("preserves a UTF-8 BOM on the first line", async () => {
+    const dir = await makeDir();
+    const filePath = await makeFile(dir, "bom.txt", "\uFEFFfirst\nsecond\n");
+    const text = textOf(await executeReadFile({ path: filePath }, { workspaceRoot: dir }));
+    expect(text).toContain("1| \uFEFFfirst");
+  });
+
+  it("reads a file without a trailing newline without adding a line", async () => {
+    const dir = await makeDir();
+    const filePath = await makeFile(dir, "noeol.txt", "a\nb");
+    const text = textOf(await executeReadFile({ path: filePath }, { workspaceRoot: dir }));
+    expect(text).toContain("Lines 1-2 of 2");
+    expect(text).toContain("2| b");
+  });
+
+  it("does not add a phantom line for a trailing newline", async () => {
+    const dir = await makeDir();
+    const filePath = await makeFile(dir, "eol.txt", "a\n");
+    const text = textOf(await executeReadFile({ path: filePath }, { workspaceRoot: dir }));
+    expect(text).toContain("Lines 1-1 of 1");
+  });
+
+  it("handles start_line at EOF, end_line=-1 with limit, and an oversized tail", async () => {
+    const dir = await makeDir();
+    const filePath = await makeFile(dir, "three.txt", "a\nb\nc\n");
+
+    const atEnd = textOf(
+      await executeReadFile({ path: filePath, start_line: 3 }, { workspaceRoot: dir }),
+    );
+    expect(atEnd).toContain("Lines 3-3 of 3");
+    expect(atEnd).toContain("3| c");
+
+    const toEof = textOf(
+      await executeReadFile({ path: filePath, end_line: -1, limit: 1 }, { workspaceRoot: dir }),
+    );
+    expect(toEof).toContain("Lines 1-3 of 3");
+
+    const tail = textOf(
+      await executeReadFile({ path: filePath, tail_lines: 100 }, { workspaceRoot: dir }),
+    );
+    expect(tail).toContain("Lines 1-3 of 3");
+  });
+
+  it("returns READ_FILE_WINDOW_INVALID when start_line exceeds the file", async () => {
+    const dir = await makeDir();
+    const filePath = await makeFile(dir, "three.txt", "a\nb\nc\n");
+    const error = errorOf(
+      await executeReadFile({ path: filePath, start_line: 10 }, { workspaceRoot: dir }),
+    );
+    expect(error.code).toBe("READ_FILE_WINDOW_INVALID");
+    expect(error.message).toContain("exceeds total lines");
   });
 });
