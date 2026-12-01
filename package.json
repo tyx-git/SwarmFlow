@@ -29,7 +29,7 @@
   ],
   "scripts": {
     "build": "node node_modules/typescript/bin/tsc -p tsconfig.build.json && node scripts/copy.mjs",
-    "build:exe": "node scripts/build-sea-exe.mjs",
+    "build:exe": "node scripts/sea.mjs",
     "check:modules": "node scripts/check-module-graph.mjs",
     "dev": "node --import tsx external/opentui/main.tsx",
     "dev:cli": "node --import tsx src/cli.ts",
