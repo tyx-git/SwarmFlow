@@ -21,7 +21,7 @@ import { FILE_CONTENT_MAX_BYTES } from "../../src/env.js";
 import type { AppError } from "../../src/error/base.js";
 import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 import { executeEdit } from "../../src/tools/edit.js";
-import { EDIT_TOOL } from "../../src/tools/regtool.js";
+import { EDIT_TOOL } from "../../src/tools/regtools.js";
 
 const roots: string[] = [];
 

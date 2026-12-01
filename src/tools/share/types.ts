@@ -1,9 +1,10 @@
 // 工具的公共契约：统一的成功结果、上下文与执行返回值。
 // 错误沿用 src/error 的 Result/AppError（错误作为值返回），
-// 模型可见的 "ERROR: ..." 文本由未来 dispatcher 统一渲染。
+// 模型可见的 "ERROR: ..." 文本由 tooldispatch 统一渲染。
 
 import type { AppError, Result } from "../../error/base.js";
 import type { SearchProvider } from "../../context/search.js";
+import type { PermissionMode } from "../../env.js";
 
 // 工具返回给模型的内容块；图片块由 provider 适配器映射成各自的原生格式。
 export type ToolContentBlock =
@@ -36,5 +37,7 @@ export interface ToolDefinition<I> {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  // 执行该工具所需的最低权限；tooldispatch 用它与会话模式比较。
+  permission: PermissionMode;
   execute(input: I, ctx: ToolContext): Promise<ToolOutcome>;
 }

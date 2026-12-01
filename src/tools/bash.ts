@@ -27,6 +27,7 @@ import {
   BASH_SEED_OUTPUT_CHARS,
   BASH_SPILL_KEEP_LAST,
   BASH_TIMEOUT_KILL_SIGNAL,
+  PermissionMode,
 } from "../env.js";
 import { appError, err, ok } from "../error/base.js";
 import {
@@ -368,6 +369,7 @@ export async function executeBash(
 
 export const BASH_TOOL: ToolDefinition<BashInput> = {
   name: "bash",
+  permission: PermissionMode.Reversible,
   description:
     "Run a shell command in the workspace root and return its stdout, stderr and exit code. " +
     "Commands run through the detected shell (Git Bash when available on Windows, otherwise " +

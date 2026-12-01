@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { PermissionMode } from "../../src/env.js";
 import { BASH_TOOL } from "../../src/tools/bash.js";
 import {
   EDIT_TOOL,
   READ_FILE_TOOL,
   SEARCH_CONTEXT_TOOL,
   TOOL_DEFINITIONS,
-} from "../../src/tools/regtool.js";
+} from "../../src/tools/regtools.js";
 
 describe("tool registry", () => {
   it("registers every tool in a stable order", () => {
@@ -16,6 +17,13 @@ describe("tool registry", () => {
       "bash",
       "search_context",
     ]);
+  });
+
+  it("declares the minimum permission for each tool", () => {
+    expect(READ_FILE_TOOL.permission).toBe(PermissionMode.ReadOnly);
+    expect(SEARCH_CONTEXT_TOOL.permission).toBe(PermissionMode.ReadOnly);
+    expect(EDIT_TOOL.permission).toBe(PermissionMode.Reversible);
+    expect(BASH_TOOL.permission).toBe(PermissionMode.Reversible);
   });
 
   it("gives every tool a description, an object schema and an executor", () => {

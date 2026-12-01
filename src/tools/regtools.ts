@@ -1,7 +1,7 @@
 // 模型可调用工具的注册表：这里只放 ToolDefinition（名称、描述、schema、执行器引用），
 // 执行逻辑留在各自模块，便于一处查看"有哪些工具、对模型怎么描述"。
 
-import { READ_MAX_LINES } from "../env.js";
+import { PermissionMode, READ_MAX_LINES } from "../env.js";
 import { BASH_TOOL } from "./bash.js";
 import { executeEdit, type EditInput } from "./edit.js";
 import { executeReadFile, type ReadFileInput } from "./read_file.js";
@@ -13,6 +13,7 @@ import type { ToolDefinition } from "./share/types.js";
 
 export const READ_FILE_TOOL: ToolDefinition<ReadFileInput> = {
   name: "read_file",
+  permission: PermissionMode.ReadOnly,
   description:
     "Read a text file by line window (max 50 MB). Each call returns at most 2000 lines and " +
     "160,000 characters; lines longer than 5000 chars are truncated unless max_line_chars is " +
@@ -59,6 +60,7 @@ export const READ_FILE_TOOL: ToolDefinition<ReadFileInput> = {
 
 export const EDIT_TOOL: ToolDefinition<EditInput> = {
   name: "edit",
+  permission: PermissionMode.Reversible,
   description:
     "Apply a file patch. Call this tool with no arguments and put the raw patch text in the same " +
     "assistant message between '*** Begin Patch' and '*** End Patch'; never put it in JSON arguments.\n\n" +
@@ -85,6 +87,7 @@ export const EDIT_TOOL: ToolDefinition<EditInput> = {
 
 export const SEARCH_CONTEXT_TOOL: ToolDefinition<SearchContextInput> = {
   name: "search_context",
+  permission: PermissionMode.ReadOnly,
   description:
     "Search this session's compressed context history (compression summaries and archived conversation " +
     "entries) for a keyword or phrase. Use it when a detail may have been folded away by context " +

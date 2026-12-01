@@ -9,7 +9,7 @@ import {
   READ_MAX_CHARS,
   READ_MAX_IMAGE_SIZE,
 } from "../../src/env.js";
-import { READ_FILE_TOOL } from "../../src/tools/regtool.js";
+import { READ_FILE_TOOL } from "../../src/tools/regtools.js";
 import {
   executeReadFile,
   type ReadFileInput,

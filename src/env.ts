@@ -94,3 +94,27 @@ export const COMPACT_MAX_CONTINUATION_CHARS = 16_000;
 export const COMPACT_VERBATIM_USER_CHARS = 4_000;
 export const COMPACT_VERBATIM_ASSISTANT_CHARS = 4_000;
 export const COMPACT_VERBATIM_TOOL_CHARS = 2_000;
+
+// ------------------------------------------------------------------
+// data 层结果与工具权限
+// ------------------------------------------------------------------
+
+// data 层结果的模块标签：JSON 结果里的 code 字段标识产出模块。
+// 目前只有工具模块；后续 storage/session/hook 等按模块追加。
+export enum DataCode {
+  Tools = "Tools",
+}
+
+// 工具权限模式：只读 / 自动审批可逆操作 / 完全权限。
+export enum PermissionMode {
+  ReadOnly = "read_only",
+  Reversible = "reversible",
+  Yolo = "yolo",
+}
+
+// 权限比较顺序：数值越大权限越高，用于判断会话模式能否执行某工具。
+export const PERMISSION_MODE_ORDER: Record<PermissionMode, number> = {
+  [PermissionMode.ReadOnly]: 0,
+  [PermissionMode.Reversible]: 1,
+  [PermissionMode.Yolo]: 2,
+};
