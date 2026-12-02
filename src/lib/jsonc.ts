@@ -1,5 +1,5 @@
 import { parse, printParseErrorCode, type ParseError } from "jsonc-parser";
-import { appError, err, ok, type AppError, type Result } from "../error/base.js";
+import { appError, err, ok, type ToolsResult } from "../error/base.js";
 
 const UTF8_BOM = "\uFEFF";
 
@@ -18,7 +18,7 @@ function toLineColumn(text: string, offset: number): { line: number; column: num
 }
 
 // 解析 JSONC（允许注释与尾随逗号）；语法错误作为值返回，不抛异常、不再返回 undefined。
-export function parseJsonc<T = unknown>(text: string): Result<T, AppError> {
+export function parseJsonc<T = unknown>(text: string): ToolsResult<T> | ToolsResult<string> {
   const source = text.startsWith(UTF8_BOM) ? text.slice(1) : text;
   const errors: ParseError[] = [];
   const value: unknown = parse(source, errors, {

@@ -137,13 +137,11 @@ describe("tooldispatch: 成功路径与结果形状", () => {
       "exits_with_two",
       PermissionMode.ReadOnly,
       { type: "object", additionalProperties: false, properties: {} },
-      async () => ({
-        ok: true,
-        value: {
+      async () =>
+        ok({
           content: [{ type: "text", text: "partial output" }],
           meta: { exitCode: 2 },
-        },
-      }),
+        }),
     );
 
     const result = await makeDispatcher(context, { definitions: [tool] }).dispatch(

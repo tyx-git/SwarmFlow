@@ -23,8 +23,8 @@ import {
   READ_MAX_LINES,
   READ_MAX_LINE_CHARS,
 } from "../env.js";
-import { appError, err, ok, type AppError } from "../error/base.js";
-import type { ToolContext, ToolOutcome } from "./share/types.js";
+import { appError, err, ok, type ToolsResult } from "../error/base.js";
+import type { ToolContext, ToolOutcome, ToolResult } from "./share/types.js";
 import { addLineNumbers } from "./share/linenum.js";
 import { truncateLine } from "./share/outlimit.js";
 import { resolveToolPath, toDisplayPath } from "./share/scoping.js";
@@ -276,7 +276,7 @@ function isErrnoException(cause: unknown, code: string): boolean {
   );
 }
 
-function ioError(filePath: string, cause: unknown): AppError {
+function ioError(filePath: string, cause: unknown): ToolsResult<string> {
   return appError("READ_FILE_IO_ERROR", `Failed to read ${filePath}: ${describeCause(cause)}.`, cause);
 }
 
@@ -365,7 +365,7 @@ export async function executeReadFile(
       return err(ioError(filePath, cause));
     }
     const text = `[Image: ${displayPath} (${mediaType}, ${stats.size} bytes)]`;
-    return ok({
+    return ok<ToolResult>({
       content: [
         { type: "text", text },
         { type: "image", mediaType, data },
@@ -494,7 +494,7 @@ export async function executeReadFile(
   if (body.length > 0) parts.push("", ...body);
   if (notices.length > 0) parts.push("", ...notices);
 
-  return ok({
+  return ok<ToolResult>({
     content: [{ type: "text", text: parts.join("\n") }],
     meta: {
       ...baseMeta,

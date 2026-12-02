@@ -6,6 +6,7 @@ import { SETTINGS } from "../env.js";
 import { getSwarmflowHomeDir } from "./base.js";
 import type { MCPServerConfig, ModelEntry, ProviderEntry, Settings } from "./base.js";
 import { parseJsonc } from "../lib/jsonc.js";
+import { isToolsFailure, isToolsSuccess } from "../error/base.js";
 import { getLogger } from "../logging/index.js";
 
 // 读取并解析一个 settings 文件。文件不存在时返回空对象；
@@ -14,8 +15,8 @@ function readSettingsFile(path: string): Settings {
   if (!existsSync(path)) return {};
   try {
     const parsed = parseJsonc<Settings>(readFileSync(path, "utf-8"));
-    if (parsed.ok) return parsed.value;
-    console.error(`[settings] ${path}: ${parsed.error.message}`);
+    if (isToolsSuccess<Settings>(parsed)) return parsed.message;
+    console.error(`[settings] ${path}: ${isToolsFailure(parsed) ? parsed.message : "invalid settings"}`);
   } catch (error) {
     console.error(`[settings] ${path}: ${String(error)}`);
   }

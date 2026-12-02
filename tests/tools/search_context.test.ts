@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { SearchDocument, SearchProvider } from "../../src/context/search.js";
-import type { ToolContext, ToolOutcome } from "../../src/tools/share/types.js";
+import { isToolsSuccess, type ToolsResult } from "../../src/error/base.js";
+import type { ToolContext, ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 import { executeSearchContext } from "../../src/tools/search_context.js";
 
 function makeContext(provider?: SearchProvider): ToolContext {
@@ -17,16 +18,22 @@ function makeDocument(
   return { kind: "entry", turnIndex: 0, timestamp: 0, ...overrides };
 }
 
-function expectError(outcome: ToolOutcome) {
+function resultOf(outcome: ToolOutcome): ToolResult {
+  if (!isToolsSuccess<ToolResult>(outcome)) {
+    throw new Error("expected a success outcome");
+  }
+  return outcome.message;
+}
+
+function expectError(outcome: ToolOutcome): ToolsResult<string> {
   expect(outcome.ok).toBe(false);
-  if (outcome.ok) throw new Error("expected an error outcome");
-  return outcome.error;
+  if (isToolsSuccess(outcome)) throw new Error("expected an error outcome");
+  return outcome;
 }
 
 function expectText(outcome: ToolOutcome): string {
   expect(outcome.ok).toBe(true);
-  if (!outcome.ok) throw new Error("expected a success outcome");
-  const block = outcome.value.content[0];
+  const block = resultOf(outcome).content[0];
   if (block.type !== "text") throw new Error("expected a text block");
   return block.text;
 }
@@ -67,7 +74,7 @@ describe("executeSearchContext", () => {
     expect(text).toContain("source: C:\\sessions\\s1\\archive\\cp-001.jsonl");
 
     if (!outcome.ok) throw new Error("expected success");
-    const matches = outcome.value.meta?.["matches"] as Array<Record<string, unknown>>;
+    const matches = resultOf(outcome).meta?.["matches"] as Array<Record<string, unknown>>;
     expect(matches).toHaveLength(2);
     expect(matches[0]["id"]).toBe("cp-001");
     expect(matches[1]["archiveFile"]).toBe("C:\\sessions\\s1\\archive\\cp-001.jsonl");
@@ -146,7 +153,7 @@ describe("executeSearchContext", () => {
     );
     expectText(outcome);
     if (!outcome.ok) throw new Error("expected success");
-    const matches = outcome.value.meta?.["matches"] as Array<Record<string, unknown>>;
+    const matches = resultOf(outcome).meta?.["matches"] as Array<Record<string, unknown>>;
     expect(matches).toHaveLength(2);
   });
 });

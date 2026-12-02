@@ -328,7 +328,7 @@ export async function executeBash(
         );
       } catch (cause) {
         killProcessTree(child, BASH_TIMEOUT_KILL_SIGNAL);
-        settle(ok({
+        settle(ok<ToolResult>({
           content: [{
             type: "text",
             text:
@@ -354,7 +354,7 @@ export async function executeBash(
         seedStderr,
       ].join("\n");
 
-      settle(ok({
+      settle(ok<ToolResult>({
         content: [{ type: "text", text }],
         meta: {
           background: true,

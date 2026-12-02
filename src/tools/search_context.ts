@@ -8,7 +8,7 @@ import {
   type SearchDocument,
   type SearchHit,
 } from "../context/search.js";
-import type { ToolContext, ToolOutcome } from "./share/types.js";
+import type { ToolContext, ToolOutcome, ToolResult } from "./share/types.js";
 import { DEFAULT_LIMIT, MAX_LIMIT} from "../env.js"
 
 export interface SearchContextInput {
@@ -92,7 +92,7 @@ export async function executeSearchContext(
   }
 
   const hits = rankSearchDocuments(documents, query, limit);
-  return ok({
+  return ok<ToolResult>({
     content: [{ type: "text", text: formatMatches(query, hits) }],
     meta: {
       query,

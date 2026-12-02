@@ -1,6 +1,6 @@
 // 压缩流程：候选范围 → 摘要阶段 → 校验 → archive → 追加条目 → checkpoint 提交。
 // 提交前失败不产生可见修改；checkpoint 写出后视为已提交（见 compaction.md §5/§6）。
-import { appError, type AppError } from "../../error/base.js";
+import { appError, isToolsFailure, type ToolsResult } from "../../error/base.js";
 import { contextError } from "../error.js";
 import { createCompactContext, createCompactMarker, createSummary } from "../entry/factories.js";
 import type { LogEntry } from "../entry/types.js";
@@ -20,9 +20,9 @@ const NO_REPLY = "<NO_REPLY>";
 const CONTROL_MARKERS = ["[[", "]]", "<|", "§"];
 const DEFAULT_PRESERVE_RECENT_MESSAGES = 20;
 
-function toAppError(error: unknown): AppError {
-  if (error && typeof error === "object" && "code" in error && "message" in error) {
-    return error as AppError;
+function toToolsFailure(error: unknown): ToolsResult<string> {
+  if (isToolsFailure(error as ToolsResult<string>)) {
+    return error as ToolsResult<string>;
   }
   return appError("E_COMPACT_UNKNOWN", error instanceof Error ? error.message : String(error), error);
 }
@@ -73,7 +73,7 @@ export class CompactFlow {
     try {
       return await this.execute(origin);
     } catch (error) {
-      return this.fail(origin, toAppError(error));
+      return this.fail(origin, toToolsFailure(error));
     } finally {
       this.running = false;
     }
@@ -90,7 +90,7 @@ export class CompactFlow {
     try {
       budget = this.deps.manager.budgetInfo().budget;
     } catch (error) {
-      return this.fail(origin, toAppError(error));
+      return this.fail(origin, toToolsFailure(error));
     }
 
     const lastTokenUpdate = [...entries]
@@ -170,7 +170,7 @@ export class CompactFlow {
         maxSummaryChars: thresholds.maxSummaryChars,
       });
     } catch (error) {
-      return this.fail(origin, toAppError(error));
+      return this.fail(origin, toToolsFailure(error));
     }
 
     const summaryByRange = new Map<number, string>();
@@ -226,7 +226,7 @@ export class CompactFlow {
     try {
       await this.deps.store.writeArchive(checkpointId, candidates);
     } catch (error) {
-      return this.fail(origin, toAppError(error));
+      return this.fail(origin, toToolsFailure(error));
     }
 
     const markerId = this.deps.log.ids.next("compact_marker");
@@ -284,7 +284,7 @@ export class CompactFlow {
         },
       }]);
     } catch (error) {
-      return this.fail(origin, toAppError(error));
+      return this.fail(origin, toToolsFailure(error));
     }
 
     if (automatic) {
@@ -314,7 +314,7 @@ export class CompactFlow {
     return { status: "skipped", reason: reason as never };
   }
 
-  private fail(origin: CompactOrigin, error: AppError): CompactResult {
+  private fail(origin: CompactOrigin, error: ToolsResult<string>): CompactResult {
     this.deps.events?.emit({ type: "compact_failed", origin, error });
     return { status: "failed", error };
   }

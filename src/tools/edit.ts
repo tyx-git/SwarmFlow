@@ -18,8 +18,8 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { FILE_CONTENT_MAX_BYTES } from "../env.js";
-import { appError, err, ok, type AppError } from "../error/base.js";
-import type { ToolContext, ToolOutcome } from "./share/types.js";
+import { appError, err, ok, type ToolsResult } from "../error/base.js";
+import type { ToolContext, ToolOutcome, ToolResult } from "./share/types.js";
 import { resolveToolPath, toDisplayPath } from "./share/scoping.js";
 import {
   ApplyPatchFailure,
@@ -62,7 +62,7 @@ function hasBinaryContent(filePath: string): boolean {
 }
 
 // 预检：存在性、是否目录、50 MB 上限与二进制嗅探。required=false 时允许文件不存在。
-function inspectFile(filePath: string, displayPath: string, required: boolean): AppError | null {
+function inspectFile(filePath: string, displayPath: string, required: boolean): ToolsResult<string> | null {
   let stats: Stats;
   try {
     const found = statOrNull(filePath);
@@ -256,7 +256,7 @@ export async function executeEdit(
     const { changes } = await applyHunks(resolved, createEditIo());
     const lines = formatChanges(changes, displayOf);
     const text = `Success. Updated the following files:\n${lines.join("\n")}`;
-    return ok({
+    return ok<ToolResult>({
       content: [{ type: "text", text }],
       meta: {
         changedPaths: changes.map((change) => displayOf(change.path)),

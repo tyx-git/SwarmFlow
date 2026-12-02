@@ -14,7 +14,8 @@ import {
   executeReadFile,
   type ReadFileInput,
 } from "../../src/tools/read_file.js";
-import type { ToolOutcome } from "../../src/tools/share/types.js";
+import { isToolsSuccess, type ToolsResult } from "../../src/error/base.js";
+import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 
 const BASE_DIR = join(process.cwd(), ".tmp", "tests", "read-file");
 const createdDirs: string[] = [];
@@ -32,19 +33,23 @@ async function makeFile(dir: string, name: string, content: string | Buffer): Pr
   return filePath;
 }
 
-function textOf(outcome: ToolOutcome): string {
-  if (!outcome.ok) {
-    throw new Error(`expected success, got ${outcome.error.code}: ${outcome.error.message}`);
+function resultOf(outcome: ToolOutcome): ToolResult {
+  if (!isToolsSuccess<ToolResult>(outcome)) {
+    throw new Error(`expected success, got ${outcome.code}: ${outcome.message}`);
   }
-  return outcome.value.content
+  return outcome.message;
+}
+
+function textOf(outcome: ToolOutcome): string {
+  return resultOf(outcome).content
     .filter((block): block is { type: "text"; text: string } => block.type === "text")
     .map((block) => block.text)
     .join("\n");
 }
 
-function errorOf(outcome: ToolOutcome) {
-  if (outcome.ok) throw new Error("expected failure, got success");
-  return outcome.error;
+function errorOf(outcome: ToolOutcome): ToolsResult<string> {
+  if (isToolsSuccess(outcome)) throw new Error("expected failure, got success");
+  return outcome;
 }
 
 function makeLines(count: number, prefix = "line "): string {
@@ -171,7 +176,7 @@ describe("read_file: header path", () => {
     const outcome = await executeReadFile({ path: filePath }, { workspaceRoot: dir });
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
-    const textBlock = outcome.value.content[0];
+    const textBlock = resultOf(outcome).content[0];
     expect(textBlock.type).toBe("text");
     if (textBlock.type !== "text") return;
     expect(textBlock.text).toContain(`[Image: ${relative(dir, filePath)}`);
@@ -320,7 +325,7 @@ describe("read_file: images", () => {
     const outcome = await executeReadFile({ path: filePath }, { workspaceRoot: dir });
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
-    const [textBlock, imageBlock] = outcome.value.content;
+    const [textBlock, imageBlock] = resultOf(outcome).content;
     expect(textBlock.type).toBe("text");
     expect(imageBlock.type).toBe("image");
     if (imageBlock.type !== "image") return;

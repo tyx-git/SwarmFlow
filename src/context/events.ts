@@ -1,5 +1,5 @@
 // 对外事件：session/TUI 消费。监听器同步调用，异常隔离。
-import type { AppError } from "../error/base.js";
+import type { ToolsResult } from "../error/base.js";
 import type { CompactOrigin } from "./compact/types.js";
 
 export type ContextEvent =
@@ -12,7 +12,7 @@ export type ContextEvent =
       coveredEntries: number;
       summaryEntries: number;
     }
-  | { type: "compact_failed"; origin: CompactOrigin; error: AppError }
+  | { type: "compact_failed"; origin: CompactOrigin; error: ToolsResult<string> }
   | { type: "compact_skipped"; origin: CompactOrigin; reason: string };
 
 export class ContextEmitter {

@@ -114,5 +114,5 @@
 - **流程**：查找 `regtools.ts` 中的定义 → 解析 JSON 参数 → 按 `inputSchema` 校验 → 仅对失败字段用 `repair.ts` 的纯函数修复（autolink 路径、字符串化数组等）→ 重新校验 → 权限闸门 → 执行器 → 组装 JSON 结果。
 - **权限**：工具声明最低权限 `read_only` / `reversible` / `yolo`；当前分配为 `read_file`、`search_context` = `read_only`，`edit`、`bash` = `reversible`。会话模式低于工具要求时拒绝执行。
 - **结果形状**（JSON，供 tool_result 与日志使用）：`code`（`DataCode.Tools`）、`status`（`success`/`error`）、`tool`、`toolCallId`、`content`（模型可见内容块）、可选 `meta`、可选 `error {reason, message, details}`、可选 `repairs [{key, kind}]`。
-- **错误分层**：`status: "error"` 属于 data 层，调用方可以继续（工具执行失败、参数非法/修复失败、权限拒绝、bash 非零退出，以及后续接入的命令分类器/MCP/hook 错误）；配置缺失、重复注册、审批挂起等 throw 层错误直接中断本轮，不伪装成工具结果。
+- **错误分层**：data 层失败用 `ToolsResult`（`status: "error"`，调用方可以继续；覆盖工具执行失败、参数非法/修复失败、权限拒绝、bash 非零退出，以及后续接入的命令分类器/MCP/hook 错误）；throw 层错误用 `SystemError`（配置缺失、重复注册、审批挂起等），直接中断本轮，不伪装成工具结果。
 - **上报**：无法修复的请求会生成 `InvalidToolCallReport`（`stage: parse|repair|validate`、`issues`、`repairs`），通过注入的 `onInvalidToolCall` 交给上层调度器。

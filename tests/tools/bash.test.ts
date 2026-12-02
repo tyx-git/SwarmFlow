@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { executeBash, type BashInput } from "../../src/tools/bash.js";
-import type { ToolOutcome } from "../../src/tools/share/types.js";
+import { isToolsSuccess } from "../../src/error/base.js";
+import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 
 const roots: string[] = [];
 
@@ -20,11 +21,15 @@ function writeScript(root: string, name: string, source: string): void {
   writeFileSync(join(root, name), source, "utf8");
 }
 
-function textOf(outcome: ToolOutcome): string {
-  if (!outcome.ok) {
-    throw new Error(`expected ok result, got ${outcome.error.code}: ${outcome.error.message}`);
+function resultOf(outcome: ToolOutcome): ToolResult {
+  if (!isToolsSuccess<ToolResult>(outcome)) {
+    throw new Error(`expected ok result, got ${outcome.code}: ${outcome.message}`);
   }
-  const block = outcome.value.content.find((item) => item.type === "text");
+  return outcome.message;
+}
+
+function textOf(outcome: ToolOutcome): string {
+  const block = resultOf(outcome).content.find((item) => item.type === "text");
   if (!block || block.type !== "text") throw new Error("result has no text block");
   return block.text;
 }
@@ -62,7 +67,7 @@ describe("executeBash — foreground result", () => {
     const text = textOf(outcome);
     expect(text.startsWith("STDOUT:\nhello from node")).toBe(true);
     expect(text).toContain("EXIT CODE: 0");
-    expect(outcome.value.meta).toMatchObject({ exitCode: 0 });
+    expect(resultOf(outcome).meta).toMatchObject({ exitCode: 0 });
   });
 
   it("captures stderr separately", async () => {
@@ -109,7 +114,7 @@ describe("executeBash — foreground result", () => {
     const outcome = await executeBash({ command: "   " } as BashInput, { workspaceRoot: "." });
     expect(outcome.ok).toBe(false);
     if (outcome.ok) throw new Error("unreachable");
-    expect(outcome.error.code).toBe("BASH_INVALID_ARGUMENT");
+    expect(outcome.code).toBe("BASH_INVALID_ARGUMENT");
   });
 });
 
@@ -124,7 +129,7 @@ describe("executeBash — truncation and spill", () => {
     expect(text).toContain("Full untruncated output saved to:");
 
     if (!outcome.ok) throw new Error("unreachable");
-    const spillPath = outcome.value.meta?.["spillPath"];
+    const spillPath = resultOf(outcome).meta?.["spillPath"];
     expect(typeof spillPath).toBe("string");
     const saved = readFileSync(spillPath as string, "utf8");
     expect(saved.length).toBeGreaterThan(200000);
@@ -136,7 +141,7 @@ describe("executeBash — truncation and spill", () => {
 
     const outcome = await executeBash({ command: "node small.cjs" }, { workspaceRoot });
     if (!outcome.ok) throw new Error("unreachable");
-    expect(outcome.value.meta?.["spillPath"]).toBeUndefined();
+    expect(resultOf(outcome).meta?.["spillPath"]).toBeUndefined();
   });
 });
 
@@ -161,11 +166,11 @@ describe("executeBash — background hand-off", () => {
     const text = textOf(outcome);
     expect(text).toContain("was moved to the background as shell");
     expect(text).toContain("PARTIAL STDOUT:\nearly-output");
-    expect(outcome.value.meta?.["background"]).toBe(true);
+    expect(resultOf(outcome).meta?.["background"]).toBe(true);
 
-    const shellId = outcome.value.meta?.["shellId"];
+    const shellId = resultOf(outcome).meta?.["shellId"];
     expect(typeof shellId).toBe("string");
-    const logPath = outcome.value.meta?.["logPath"];
+    const logPath = resultOf(outcome).meta?.["logPath"];
     expect(typeof logPath).toBe("string");
     expect((logPath as string).startsWith(workspaceRoot)).toBe(true);
     expect(logPath as string).toContain(".swarmflow");

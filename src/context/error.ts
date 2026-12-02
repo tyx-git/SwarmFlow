@@ -1,5 +1,5 @@
-// context 子系统的错误码与构造器。错误值统一用 src/error/base.ts 的 AppError。
-import { appError, type AppError } from "../error/base.js";
+// context 子系统的错误码与构造器。失败值统一用 src/error/base.ts 的 ToolsResult。
+import { appError, type ToolsResult } from "../error/base.js";
 
 export type ContextErrorCode =
   | "E_CONTEXT_BUDGET_INVALID"
@@ -16,6 +16,6 @@ export function contextError(
   code: ContextErrorCode,
   message: string,
   cause?: unknown,
-): AppError {
+): ToolsResult<string> {
   return appError(code, message, cause);
 }

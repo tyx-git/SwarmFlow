@@ -5,6 +5,7 @@
 // 配置缺失/重复注册等直接 throw（throw 层），由上层中断本轮。
 
 import { DataCode, PERMISSION_MODE_ORDER, type PermissionMode } from "../env.js";
+import { SystemError, isToolsFailure, isToolsSuccess } from "../error/base.js";
 import {
   repairAutolinkPath,
   repairToStringArray,
@@ -15,6 +16,7 @@ import type {
   ToolContentBlock,
   ToolContext,
   ToolDefinition,
+  ToolResult,
 } from "./share/types.js";
 
 export interface ToolCallRequest {
@@ -94,11 +96,9 @@ export interface ToolDispatcher {
 }
 
 // throw 层配置错误：重复注册、上下文缺失等，不能降级成工具结果。
-export class ToolConfigError extends Error {
-  readonly code = "TOOL_CONFIG_ERROR";
-
+export class ToolConfigError extends SystemError {
   constructor(message: string) {
-    super(message);
+    super("TOOL_CONFIG_ERROR", message);
     this.name = "ToolConfigError";
   }
 }
@@ -497,44 +497,49 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
 
       const outcome = await definition.execute(effectiveArgs, toolContext);
 
-      if (!outcome.ok) {
-        const error = outcome.error;
-        return errorResult(
-          call,
-          textContent(`ERROR: ${error.message}`),
-          {
-            reason: ToolErrorReason.ExecutionFailed,
-            message: error.message,
-            details: { upstreamCode: error.code },
-          },
-          repairs,
-        );
+      if (isToolsSuccess<ToolResult>(outcome)) {
+        const result = outcome.message;
+        const meta = result.meta;
+        const exitCode =
+          isPlainObject(meta) &&
+          typeof meta["exitCode"] === "number" &&
+          Number.isInteger(meta["exitCode"])
+            ? meta["exitCode"]
+            : undefined;
+
+        if (exitCode !== undefined && exitCode !== 0) {
+          return errorResult(
+            call,
+            result.content,
+            {
+              reason: ToolErrorReason.NonZeroExit,
+              message: `Command exited with code ${exitCode}.`,
+              details: { exitCode },
+            },
+            repairs,
+            meta,
+          );
+        }
+
+        return successResult(call, result.content, meta, repairs);
       }
 
-      const result = outcome.value;
-      const meta = result.meta;
-      const exitCode =
-        isPlainObject(meta) &&
-        typeof meta["exitCode"] === "number" &&
-        Number.isInteger(meta["exitCode"])
-          ? meta["exitCode"]
-          : undefined;
-
-      if (exitCode !== undefined && exitCode !== 0) {
-        return errorResult(
-          call,
-          result.content,
-          {
-            reason: ToolErrorReason.NonZeroExit,
-            message: `Command exited with code ${exitCode}.`,
-            details: { exitCode },
-          },
-          repairs,
-          meta,
+      if (!isToolsFailure(outcome)) {
+        throw new SystemError(
+          "TOOL_DISPATCH_INVARIANT",
+          "Tool returned neither a value nor an error.",
         );
       }
-
-      return successResult(call, result.content, meta, repairs);
+      return errorResult(
+        call,
+        textContent(`ERROR: ${outcome.message}`),
+        {
+          reason: ToolErrorReason.ExecutionFailed,
+          message: outcome.message,
+          details: { upstreamCode: outcome.code },
+        },
+        repairs,
+      );
     },
   };
 }

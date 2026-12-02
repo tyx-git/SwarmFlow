@@ -1,7 +1,7 @@
 # Context API 设计
 
 > 本文档给出 `src/context/` 的模块边界与 TypeScript 接口；实现时按签名落地，变更需同步本文件。
-> 状态：draft。错误值统一使用 `src/error/base.ts` 的 `AppError` / `Result<T, E>`；不抛裸异常。
+> 状态：draft。data 层失败统一用 `ToolsResult`（`status`/`code`），throw 层用 `SystemError`；不抛裸异常。
 
 ## 1. 模块与依赖方向
 
@@ -47,9 +47,9 @@ export type ContextErrorCode =
 
 约定：
 
-- 所有异步 API 返回 `Promise`；错误以 `AppError` 表达，错误码来自上表或调用方的模块码。
+- 所有异步 API 返回 `Promise`；data 层失败以 `ToolsResult`（`status: "error"` + `code`）表达，错误码来自上表或调用方的模块码。
 - 所有公开方法不得修改传入数组/对象（copy-on-write）。
-- 同步方法可以抛 `AppError`（仅限参数校验）；异步失败用 `return err(...)`。
+- 同步方法可以抛 `SystemError`（仅限参数校验）；data 层失败用 `return err(...)`。
 
 ## 3. entry 模块
 
@@ -307,7 +307,7 @@ export interface CompactDeps {
 export type CompactResult =
   | { status: "committed"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number; postTokens: number }
   | { status: "skipped"; reason: "already_running" | "below_threshold" | "no_candidates" | "turn_limit" | "no_reduction" }
-  | { status: "failed"; error: AppError };
+  | { status: "failed"; error: DataError };
 
 export class CompactFlow {
   constructor(deps: CompactDeps);
@@ -377,7 +377,7 @@ export type ContextEvent =
   | { type: "log_changed"; revision: number }
   | { type: "compact_start"; origin: CompactOrigin }
   | { type: "compact_commit"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number }
-  | { type: "compact_failed"; origin: CompactOrigin; error: AppError }
+  | { type: "compact_failed"; origin: CompactOrigin; error: DataError }
   | { type: "compact_skipped"; origin: CompactOrigin; reason: string };
 
 export class ContextEmitter {
