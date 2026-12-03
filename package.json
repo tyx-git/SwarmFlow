@@ -15,6 +15,7 @@
     "dev": "node --import tsx src/cli.ts",
     "start": "node --import tsx src/cli.ts",
     "test": "vitest run",
+    "test:evaluation": "vitest run tests/evaluation",
     "test:watch": "vitest"
   },
   "dependencies": {
