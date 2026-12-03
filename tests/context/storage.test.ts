@@ -271,4 +271,68 @@ describe("JsonlContextStore", () => {
     });
     expect((await readdir(dir)).filter((name) => name.startsWith(".tmp-"))).toEqual([]);
   });
+
+  it("中间坏行判损坏并带行号，包装层不吞掉行号", async () => {
+    const dir = tempDir();
+    await mkdir(dir, { recursive: true });
+    const user = createUserMessage("user-001", 1, "hello");
+    const assistant = createAssistantText("asst-001", 1, 1, "hi");
+    const lines = [JSON.stringify(upsert(1, user)), "{ not json", JSON.stringify(upsert(2, assistant))];
+    await writeFile(join(dir, "log.jsonl"), `${lines.join("\n")}\n`, "utf8");
+    const store = new JsonlContextStore(dir);
+
+    // 坏行不在末位：整份日志不可信，必须报行号而不是笼统的读取失败。
+    await expect(store.readSnapshot()).rejects.toMatchObject({
+      code: "E_CONTEXT_LOG_CORRUPT",
+      message: expect.stringContaining("corrupt JSONL at line 2"),
+    });
+  });
+
+  it("末行残行只告警，且被下一次追加清掉", async () => {
+    const dir = tempDir();
+    await mkdir(dir, { recursive: true });
+    const user = createUserMessage("user-001", 1, "hello");
+    const assistant = createAssistantText("asst-001", 1, 1, "hi");
+    await writeFile(
+      join(dir, "log.jsonl"),
+      `${JSON.stringify(upsert(1, user))}\n{"v":1,"seq":2,"op":"ups`,
+      "utf8",
+    );
+    const store = new JsonlContextStore(dir);
+
+    const truncated = await store.readSnapshot();
+    expect(truncated.entries.map((entry) => entry.id)).toEqual(["user-001"]);
+    expect(truncated.warnings).toEqual([expect.stringContaining("dropped incomplete last line")]);
+
+    await store.append([upsert(2, assistant)]);
+    const repaired = await store.readSnapshot();
+    expect(repaired.entries.map((entry) => entry.id)).toEqual(["user-001", "asst-001"]);
+    // 残行被截掉后不再是「末行」：重放必须干净，告警为空。
+    expect(repaired.warnings).toEqual([]);
+  });
+
+  it("readSnapshot 与 readAll 给出同一 id 序列", async () => {
+    const store = new JsonlContextStore(tempDir());
+    const user = createUserMessage("user-001", 1, "hello");
+    const assistant = createAssistantText("asst-001", 1, 1, "hi");
+    await store.append([upsert(1, user), upsert(2, assistant)]);
+
+    const ids: string[] = [];
+    for await (const entry of store.readAll()) ids.push(entry.id);
+    const snapshot = await store.readSnapshot();
+    expect(ids).toEqual(snapshot.entries.map((entry) => entry.id));
+  });
+
+  it("归档含非法行时抛错而不是静默丢弃", async () => {
+    const dir = tempDir();
+    const store = new JsonlContextStore(dir);
+    const user = createUserMessage("user-001", 1, "hello");
+    await store.writeArchive("cp-001", [user]);
+    await writeFile(join(dir, "archive", "cp-001.jsonl"), `${JSON.stringify(user)}\n{oops}\n`, "utf8");
+
+    await expect(store.readArchive("cp-001")).rejects.toMatchObject({
+      code: "E_CONTEXT_LOG_CORRUPT",
+      message: expect.stringContaining("corrupt archive line 2"),
+    });
+  });
 });
