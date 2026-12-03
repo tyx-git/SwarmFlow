@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DataCode, PermissionMode } from "../../src/env.js";
 import { appError, err, ok } from "../../src/error/base.js";
 import { setArgRepairSink } from "../../src/tools/repair.js";
-import { EDIT_TOOL } from "../../src/tools/regtools.js";
+import { APPLY_PATCH_TOOL } from "../../src/tools/regtools.js";
 import type {
   ToolContext,
   ToolDefinition,
@@ -302,11 +302,11 @@ describe("tooldispatch: 权限与 throw 层", () => {
 
     const result = await makeDispatcher(context, {
       permissionMode: PermissionMode.ReadOnly,
-    }).dispatch(call("edit", {}, { payload: "*** Begin Patch\n*** End Patch" }));
+    }).dispatch(call("apply_patch", {}, { payload: "*** Begin Patch\n*** End Patch" }));
 
     expect(result.status).toBe("error");
     expect(result.error?.reason).toBe(ToolErrorReason.PermissionDenied);
-    expect(result.error?.details?.["required"]).toBe(EDIT_TOOL.permission);
+    expect(result.error?.details?.["required"]).toBe(APPLY_PATCH_TOOL.permission);
     expect(result.error?.details?.["session"]).toBe(PermissionMode.ReadOnly);
     expect(firstText(result)).toContain("requires permission 'reversible'");
   });

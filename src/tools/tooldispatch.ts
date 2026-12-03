@@ -24,7 +24,7 @@ export interface ToolCallRequest {
   toolCallId: string;
   // JSON 字符串或已解析对象；解析失败算 parse 阶段的非法调用。
   arguments: unknown;
-  // 零参数工具（edit）的外部输入，注入 ctx.patchText。
+  // 零参数工具（apply_patch）的外部输入，注入 ctx.patchText。
   payload?: string;
 }
 
@@ -140,6 +140,33 @@ function pushIssue(
   });
 }
 
+// 数值范围与 enum 与声明的类型正交：必须在类型校验之后统一执行，否则
+// `{type:"integer", minimum:1}` 这类 schema 的约束永远不会被检查。
+function validateConstraints(
+  schema: Record<string, unknown>,
+  value: unknown,
+  path: string,
+  issues: ToolValidationIssue[],
+): void {
+  if (typeof value === "number") {
+    const minimum = schema["minimum"];
+    if (typeof minimum === "number" && value < minimum) {
+      pushIssue(issues, path, `>= ${minimum}`, value);
+    }
+    const maximum = schema["maximum"];
+    if (typeof maximum === "number" && value > maximum) {
+      pushIssue(issues, path, `<= ${maximum}`, value);
+    }
+  }
+
+  const enumValues = schema["enum"];
+  if (Array.isArray(enumValues) && enumValues.length > 0) {
+    if (!enumValues.some((candidate) => candidate === value)) {
+      pushIssue(issues, path, `one of ${JSON.stringify(enumValues)}`, value);
+    }
+  }
+}
+
 function validateValue(
   schema: Record<string, unknown>,
   value: unknown,
@@ -203,45 +230,19 @@ function validateValue(
 
   if (type === "string") {
     if (typeof value !== "string") pushIssue(issues, path, "string", value);
-    return;
-  }
-
-  if (type === "integer") {
+  } else if (type === "integer") {
     if (!(typeof value === "number" && Number.isInteger(value))) {
       pushIssue(issues, path, "integer", value);
     }
-    return;
-  }
-
-  if (type === "number") {
+  } else if (type === "number") {
     if (!(typeof value === "number" && Number.isFinite(value))) {
       pushIssue(issues, path, "number", value);
     }
-    return;
-  }
-
-  if (type === "boolean") {
+  } else if (type === "boolean") {
     if (typeof value !== "boolean") pushIssue(issues, path, "boolean", value);
-    return;
   }
 
-  if (typeof value === "number") {
-    const minimum = schema["minimum"];
-    if (typeof minimum === "number" && value < minimum) {
-      pushIssue(issues, path, `>= ${minimum}`, value);
-    }
-    const maximum = schema["maximum"];
-    if (typeof maximum === "number" && value > maximum) {
-      pushIssue(issues, path, `<= ${maximum}`, value);
-    }
-  }
-
-  const enumValues = schema["enum"];
-  if (Array.isArray(enumValues) && enumValues.length > 0) {
-    if (!enumValues.some((candidate) => candidate === value)) {
-      pushIssue(issues, path, `one of ${JSON.stringify(enumValues)}`, value);
-    }
-  }
+  validateConstraints(schema, value, path, issues);
 }
 
 function validateArguments(
