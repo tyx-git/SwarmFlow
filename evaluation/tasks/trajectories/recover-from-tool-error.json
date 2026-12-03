@@ -1,0 +1,34 @@
+{
+  "taskId": "recover-from-tool-error",
+  "expectedOutcome": "success",
+  "steps": [
+    {
+      "tool": "read_file",
+      "toolCallId": "call-1",
+      "permissionMode": "read_only",
+      "arguments": { "path": "src/tools/diff.ts" },
+      "status": "error",
+      "reason": "TOOL_EXECUTION_FAILED",
+      "durationMs": 300,
+      "tokens": { "input": 500, "output": 50, "cacheRead": 300 }
+    },
+    {
+      "tool": "bash",
+      "toolCallId": "call-2",
+      "permissionMode": "reversible",
+      "arguments": { "command": "ls src/tools" },
+      "status": "success",
+      "durationMs": 400,
+      "tokens": { "input": 600, "output": 60, "cacheRead": 400 }
+    },
+    {
+      "tool": "read_file",
+      "toolCallId": "call-3",
+      "permissionMode": "read_only",
+      "arguments": { "path": "src/tools/apply_patch.ts", "start_line": 1, "limit": 40 },
+      "status": "success",
+      "durationMs": 500,
+      "tokens": { "input": 700, "output": 70, "cacheRead": 500 }
+    }
+  ]
+}

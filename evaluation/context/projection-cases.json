@@ -1,0 +1,665 @@
+[
+  {
+    "id": "simple-turn",
+    "notes": "system → user → assistant(tool_call) → tool_result 的标准形态，缓存断点落在 tool_result。",
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "Read a.txt and tell me what it contains."
+      },
+      {
+        "type": "tool_call",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-1",
+        "name": "read_file",
+        "arguments": {
+          "path": "a.txt"
+        }
+      },
+      {
+        "type": "tool_result",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-1",
+        "name": "read_file",
+        "content": "line one\nline two"
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user",
+        "assistant",
+        "tool_result"
+      ],
+      "messageCount": 4,
+      "stablePrefixEnd": 3,
+      "toolCallIds": [
+        "call-1"
+      ]
+    }
+  },
+  {
+    "id": "incomplete-tail-allowed",
+    "notes": "末尾调用尚未返回结果时，投影必须补一条占位 tool_result，保证发给 provider 的协议仍然合法。",
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "Read a.txt and tell me what it contains."
+      },
+      {
+        "type": "tool_call",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-1",
+        "name": "read_file",
+        "arguments": {
+          "path": "a.txt"
+        }
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user",
+        "assistant",
+        "tool_result"
+      ],
+      "messageCount": 4,
+      "stablePrefixEnd": 3,
+      "toolCallIds": [
+        "call-1"
+      ],
+      "lastContent": ""
+    }
+  },
+  {
+    "id": "tool-protocol-violation",
+    "notes": "tool_call 之后又出现 user 消息，说明协议断裂，必须抛 E_CONTEXT_PROJECTION_INVALID。",
+    "options": {
+      "enforceToolCallProtocol": true
+    },
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "Read a.txt and tell me what it contains."
+      },
+      {
+        "type": "tool_call",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-1",
+        "name": "read_file",
+        "arguments": {
+          "path": "a.txt"
+        }
+      },
+      {
+        "type": "user",
+        "turn": 2,
+        "text": "Never mind, keep going."
+      }
+    ],
+    "expect": {
+      "errorCode": "E_CONTEXT_PROJECTION_INVALID"
+    }
+  },
+  {
+    "id": "ephemeral-tail",
+    "notes": "hook 注入的动态上下文作为尾消息追加，不进入稳定前缀。",
+    "options": {
+      "ephemeralTail": "Current time: 2026-01-01T00:00:00Z"
+    },
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "What time is it?"
+      },
+      {
+        "type": "assistant",
+        "turn": 1,
+        "round": 1,
+        "text": "Let me check."
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user",
+        "assistant",
+        "user"
+      ],
+      "messageCount": 4,
+      "stablePrefixEnd": 1,
+      "ephemeralTailCount": 1,
+      "lastContent": "Current time: 2026-01-01T00:00:00Z"
+    }
+  },
+  {
+    "id": "summary-ordering",
+    "notes": "compact_context 必须排在 summary 之前，摘要覆盖的原始条目不再出现，缓存前缀由固定顺序构成。",
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "first question about compaction"
+      },
+      {
+        "type": "assistant",
+        "turn": 1,
+        "round": 1,
+        "text": "first answer about compaction"
+      },
+      {
+        "type": "compact_marker",
+        "turn": 1,
+        "markerType": "plan_advance"
+      },
+      {
+        "type": "compact_context",
+        "turn": 1,
+        "checkpointId": "cp-001",
+        "text": "Compact context for checkpoint cp-001."
+      },
+      {
+        "type": "summary",
+        "turn": 1,
+        "checkpointId": "cp-001",
+        "text": "Summary of 2 entries.",
+        "coveredEntryIds": [
+          "user-001",
+          "asst-001"
+        ]
+      },
+      {
+        "type": "user",
+        "turn": 2,
+        "text": "second question about projection"
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "assistant",
+        "assistant",
+        "user"
+      ],
+      "messageCount": 4,
+      "stablePrefixEnd": 3,
+      "assistantSummaryCount": 1,
+      "messageContents": [
+        "You are SwarmFlow, a coding agent.",
+        "Compact context for checkpoint cp-001.",
+        "Summary of 2 entries.",
+        "second question about projection"
+      ]
+    }
+  },
+  {
+    "id": "merge-consecutive-user",
+    "notes": "requiresAlternatingRoles 时相邻同角色消息合并，避免 provider 拒绝重复角色。",
+    "options": {
+      "requiresAlternatingRoles": true
+    },
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "first fragment"
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "second fragment"
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user"
+      ],
+      "messageCount": 2,
+      "stablePrefixEnd": 1,
+      "lastContent": "first fragment\n\nsecond fragment"
+    }
+  },
+  {
+    "id": "discarded-hidden",
+    "notes": "被标记 discarded 的条目不得进入投影。",
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "keep this"
+      },
+      {
+        "type": "assistant",
+        "turn": 1,
+        "round": 1,
+        "text": "kept answer"
+      },
+      {
+        "type": "user",
+        "turn": 2,
+        "text": "drop this",
+        "discarded": true
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "messageCount": 3,
+      "stablePrefixEnd": 1
+    }
+  },
+  {
+    "id": "reasoning-and-multi-tool",
+    "notes": "一轮内并发两个工具：thinking 必须保留，两个 tool_result 顺序与调用顺序一致。",
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "read both files"
+      },
+      {
+        "type": "reasoning",
+        "turn": 1,
+        "round": 1,
+        "text": "I should read both files in parallel."
+      },
+      {
+        "type": "assistant",
+        "turn": 1,
+        "round": 1,
+        "text": "Reading both now."
+      },
+      {
+        "type": "tool_call",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-a",
+        "name": "read_file",
+        "arguments": {
+          "path": "a.txt"
+        }
+      },
+      {
+        "type": "tool_call",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-b",
+        "name": "read_file",
+        "arguments": {
+          "path": "b.txt"
+        }
+      },
+      {
+        "type": "tool_result",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-a",
+        "name": "read_file",
+        "content": "line one"
+      },
+      {
+        "type": "tool_result",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-b",
+        "name": "read_file",
+        "content": "alpha"
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user",
+        "assistant",
+        "tool_result",
+        "tool_result"
+      ],
+      "messageCount": 5,
+      "stablePrefixEnd": 4,
+      "toolCallIds": [
+        "call-a",
+        "call-b"
+      ],
+      "toolResultIds": [
+        "call-a",
+        "call-b"
+      ],
+      "thinkingTexts": [
+        "I should read both files in parallel."
+      ],
+      "messageContents": [
+        "You are SwarmFlow, a coding agent.",
+        "read both files",
+        "Reading both now.",
+        "line one",
+        "alpha"
+      ]
+    }
+  },
+  {
+    "id": "out-of-order-results",
+    "notes": "工具并发返回时顺序不可控，投影必须按调用顺序重排，否则 provider 会对不上 tool_call_id。",
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "read both files"
+      },
+      {
+        "type": "tool_call",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-a",
+        "name": "read_file",
+        "arguments": {
+          "path": "a.txt"
+        }
+      },
+      {
+        "type": "tool_call",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-b",
+        "name": "read_file",
+        "arguments": {
+          "path": "b.txt"
+        }
+      },
+      {
+        "type": "tool_result",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-b",
+        "name": "read_file",
+        "content": "alpha"
+      },
+      {
+        "type": "tool_result",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-a",
+        "name": "read_file",
+        "content": "line one"
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user",
+        "assistant",
+        "tool_result",
+        "tool_result"
+      ],
+      "messageCount": 5,
+      "stablePrefixEnd": 4,
+      "toolResultIds": [
+        "call-a",
+        "call-b"
+      ],
+      "messageContents": [
+        "You are SwarmFlow, a coding agent.",
+        "read both files",
+        "",
+        "line one",
+        "alpha"
+      ]
+    }
+  },
+  {
+    "id": "error-result-marked",
+    "notes": "工具失败要作为 is_error 传给模型，否则模型会把错误正文当成正常输出继续走。",
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "read missing"
+      },
+      {
+        "type": "tool_call",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-err",
+        "name": "read_file",
+        "arguments": {
+          "path": "missing.txt"
+        }
+      },
+      {
+        "type": "tool_result",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-err",
+        "name": "read_file",
+        "content": "ERROR: File not found: missing.txt.",
+        "isError": true
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user",
+        "assistant",
+        "tool_result"
+      ],
+      "messageCount": 4,
+      "stablePrefixEnd": 3,
+      "toolResultIds": [
+        "call-err"
+      ],
+      "errorCount": 1,
+      "lastContent": "ERROR: File not found: missing.txt."
+    }
+  },
+  {
+    "id": "two-turns-same-round-number",
+    "notes": "roundIndex 每轮从 1 重新计数，不同 turn 的同号 round 不能被合并成一条消息。",
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "first"
+      },
+      {
+        "type": "assistant",
+        "turn": 1,
+        "round": 1,
+        "text": "one"
+      },
+      {
+        "type": "user",
+        "turn": 2,
+        "text": "second"
+      },
+      {
+        "type": "assistant",
+        "turn": 2,
+        "round": 1,
+        "text": "two"
+      },
+      {
+        "type": "user",
+        "turn": 3,
+        "text": "third"
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+        "user"
+      ],
+      "messageCount": 6,
+      "stablePrefixEnd": 5,
+      "messageContents": [
+        "You are SwarmFlow, a coding agent.",
+        "first",
+        "one",
+        "second",
+        "two",
+        "third"
+      ]
+    }
+  },
+  {
+    "id": "incomplete-middle-round",
+    "notes": "中途被打断的轮次（有 tool_call 没有 tool_result）也要补占位结果，不能让历史里留下悬空调用。",
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "go"
+      },
+      {
+        "type": "tool_call",
+        "turn": 1,
+        "round": 1,
+        "callId": "call-1",
+        "name": "read_file",
+        "arguments": {
+          "path": "a.txt"
+        }
+      },
+      {
+        "type": "user",
+        "turn": 2,
+        "text": "never mind"
+      },
+      {
+        "type": "assistant",
+        "turn": 2,
+        "round": 1,
+        "text": "ok"
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user",
+        "assistant",
+        "tool_result",
+        "user",
+        "assistant"
+      ],
+      "messageCount": 6,
+      "stablePrefixEnd": 4,
+      "toolCallIds": [
+        "call-1"
+      ],
+      "toolResultIds": [
+        "call-1"
+      ],
+      "messageContents": [
+        "You are SwarmFlow, a coding agent.",
+        "go",
+        "",
+        "",
+        "never mind",
+        "ok"
+      ]
+    }
+  },
+  {
+    "id": "token-and-status-hidden",
+    "notes": "token_update 是内部记账条目，任何情况下都不能出现在 provider 请求里。",
+    "seed": [
+      {
+        "type": "system",
+        "text": "You are SwarmFlow, a coding agent."
+      },
+      {
+        "type": "user",
+        "turn": 1,
+        "text": "hello"
+      },
+      {
+        "type": "token_update",
+        "turn": 1,
+        "inputTokens": 100,
+        "outputTokens": 10
+      },
+      {
+        "type": "assistant",
+        "turn": 1,
+        "round": 1,
+        "text": "hi"
+      }
+    ],
+    "expect": {
+      "roles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "messageCount": 3,
+      "stablePrefixEnd": 1,
+      "messageContents": [
+        "You are SwarmFlow, a coding agent.",
+        "hello",
+        "hi"
+      ]
+    }
+  }
+]

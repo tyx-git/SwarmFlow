@@ -1,0 +1,33 @@
+{
+  "taskId": "apply-single-patch",
+  "expectedOutcome": "success",
+  "steps": [
+    {
+      "tool": "read_file",
+      "toolCallId": "call-1",
+      "permissionMode": "read_only",
+      "arguments": { "path": "a.txt" },
+      "status": "success",
+      "durationMs": 800,
+      "tokens": { "input": 900, "output": 90, "cacheRead": 600 }
+    },
+    {
+      "tool": "apply_patch",
+      "toolCallId": "call-2",
+      "permissionMode": "reversible",
+      "arguments": {},
+      "status": "success",
+      "durationMs": 900,
+      "tokens": { "input": 1000, "output": 100, "cacheRead": 700 }
+    },
+    {
+      "tool": "bash",
+      "toolCallId": "call-3",
+      "permissionMode": "reversible",
+      "arguments": { "command": "cat a.txt" },
+      "status": "success",
+      "durationMs": 400,
+      "tokens": { "input": 700, "output": 70, "cacheRead": 500 }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "taskId": "read-file-window",
+  "expectedOutcome": "success",
+  "steps": [
+    {
+      "tool": "read_file",
+      "toolCallId": "call-1",
+      "permissionMode": "read_only",
+      "arguments": { "path": "src/tools/read_file.ts", "start_line": 300, "end_line": 330 },
+      "status": "success",
+      "durationMs": 900,
+      "tokens": { "input": 600, "output": 60, "cacheRead": 400 }
+    },
+    {
+      "tool": "read_file",
+      "toolCallId": "call-2",
+      "permissionMode": "read_only",
+      "arguments": { "path": "src/tools/read_file.ts", "start_line": 331, "end_line": 360 },
+      "status": "success",
+      "durationMs": 300,
+      "tokens": { "input": 600, "output": 60, "cacheRead": 500 }
+    }
+  ]
+}

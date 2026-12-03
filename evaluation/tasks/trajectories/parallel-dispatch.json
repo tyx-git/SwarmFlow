@@ -1,0 +1,79 @@
+{
+  "taskId": "parallel-dispatch",
+  "expectedOutcome": "success",
+  "steps": [
+    {
+      "tool": "read_file",
+      "toolCallId": "call-1",
+      "permissionMode": "read_only",
+      "arguments": { "path": "src/env.ts" },
+      "status": "success",
+      "durationMs": 500,
+      "tokens": { "input": 900, "output": 90, "cacheRead": 700 }
+    },
+    {
+      "tool": "read_file",
+      "toolCallId": "call-2",
+      "permissionMode": "read_only",
+      "arguments": { "path": "src/error/base.ts" },
+      "status": "success",
+      "durationMs": 600,
+      "tokens": { "input": 950, "output": 95, "cacheRead": 750 }
+    },
+    {
+      "tool": "read_file",
+      "toolCallId": "call-3",
+      "permissionMode": "read_only",
+      "arguments": { "path": "src/tools/share/types.ts" },
+      "status": "success",
+      "durationMs": 500,
+      "tokens": { "input": 1000, "output": 100, "cacheRead": 800 }
+    },
+    {
+      "tool": "apply_patch",
+      "toolCallId": "call-4",
+      "permissionMode": "reversible",
+      "arguments": {},
+      "status": "error",
+      "reason": "TOOL_EXECUTION_FAILED",
+      "durationMs": 1200,
+      "tokens": { "input": 1100, "output": 110, "cacheRead": 900 }
+    },
+    {
+      "tool": "read_file",
+      "toolCallId": "call-5",
+      "permissionMode": "read_only",
+      "arguments": { "path": "src/tools/apply_patch.ts" },
+      "status": "success",
+      "durationMs": 700,
+      "tokens": { "input": 1150, "output": 115, "cacheRead": 950 }
+    },
+    {
+      "tool": "bash",
+      "toolCallId": "call-6",
+      "permissionMode": "reversible",
+      "arguments": { "command": "git status --short" },
+      "status": "success",
+      "durationMs": 900,
+      "tokens": { "input": 1200, "output": 120, "cacheRead": 1000 }
+    },
+    {
+      "tool": "search_context",
+      "toolCallId": "call-7",
+      "permissionMode": "read_only",
+      "arguments": { "query": "patch apply failure", "limit": 5 },
+      "status": "success",
+      "durationMs": 800,
+      "tokens": { "input": 950, "output": 95, "cacheRead": 750 }
+    },
+    {
+      "tool": "apply_patch",
+      "toolCallId": "call-8",
+      "permissionMode": "reversible",
+      "arguments": {},
+      "status": "success",
+      "durationMs": 900,
+      "tokens": { "input": 950, "output": 95, "cacheRead": 550 }
+    }
+  ]
+}

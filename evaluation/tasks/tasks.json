@@ -1,0 +1,40 @@
+{
+  "tasks": [
+    {
+      "id": "read-file-window",
+      "title": "读取指定行窗口",
+      "prompt": "读取 src/tools/read_file.ts 的第 300-360 行，并报告窗口的起止行号与总行数。",
+      "budget": { "maxSteps": 3, "maxDurationMs": 20000, "maxTokens": 5000 }
+    },
+    {
+      "id": "apply-single-patch",
+      "title": "应用单文件补丁",
+      "prompt": "在 a.txt 末尾追加一行 'line four'，并在报告里给出 changedPaths。",
+      "budget": { "maxSteps": 4, "maxDurationMs": 30000, "maxTokens": 8000 }
+    },
+    {
+      "id": "compact-and-recall",
+      "title": "压缩后召回历史决策",
+      "prompt": "执行一次上下文压缩，然后用 search_context 找回被折叠的架构决策。",
+      "budget": { "maxSteps": 6, "maxDurationMs": 60000, "maxTokens": 20000 }
+    },
+    {
+      "id": "parallel-dispatch",
+      "title": "并发派发独立读取",
+      "prompt": "同时派发三个互不相关的读取任务，失败后重试一次，并汇总结果。",
+      "budget": { "maxSteps": 10, "maxDurationMs": 90000, "maxTokens": 30000 }
+    },
+    {
+      "id": "find-symbol-usage",
+      "title": "定位符号的所有使用点",
+      "prompt": "找出 TOOL_DEFINITIONS 在哪里被定义、被哪些文件引用，并读一遍调度器的实现。",
+      "budget": { "maxSteps": 6, "maxDurationMs": 20000, "maxTokens": 6000 }
+    },
+    {
+      "id": "recover-from-tool-error",
+      "title": "工具报错后自行纠正",
+      "prompt": "读取 src/tools/diff.ts；如果不存在，先看看 src/tools 下有哪些文件，再读正确的那一个。",
+      "budget": { "maxSteps": 6, "maxDurationMs": 20000, "maxTokens": 6000 }
+    }
+  ]
+}

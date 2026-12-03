@@ -1,0 +1,98 @@
+{
+  "description": "端到端脚本化任务：用真实 dispatcher + 真实上下文日志跑「决定 → 调工具 → 记账」循环，步数/耗时/消耗都在真实执行链路上测量。",
+  "tasks": [
+    {
+      "id": "apply-patch-then-verify",
+      "title": "按补丁新增文件，再读回并用 shell 核对",
+      "prompt": "在 notes 目录下新建 hello.txt，内容为 hello，然后读回确认，最后跑一条命令确认环境可用。",
+      "budget": { "maxSteps": 6, "maxDurationMs": 30000, "maxTokens": 4000 },
+      "plan": [
+        {
+          "tool": "apply_patch",
+          "arguments": {},
+          "payload": "*** Begin Patch\n*** Add File: notes/hello.txt\n+hello\n*** End Patch\n"
+        },
+        { "tool": "read_file", "arguments": { "path": "notes/hello.txt" } },
+        { "tool": "bash", "arguments": { "command": "echo done" } }
+      ],
+      "expect": {
+        "files": { "notes/hello.txt": "hello\n" },
+        "stepStatuses": ["success", "success", "success"],
+        "lastContentIncludes": ["done"]
+      }
+    },
+    {
+      "id": "recover-from-missing-file",
+      "title": "读到不存在的文件后自我纠正并完成任务",
+      "prompt": "先读 missing.txt（不存在），失败后改为读 a.txt，然后新建 recovered.txt 写入 recovered，最后跑命令收尾。",
+      "budget": { "maxSteps": 6, "maxDurationMs": 30000, "maxTokens": 6000 },
+      "plan": [
+        { "tool": "read_file", "arguments": { "path": "missing.txt" } },
+        { "tool": "read_file", "arguments": { "path": "a.txt" } },
+        {
+          "tool": "apply_patch",
+          "arguments": {},
+          "payload": "*** Begin Patch\n*** Add File: recovered.txt\n+recovered\n*** End Patch\n"
+        },
+        { "tool": "bash", "arguments": { "command": "echo recovered" } }
+      ],
+      "expect": {
+        "files": { "recovered.txt": "recovered\n" },
+        "stepStatuses": ["error", "success", "success", "success"],
+        "lastContentIncludes": ["recovered"]
+      }
+    },
+    {
+      "id": "inspect-and-move-file",
+      "title": "读旧文件、改内容并改名",
+      "prompt": "读 b.txt，把它第一行改成 ALPHA，并重命名为 renamed.txt。",
+      "budget": { "maxSteps": 5, "maxDurationMs": 30000, "maxTokens": 5000 },
+      "plan": [
+        { "tool": "read_file", "arguments": { "path": "b.txt" } },
+        {
+          "tool": "apply_patch",
+          "arguments": {},
+          "payload": "*** Begin Patch\n*** Update File: b.txt\n*** Move to: renamed.txt\n@@\n-alpha\n+ALPHA\n*** End Patch\n"
+        },
+        { "tool": "read_file", "arguments": { "path": "renamed.txt" } }
+      ],
+      "expect": {
+        "files": { "b.txt": null, "renamed.txt": "ALPHA\nbeta\n" },
+        "stepStatuses": ["success", "success", "success"],
+        "lastContentIncludes": ["ALPHA"]
+      }
+    },
+    {
+      "id": "search-compressed-history",
+      "title": "压缩后用检索找回被折叠的约束",
+      "prompt": "先读 a.txt，然后从压缩历史里检索与缓存断点有关的约束并汇报。",
+      "budget": { "maxSteps": 5, "maxDurationMs": 30000, "maxTokens": 5000 },
+      "documents": [
+        {
+          "id": "sum-001",
+          "kind": "summary",
+          "text": "决策：缓存断点必须落在稳定前缀末尾，压缩后不得移动。",
+          "turnIndex": 3,
+          "timestamp": 300,
+          "blockId": "cp-001"
+        },
+        {
+          "id": "user-002",
+          "kind": "entry",
+          "text": "请确认缓存断点不会因为压缩而失效。",
+          "turnIndex": 2,
+          "timestamp": 200
+        }
+      ],
+      "plan": [
+        { "tool": "read_file", "arguments": { "path": "a.txt" } },
+        { "tool": "search_context", "arguments": { "query": "缓存断点", "limit": 3 } }
+      ],
+      "expect": {
+        "files": {},
+        "stepStatuses": ["success", "success"],
+        "lastContentIncludes": ["sum-001"]
+      }
+    }
+  ]
+}

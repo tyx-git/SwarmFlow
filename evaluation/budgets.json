@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "toolAccuracyMin": 1,
+  "toolSuccessRateMin": 0.85,
+  "recoveryRateMin": 1,
+  "avgStepsMax": 5,
+  "p95StepsMax": 8,
+  "avgDurationMsMax": 4000,
+  "loopAvgDurationMsMax": 20000,
+  "avgTokensPerTaskMax": 5000,
+  "cacheHitRateMin": 0.4,
+  "compressionRatioMax": 0.5,
+  "orchestrationSuccessRateMin": 1,
+  "requirementRecallMin": 1,
+  "supersessionAccuracyMin": 1,
+  "objectiveRetentionMin": 1,
+  "contextDriftMax": 0
+}

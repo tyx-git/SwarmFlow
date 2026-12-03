@@ -1,0 +1,436 @@
+{
+  "ranking": [
+    {
+      "id": "phrase-dominates",
+      "requirement": "整句命中的片段必须排在零散词命中的片段之前",
+      "query": "cache breakpoint",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "a",
+          "kind": "summary",
+          "text": "Cache breakpoint is applied to the stable prefix.",
+          "turnIndex": 2,
+          "timestamp": 100
+        },
+        {
+          "id": "b",
+          "kind": "entry",
+          "text": "cache cache cache",
+          "turnIndex": 3,
+          "timestamp": 200
+        }
+      ],
+      "expect": {
+        "ids": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "id": "tie-break-recency",
+      "requirement": "相关度相同时，越新的片段越靠前",
+      "query": "alpha beta",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "older",
+          "kind": "entry",
+          "text": "alpha beta",
+          "turnIndex": 1,
+          "timestamp": 10
+        },
+        {
+          "id": "newer",
+          "kind": "entry",
+          "text": "alpha beta",
+          "turnIndex": 2,
+          "timestamp": 20
+        }
+      ],
+      "expect": {
+        "ids": [
+          "newer",
+          "older"
+        ]
+      }
+    },
+    {
+      "id": "id-ascending-tiebreak",
+      "requirement": "相关度与时间都相同时按 id 升序，保证检索结果稳定可复现",
+      "query": "gamma delta",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "doc-b",
+          "kind": "entry",
+          "text": "gamma delta",
+          "turnIndex": 1,
+          "timestamp": 5
+        },
+        {
+          "id": "doc-a",
+          "kind": "summary",
+          "text": "gamma delta",
+          "turnIndex": 1,
+          "timestamp": 5
+        }
+      ],
+      "expect": {
+        "ids": [
+          "doc-a",
+          "doc-b"
+        ]
+      }
+    },
+    {
+      "id": "limit-truncation",
+      "requirement": "limit 在排序之后截断，只保留最相关的 N 条",
+      "query": "beta",
+      "limit": 2,
+      "documents": [
+        {
+          "id": "doc-1",
+          "kind": "entry",
+          "text": "beta one",
+          "turnIndex": 1,
+          "timestamp": 3
+        },
+        {
+          "id": "doc-2",
+          "kind": "entry",
+          "text": "beta beta two",
+          "turnIndex": 2,
+          "timestamp": 2
+        },
+        {
+          "id": "doc-3",
+          "kind": "entry",
+          "text": "beta three",
+          "turnIndex": 3,
+          "timestamp": 1
+        }
+      ],
+      "expect": {
+        "ids": [
+          "doc-2",
+          "doc-1"
+        ]
+      }
+    },
+    {
+      "id": "case-insensitive",
+      "requirement": "大小写不应影响命中",
+      "query": "CACHE BREAKPOINT",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "lower",
+          "kind": "summary",
+          "text": "we keep the cache breakpoint stable",
+          "turnIndex": 1,
+          "timestamp": 1
+        }
+      ],
+      "expect": {
+        "ids": [
+          "lower"
+        ]
+      }
+    },
+    {
+      "id": "cjk-query",
+      "requirement": "中文查询同样要能命中中文片段",
+      "query": "缓存断点",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "cjk",
+          "kind": "entry",
+          "text": "上下文压缩后缓存断点保持稳定",
+          "turnIndex": 4,
+          "timestamp": 1
+        }
+      ],
+      "expect": {
+        "ids": [
+          "cjk"
+        ]
+      }
+    },
+    {
+      "id": "no-match",
+      "requirement": "零命中时返回空列表，不用低相关结果充数",
+      "query": "zzz",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "doc-1",
+          "kind": "entry",
+          "text": "beta one",
+          "turnIndex": 1,
+          "timestamp": 3
+        }
+      ],
+      "expect": {
+        "ids": []
+      }
+    },
+    {
+      "id": "query-with-trailing-punctuation",
+      "requirement": "问句带标点时也必须命中：模型常把整句问题原样当查询",
+      "query": "缓存断点？",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "cjk",
+          "kind": "entry",
+          "text": "上下文压缩后缓存断点保持稳定",
+          "turnIndex": 4,
+          "timestamp": 1
+        }
+      ],
+      "expect": {
+        "ids": [
+          "cjk"
+        ]
+      }
+    },
+    {
+      "id": "query-with-period",
+      "requirement": "英文查询末尾的句号同样是分隔符，不是待匹配字符",
+      "query": "cache breakpoint.",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "en",
+          "kind": "summary",
+          "text": "keep the cache breakpoint stable",
+          "turnIndex": 2,
+          "timestamp": 1
+        }
+      ],
+      "expect": {
+        "ids": [
+          "en"
+        ]
+      }
+    },
+    {
+      "id": "query-with-full-width-space",
+      "requirement": "全角空格分隔的词也要按「或」匹配，不能整体当成一个短语",
+      "query": "缓存　断点",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "cjk",
+          "kind": "entry",
+          "text": "上下文压缩后缓存断点保持稳定",
+          "turnIndex": 4,
+          "timestamp": 1
+        }
+      ],
+      "expect": {
+        "ids": [
+          "cjk"
+        ]
+      }
+    },
+    {
+      "id": "query-with-collapsed-spaces",
+      "requirement": "多个连续空格与单个空格等价",
+      "query": "cache    breakpoint",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "en",
+          "kind": "entry",
+          "text": "the cache breakpoint is applied",
+          "turnIndex": 1,
+          "timestamp": 1
+        }
+      ],
+      "expect": {
+        "ids": [
+          "en"
+        ]
+      }
+    },
+    {
+      "id": "partial-token-overlap",
+      "requirement": "命中部分关键词就应召回（宁可多召回也不要漏掉相关历史）",
+      "query": "cache breakpoint",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "partial",
+          "kind": "entry",
+          "text": "cached breakpoints were applied earlier",
+          "turnIndex": 5,
+          "timestamp": 1
+        }
+      ],
+      "expect": {
+        "ids": [
+          "partial"
+        ]
+      }
+    },
+    {
+      "id": "whitespace-only-query",
+      "requirement": "空白查询直接返回空，不能把所有文档都当成命中",
+      "query": "   ",
+      "limit": 10,
+      "documents": [
+        {
+          "id": "a",
+          "kind": "entry",
+          "text": "anything",
+          "turnIndex": 1,
+          "timestamp": 1
+        }
+      ],
+      "expect": {
+        "ids": []
+      }
+    },
+    {
+      "id": "limit-zero",
+      "requirement": "limit 为 0 时返回空，不能越界返回 1 条",
+      "query": "beta",
+      "limit": 0,
+      "documents": [
+        {
+          "id": "a",
+          "kind": "entry",
+          "text": "beta",
+          "turnIndex": 1,
+          "timestamp": 1
+        }
+      ],
+      "expect": {
+        "ids": []
+      }
+    }
+  ],
+  "excerpts": [
+    {
+      "id": "windowed",
+      "requirement": "超长文本围绕首个命中开窗，加省略号且不超出 maxChars",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa breakpoint bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "query": "breakpoint",
+      "maxChars": 100,
+      "expect": {
+        "maxLength": 100,
+        "includes": "breakpoint",
+        "startsWithEllipsis": true,
+        "endsWithEllipsis": true
+      }
+    },
+    {
+      "id": "verbatim",
+      "requirement": "文本本身不超过 maxChars 时原样返回，不加省略号",
+      "text": "short text with breakpoint inside",
+      "query": "breakpoint",
+      "maxChars": 300,
+      "expect": {
+        "maxLength": 300,
+        "includes": "breakpoint",
+        "startsWithEllipsis": false,
+        "endsWithEllipsis": false
+      }
+    },
+    {
+      "id": "query-not-found",
+      "requirement": "查询词不在正文里时从开头截取，不能返回空字符串",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "query": "zzz",
+      "maxChars": 80,
+      "expect": {
+        "maxLength": 80,
+        "startsWithEllipsis": false,
+        "endsWithEllipsis": true,
+        "equals": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"
+      }
+    },
+    {
+      "id": "hit-at-beginning",
+      "requirement": "命中在开头时不要加前导省略号",
+      "text": "breakpoint bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "query": "breakpoint",
+      "maxChars": 60,
+      "expect": {
+        "maxLength": 60,
+        "includes": "breakpoint",
+        "startsWithEllipsis": false,
+        "endsWithEllipsis": true
+      }
+    },
+    {
+      "id": "hit-at-end",
+      "requirement": "命中在结尾时不要加尾部省略号",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa breakpoint",
+      "query": "breakpoint",
+      "maxChars": 60,
+      "expect": {
+        "maxLength": 60,
+        "includes": "breakpoint",
+        "startsWithEllipsis": true,
+        "endsWithEllipsis": false
+      }
+    },
+    {
+      "id": "tiny-budget",
+      "requirement": "maxChars 很小时也必须守住长度上限（差一个字符就会撑爆调用方的预算）",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa breakpoint bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "query": "breakpoint",
+      "maxChars": 20,
+      "expect": {
+        "maxLength": 20,
+        "startsWithEllipsis": true,
+        "endsWithEllipsis": true
+      }
+    },
+    {
+      "id": "collapse-whitespace",
+      "requirement": "摘录要折叠换行与连续空白，便于在单行结果里阅读",
+      "text": "line one\n\nline two\nbreakpoint here",
+      "query": "breakpoint",
+      "maxChars": 100,
+      "expect": {
+        "maxLength": 100,
+        "includes": "breakpoint",
+        "startsWithEllipsis": false,
+        "endsWithEllipsis": false,
+        "equals": "line one line two breakpoint here"
+      }
+    },
+    {
+      "id": "empty-text",
+      "requirement": "空正文返回空字符串，不要凭空造出省略号",
+      "text": "",
+      "query": "breakpoint",
+      "maxChars": 40,
+      "expect": {
+        "maxLength": 40,
+        "startsWithEllipsis": false,
+        "endsWithEllipsis": false,
+        "equals": ""
+      }
+    },
+    {
+      "id": "cjk-truncation",
+      "requirement": "中文按字符截断，长度上限同样必须守住",
+      "text": "上下文压缩后缓存断点保持稳定尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾尾",
+      "query": "缓存断点",
+      "maxChars": 40,
+      "expect": {
+        "maxLength": 40,
+        "includes": "缓存断点",
+        "startsWithEllipsis": false,
+        "endsWithEllipsis": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "taskId": "find-symbol-usage",
+  "expectedOutcome": "success",
+  "steps": [
+    {
+      "tool": "read_file",
+      "toolCallId": "call-1",
+      "permissionMode": "read_only",
+      "arguments": { "path": "src/tools/regtools.ts" },
+      "status": "success",
+      "durationMs": 800,
+      "tokens": { "input": 700, "output": 70, "cacheRead": 500 }
+    },
+    {
+      "tool": "bash",
+      "toolCallId": "call-2",
+      "permissionMode": "reversible",
+      "arguments": { "command": "grep -rn \"TOOL_DEFINITIONS\" src" },
+      "status": "success",
+      "durationMs": 400,
+      "tokens": { "input": 900, "output": 90, "cacheRead": 700 }
+    },
+    {
+      "tool": "read_file",
+      "toolCallId": "call-3",
+      "permissionMode": "read_only",
+      "arguments": { "path": "src/tools/tooldispatch.ts" },
+      "status": "success",
+      "durationMs": 700,
+      "tokens": { "input": 800, "output": 80, "cacheRead": 600 }
+    }
+  ]
+}
