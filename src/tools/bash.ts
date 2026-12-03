@@ -27,7 +27,6 @@ import {
   BASH_SEED_OUTPUT_CHARS,
   BASH_SPILL_KEEP_LAST,
   BASH_TIMEOUT_KILL_SIGNAL,
-  PermissionMode,
 } from "../env.js";
 import { appError, err, ok } from "../error/base.js";
 import {
@@ -37,12 +36,7 @@ import {
   killProcessTree,
   type Terminal,
 } from "../platform/whatshell.js";
-import type {
-  ToolContext,
-  ToolDefinition,
-  ToolOutcome,
-  ToolResult,
-} from "./share/types.js";
+import type { ToolContext, ToolOutcome, ToolResult } from "./share/types.js";
 import { truncateMiddle } from "./share/outlimit.js";
 
 export interface BashInput {
@@ -195,10 +189,7 @@ export async function executeBash(
   ctx: ToolContext,
   budgetMs: number = BASH_MAX_TIMEOUT * 1000,
 ): Promise<ToolOutcome> {
-  const command = typeof input.command === "string" ? input.command.trim() : "";
-  if (command.length === 0) {
-    return err(appError("BASH_INVALID_ARGUMENT", "bash requires a non-empty 'command' string."));
-  }
+  const command = input.command.trim();
 
   let terminal: Terminal;
   try {
@@ -366,27 +357,3 @@ export async function executeBash(
     }, budgetMs);
   });
 }
-
-export const BASH_TOOL: ToolDefinition<BashInput> = {
-  name: "bash",
-  permission: PermissionMode.Reversible,
-  description:
-    "Run a shell command in the workspace root and return its stdout, stderr and exit code. " +
-    "Commands run through the detected shell (Git Bash when available on Windows, otherwise " +
-    "PowerShell; bash/sh on POSIX). The call returns as soon as the command exits; 600 seconds " +
-    "is a deadline, not a fixed wait. If the command is still running at the deadline it is moved " +
-    "to the background (NOT killed), and the result contains a shell id and the absolute log path; " +
-    "read that log with read_file(tail_lines=200). await_event is not implemented yet.",
-  inputSchema: {
-    type: "object",
-    additionalProperties: false,
-    required: ["command"],
-    properties: {
-      command: {
-        type: "string",
-        description: "Shell command to execute in the workspace root.",
-      },
-    },
-  },
-  execute: executeBash,
-};

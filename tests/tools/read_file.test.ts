@@ -9,7 +9,7 @@ import {
   READ_MAX_CHARS,
   READ_MAX_IMAGE_SIZE,
 } from "../../src/env.js";
-import { READ_FILE_TOOL } from "../../src/tools/regtools.js";
+import { ReadFile } from "../../src/tools/regtools.js";
 import {
   executeReadFile,
   type ReadFileInput,
@@ -288,33 +288,6 @@ describe("read_file: error model", () => {
     const error = errorOf(await executeReadFile({ path: filePath }, { workspaceRoot: dir }));
     expect(error.code).toBe("READ_FILE_BINARY_UNSUPPORTED");
   });
-
-  it("rejects invalid window arguments with field names", async () => {
-    const dir = await makeDir();
-    const filePath = await makeFile(dir, "ok.txt", "x\n");
-    const invalidInputs = [
-      { path: "" },
-      { path: filePath, start_line: 0 },
-      { path: filePath, limit: 0 },
-      { path: filePath, end_line: 0 },
-      { path: filePath, max_line_chars: 0 },
-    ];
-    for (const input of invalidInputs) {
-      const error = errorOf(await executeReadFile(input as ReadFileInput, { workspaceRoot: dir }));
-      expect(error.code).toBe("READ_FILE_INVALID_ARGUMENT");
-    }
-  });
-
-  it("rejects the removed offset alias and points at start_line", async () => {
-    const dir = await makeDir();
-    const filePath = await makeFile(dir, "ok.txt", "x\n");
-    const error = errorOf(
-      await executeReadFile({ path: filePath, offset: 5 } as unknown as ReadFileInput, { workspaceRoot: dir }),
-    );
-    expect(error.code).toBe("READ_FILE_INVALID_ARGUMENT");
-    expect(error.message).toContain("offset");
-    expect(error.message).toContain("start_line");
-  });
 });
 
 describe("read_file: images", () => {
@@ -406,11 +379,11 @@ describe("read_file: concurrency", () => {
 
 describe("read_file: tool definition", () => {
   it("exposes the expected schema without offset", () => {
-    const schema = READ_FILE_TOOL.inputSchema as {
+    const schema = ReadFile.inputSchema as {
       properties?: Record<string, unknown>;
       required?: string[];
     };
-    expect(READ_FILE_TOOL.name).toBe("read_file");
+    expect(ReadFile.name).toBe("read_file");
     expect(schema.required).toEqual(["path"]);
     expect(Object.keys(schema.properties ?? {})).toEqual([
       "path",
@@ -420,92 +393,18 @@ describe("read_file: tool definition", () => {
       "max_line_chars",
       "tail_lines",
     ]);
+    const properties = schema.properties ?? {};
+    expect(properties["path"]).toMatchObject({ type: "string", minLength: 1 });
+    expect(properties["start_line"]).toMatchObject({ type: "integer", minimum: 1 });
+    expect(properties["end_line"]).toMatchObject({ type: "integer", minimum: -1 });
+    expect(properties["limit"]).toMatchObject({ type: "integer", minimum: 1 });
+    expect(properties["max_line_chars"]).toMatchObject({ type: "integer", minimum: 1 });
+    expect(properties["tail_lines"]).toMatchObject({ type: "integer", minimum: 1 });
+    expect(properties["start_line"]).toHaveProperty("description", expect.stringContaining("offset"));
   });
 });
 
-describe("read_file: malformed model arguments", () => {
-  it("rejects non-string paths with the field name", async () => {
-    for (const path of [123, null, true, [], {}]) {
-      const error = errorOf(
-        await executeReadFile({ path } as unknown as ReadFileInput, { workspaceRoot: "." }),
-      );
-      expect(error.code).toBe("READ_FILE_INVALID_ARGUMENT");
-      expect(error.message).toContain("path");
-    }
-  });
-
-  it("rejects invalid numeric fields with their names", async () => {
-    const dir = await makeDir();
-    const filePath = await makeFile(dir, "ok.txt", "x\n");
-    const base = { path: filePath };
-    const cases: Array<[Record<string, unknown>, string]> = [
-      [{ ...base, start_line: 0 }, "start_line"],
-      [{ ...base, start_line: -1 }, "start_line"],
-      [{ ...base, start_line: 1.5 }, "start_line"],
-      [{ ...base, start_line: Number.NaN }, "start_line"],
-      [{ ...base, start_line: Number.POSITIVE_INFINITY }, "start_line"],
-      [{ ...base, start_line: "2" }, "start_line"],
-      [{ ...base, end_line: 0 }, "end_line"],
-      [{ ...base, end_line: -2 }, "end_line"],
-      [{ ...base, end_line: "3" }, "end_line"],
-      [{ ...base, limit: 0 }, "limit"],
-      [{ ...base, limit: -1 }, "limit"],
-      [{ ...base, limit: 1.5 }, "limit"],
-      [{ ...base, tail_lines: 0 }, "tail_lines"],
-      [{ ...base, max_line_chars: 0 }, "max_line_chars"],
-      [{ ...base, max_line_chars: 1.5 }, "max_line_chars"],
-    ];
-
-    for (const [input, field] of cases) {
-      const error = errorOf(
-        await executeReadFile(input as unknown as ReadFileInput, { workspaceRoot: dir }),
-      );
-      expect(error.code).toBe("READ_FILE_INVALID_ARGUMENT");
-      expect(error.message).toContain(field);
-    }
-  });
-
-  it("treats explicit null optional fields as omitted", async () => {
-    const dir = await makeDir();
-    const filePath = await makeFile(dir, "ok.txt", "a\nb\n");
-    const text = textOf(
-      await executeReadFile(
-        {
-          path: filePath,
-          start_line: null,
-          end_line: null,
-          limit: null,
-          tail_lines: null,
-          max_line_chars: null,
-        } as unknown as ReadFileInput,
-        { workspaceRoot: dir },
-      ),
-    );
-    expect(text).toContain("Lines 1-2 of 2");
-  });
-
-  it("rejects unknown keys with the key name", async () => {
-    const dir = await makeDir();
-    const filePath = await makeFile(dir, "ok.txt", "x\n");
-    const error = errorOf(
-      await executeReadFile(
-        { path: filePath, cwd: dir } as unknown as ReadFileInput,
-        { workspaceRoot: dir },
-      ),
-    );
-    expect(error.code).toBe("READ_FILE_INVALID_ARGUMENT");
-    expect(error.message).toContain("cwd");
-  });
-
-  it("does not apply string-array repair to a path today", async () => {
-    const dir = await makeDir();
-    await makeFile(dir, "ok.txt", "x\n");
-    const error = errorOf(
-      await executeReadFile({ path: '["ok.txt"]' }, { workspaceRoot: dir }),
-    );
-    expect(error.code).toBe("READ_FILE_NOT_FOUND");
-  });
-
+describe("read_file: content edge cases", () => {
   it("clamps max_line_chars below the floor instead of failing", async () => {
     const dir = await makeDir();
     const filePath = await makeFile(dir, "long.txt", "x".repeat(120));
@@ -515,17 +414,6 @@ describe("read_file: malformed model arguments", () => {
     expect(text).toContain("—(line truncated at 80 chars)");
   });
 
-  it("accepts tail_lines above the schema maximum at runtime", async () => {
-    const dir = await makeDir();
-    const filePath = await makeFile(dir, "three.txt", "a\nb\nc\n");
-    const text = textOf(
-      await executeReadFile({ path: filePath, tail_lines: 2001 }, { workspaceRoot: dir }),
-    );
-    expect(text).toContain("Lines 1-3 of 3");
-  });
-});
-
-describe("read_file: content edge cases", () => {
   it("preserves a UTF-8 BOM on the first line", async () => {
     const dir = await makeDir();
     const filePath = await makeFile(dir, "bom.txt", "\uFEFFfirst\nsecond\n");

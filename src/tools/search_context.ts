@@ -9,7 +9,7 @@ import {
   type SearchHit,
 } from "../context/search.js";
 import type { ToolContext, ToolOutcome, ToolResult } from "./share/types.js";
-import { DEFAULT_LIMIT, MAX_LIMIT} from "../env.js"
+import { DEFAULT_LIMIT } from "../env.js";
 
 export interface SearchContextInput {
   query: string;
@@ -18,13 +18,6 @@ export interface SearchContextInput {
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-// limit 缺省返回默认值；非法值返回 null（由调用方转成错误）。
-function parseLimit(value: unknown): number | null {
-  if (value === undefined) return DEFAULT_LIMIT;
-  if (typeof value !== "number" || !Number.isInteger(value)) return null;
-  return value >= 1 && value <= MAX_LIMIT ? value : null;
 }
 
 function formatMatches(query: string, hits: readonly SearchHit[]): string {
@@ -52,25 +45,8 @@ export async function executeSearchContext(
   input: SearchContextInput,
   ctx: ToolContext,
 ): Promise<ToolOutcome> {
-  const query = typeof input.query === "string" ? input.query.trim() : "";
-  if (query.length === 0) {
-    return err(
-      appError(
-        "SEARCH_CONTEXT_INVALID_ARGUMENT",
-        "search_context requires a non-empty 'query' string.",
-      ),
-    );
-  }
-
-  const limit = parseLimit(input.limit);
-  if (limit === null) {
-    return err(
-      appError(
-        "SEARCH_CONTEXT_INVALID_ARGUMENT",
-        `search_context 'limit' must be an integer between 1 and ${MAX_LIMIT}.`,
-      ),
-    );
-  }
+  const query = input.query.trim();
+  const limit = input.limit ?? DEFAULT_LIMIT;
 
   const provider = ctx.searchContext;
   if (!provider) {

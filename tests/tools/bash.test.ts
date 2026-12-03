@@ -109,13 +109,6 @@ describe("executeBash — foreground result", () => {
     const printed = textOf(outcome).split("\n")[1].trim();
     expect(printed.toLowerCase()).toBe(workspaceRoot.toLowerCase());
   });
-
-  it("rejects an empty command", async () => {
-    const outcome = await executeBash({ command: "   " } as BashInput, { workspaceRoot: "." });
-    expect(outcome.ok).toBe(false);
-    if (outcome.ok) throw new Error("unreachable");
-    expect(outcome.code).toBe("BASH_INVALID_ARGUMENT");
-  });
 });
 
 describe("executeBash — truncation and spill", () => {

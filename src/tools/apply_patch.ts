@@ -24,6 +24,8 @@ import { resolveToolPath, toDisplayPath } from "./share/scoping.js";
 import {
   ApplyPatchFailure,
   applyHunks,
+  BEGIN_PATCH_MARKER,
+  END_PATCH_MARKER,
   formatParseError,
   parsePatch,
   ParseError,
@@ -160,22 +162,12 @@ export async function executeApplyPatch(
   input: ApplyPatchInput,
   ctx: ToolContext,
 ): Promise<ToolOutcome> {
-  if (Object.keys(input).length > 0) {
-    return err(
-      appError(
-        "EDIT_INVALID_ARGUMENT",
-        "apply_patch takes no JSON arguments. Put the raw patch in the message body between " +
-          "'*** Begin Patch' and '*** End Patch'.",
-      ),
-    );
-  }
-
   const patchText = ctx.patchText;
   if (typeof patchText !== "string" || patchText.trim() === "") {
     return err(
       appError(
         "EDIT_MISSING_PATCH",
-        "No patch found. Put the raw patch in the message body between '*** Begin Patch' and '*** End Patch'.",
+        `No patch found. Put the raw patch in the message body between '${BEGIN_PATCH_MARKER}' and '${END_PATCH_MARKER}'.`,
       ),
     );
   }

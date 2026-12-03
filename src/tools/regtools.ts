@@ -1,17 +1,18 @@
 // 模型可调用工具的注册表：这里只放 ToolDefinition（名称、描述、schema、执行器引用），
 // 执行逻辑留在各自模块，便于一处查看"有哪些工具、对模型怎么描述"。
 
-import { PermissionMode, READ_MAX_LINES } from "../env.js";
-import { BASH_TOOL } from "./bash.js";
+import { DEFAULT_LIMIT, MAX_LIMIT, PermissionMode, READ_MAX_LINES } from "../env.js";
 import { executeApplyPatch, type ApplyPatchInput } from "./apply_patch.js";
+import { executeBash, type BashInput } from "./bash.js";
 import { executeReadFile, type ReadFileInput } from "./read_file.js";
 import {
   executeSearchContext,
   type SearchContextInput,
 } from "./search_context.js";
+import { BEGIN_PATCH_MARKER, END_PATCH_MARKER } from "./share/patches/index.js";
 import type { ToolDefinition } from "./share/types.js";
 
-export const READ_FILE_TOOL: ToolDefinition<ReadFileInput> = {
+export const ReadFile: ToolDefinition<ReadFileInput> = {
   name: "read_file",
   permission: PermissionMode.ReadOnly,
   description:
@@ -27,14 +28,19 @@ export const READ_FILE_TOOL: ToolDefinition<ReadFileInput> = {
     additionalProperties: false,
     required: ["path"],
     properties: {
-      path: { type: "string", description: "File path, absolute or relative to the workspace root." },
+      path: {
+        type: "string",
+        minLength: 1,
+        description: "File path, absolute or relative to the workspace root.",
+      },
       start_line: {
         type: "integer",
         minimum: 1,
-        description: "First line to read (1-based). Defaults to 1.",
+        description: "First line to read (1-based). Defaults to 1. Use this instead of 'offset'.",
       },
       end_line: {
         type: "integer",
+        minimum: -1,
         description: "Last line to read (inclusive). -1 reads to EOF. Prefer start_line + limit for paging.",
       },
       limit: {
@@ -58,12 +64,12 @@ export const READ_FILE_TOOL: ToolDefinition<ReadFileInput> = {
   execute: executeReadFile,
 };
 
-export const APPLY_PATCH_TOOL: ToolDefinition<ApplyPatchInput> = {
+export const ApplyPatch: ToolDefinition<ApplyPatchInput> = {
   name: "apply_patch",
   permission: PermissionMode.Reversible,
   description:
     "Apply a file patch. Call this tool with no arguments and put the raw patch text in the same " +
-    "assistant message between '*** Begin Patch' and '*** End Patch'; never put it in JSON arguments.\n\n" +
+    `assistant message between '${BEGIN_PATCH_MARKER}' and '${END_PATCH_MARKER}'; never put it in JSON arguments.\n\n` +
     "Patch markers:\n" +
     "- '*** Add File: path' creates or overwrites the file, creating missing parent directories; the " +
     "following '+' lines are its contents, and the file always ends with a newline.\n" +
@@ -85,7 +91,33 @@ export const APPLY_PATCH_TOOL: ToolDefinition<ApplyPatchInput> = {
   execute: executeApplyPatch,
 };
 
-export const SEARCH_CONTEXT_TOOL: ToolDefinition<SearchContextInput> = {
+export const Bash: ToolDefinition<BashInput> = {
+  name: "bash",
+  permission: PermissionMode.Reversible,
+  description:
+    "Run a shell command in the workspace root and return its stdout, stderr and exit code. " +
+    "Commands run through the detected shell (Git Bash when available on Windows, otherwise " +
+    "PowerShell; bash/sh on POSIX). The call returns as soon as the command exits; the timeout " +
+    "is a deadline, not a fixed wait. If the command is still running at the deadline it is moved " +
+    "to the background (NOT killed), and the result contains a shell id and the absolute log path; " +
+    "read that log with read_file(tail_lines=200). await_event is not implemented yet.",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["command"],
+    properties: {
+      command: {
+        type: "string",
+        minLength: 1,
+        pattern: "\\S",
+        description: "Shell command to execute in the workspace root.",
+      },
+    },
+  },
+  execute: executeBash,
+};
+
+export const SearchContext: ToolDefinition<SearchContextInput> = {
   name: "search_context",
   permission: PermissionMode.ReadOnly,
   description:
@@ -100,22 +132,19 @@ export const SEARCH_CONTEXT_TOOL: ToolDefinition<SearchContextInput> = {
     properties: {
       query: {
         type: "string",
+        minLength: 1,
+        pattern: "\\S",
         description: "Keyword or phrase to search for.",
       },
       limit: {
         type: "integer",
         minimum: 1,
-        maximum: 50,
-        description: "Maximum number of matches (default 10).",
+        maximum: MAX_LIMIT,
+        description: `Maximum number of matches (default ${DEFAULT_LIMIT}).`,
       },
     },
   },
   execute: executeSearchContext,
 };
 
-export const TOOL_DEFINITIONS = [
-  READ_FILE_TOOL,
-  APPLY_PATCH_TOOL,
-  BASH_TOOL,
-  SEARCH_CONTEXT_TOOL,
-] as const;
+export const TOOL_DEFINITIONS = [ReadFile, ApplyPatch, Bash, SearchContext] as const;

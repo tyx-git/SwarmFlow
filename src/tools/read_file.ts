@@ -170,15 +170,6 @@ export async function readLineWindowFromText(
 // 因此可以被多处并发调用。
 // ------------------------------------------------------------------
 
-const READ_FILE_ALLOWED_INPUT = new Set([
-  "path",
-  "start_line",
-  "end_line",
-  "limit",
-  "max_line_chars",
-  "tail_lines",
-]);
-
 const IMAGE_MEDIA_TYPES: Readonly<Record<string, string>> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -201,34 +192,6 @@ export interface ReadFileInput {
   tail_lines?: number;
 }
 
-class ReadFileInputError extends Error {
-  readonly field: string;
-
-  constructor(field: string, message: string) {
-    super(message);
-    this.field = field;
-  }
-}
-
-function parsePositiveInteger(value: unknown, field: string): number | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
-    throw new ReadFileInputError(field, `${field} must be an integer >= 1, got ${String(value)}.`);
-  }
-  return value;
-}
-
-function parseEndLine(value: unknown): number | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "number" || !Number.isInteger(value) || (value < 1 && value !== -1)) {
-    throw new ReadFileInputError(
-      "end_line",
-      `end_line must be -1 (read to EOF) or an integer >= 1, got ${String(value)}.`,
-    );
-  }
-  return value;
-}
-
 interface ResolvedReadInput {
   startLine: number;
   endLine?: number;
@@ -236,25 +199,15 @@ interface ResolvedReadInput {
   maxLineChars: number;
 }
 
+// 入参已由调度器按 schema 校验过类型与范围，这里只做归一化：
+// 取默认值、按 end_line 优先折算 limit、把 max_line_chars 钳进允许区间。
 function resolveReadInput(input: ReadFileInput): ResolvedReadInput {
-  if (typeof input.path !== "string" || input.path.length === 0) {
-    throw new ReadFileInputError("path", "path must be a non-empty string.");
-  }
-  for (const key of Object.keys(input)) {
-    if (READ_FILE_ALLOWED_INPUT.has(key)) continue;
-    if (key === "offset") {
-      throw new ReadFileInputError("offset", 'Unsupported argument "offset"; use start_line instead.');
-    }
-    throw new ReadFileInputError(key, `Unsupported argument "${key}".`);
-  }
-
-  const startLine = parsePositiveInteger(input.start_line, "start_line") ?? 1;
-  const explicitEnd = parseEndLine(input.end_line);
-  const limit = parsePositiveInteger(input.limit, "limit");
-  const tailLines = parsePositiveInteger(input.tail_lines, "tail_lines");
+  const startLine = input.start_line ?? 1;
   // limit 只在 end_line 缺失时折算成结束行；end_line 优先（与参考实现一致）。
-  const endLine = explicitEnd ?? (limit === undefined ? undefined : startLine + limit - 1);
-  const rawMaxLineChars = parsePositiveInteger(input.max_line_chars, "max_line_chars") ?? READ_MAX_LINE_CHARS;
+  const endLine =
+    input.end_line ?? (input.limit === undefined ? undefined : startLine + input.limit - 1);
+  const tailLines = input.tail_lines;
+  const rawMaxLineChars = input.max_line_chars ?? READ_MAX_LINE_CHARS;
   const maxLineChars = Math.max(
     READ_LINE_CHARS_FLOOR,
     Math.min(rawMaxLineChars, READ_LINE_CHARS_CEILING),
@@ -306,15 +259,7 @@ export async function executeReadFile(
   input: ReadFileInput,
   ctx: ToolContext,
 ): Promise<ToolOutcome> {
-  let resolved: ResolvedReadInput;
-  try {
-    resolved = resolveReadInput(input);
-  } catch (cause) {
-    if (cause instanceof ReadFileInputError) {
-      return err(appError("READ_FILE_INVALID_ARGUMENT", cause.message, cause));
-    }
-    throw cause;
-  }
+  const resolved = resolveReadInput(input);
 
   const filePath = resolveToolPath(input.path, ctx.workspaceRoot);
 

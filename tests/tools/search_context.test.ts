@@ -96,22 +96,6 @@ describe("executeSearchContext", () => {
     expect(error.message).toContain("boom");
   });
 
-  it("rejects blank queries and out-of-range limits", async () => {
-    const provider: SearchProvider = {
-      async search() {
-        return [];
-      },
-    };
-    const invalid = async (input: { query: string; limit?: number }) =>
-      expectError(await executeSearchContext(input, makeContext(provider))).code;
-
-    expect(await invalid({ query: "" })).toBe("SEARCH_CONTEXT_INVALID_ARGUMENT");
-    expect(await invalid({ query: "   " })).toBe("SEARCH_CONTEXT_INVALID_ARGUMENT");
-    expect(await invalid({ query: "x", limit: 0 })).toBe("SEARCH_CONTEXT_INVALID_ARGUMENT");
-    expect(await invalid({ query: "x", limit: 51 })).toBe("SEARCH_CONTEXT_INVALID_ARGUMENT");
-    expect(await invalid({ query: "x", limit: 1.5 })).toBe("SEARCH_CONTEXT_INVALID_ARGUMENT");
-  });
-
   it("passes the default limit (10) to the provider", async () => {
     const calls: Array<{ query: string; limit: number }> = [];
     const provider: SearchProvider = {

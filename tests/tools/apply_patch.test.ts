@@ -1,10 +1,8 @@
 // apply_patch 工具测试：零参数补丁、路径解析、预检、顺序应用、原子写与错误文案。
 
 import {
-  closeSync,
   existsSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -21,7 +19,8 @@ import { FILE_CONTENT_MAX_BYTES } from "../../src/env.js";
 import { isToolsSuccess, type ToolsResult } from "../../src/error/base.js";
 import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 import { executeApplyPatch } from "../../src/tools/apply_patch.js";
-import { APPLY_PATCH_TOOL } from "../../src/tools/regtools.js";
+import { ApplyPatch } from "../../src/tools/regtools.js";
+import { BEGIN_PATCH_MARKER, END_PATCH_MARKER } from "../../src/tools/share/patches/index.js";
 
 const roots: string[] = [];
 
@@ -70,8 +69,8 @@ function tempLeftovers(root: string): string[] {
 
 describe("apply_patch tool definition", () => {
   it("declares a zero-argument apply_patch tool", () => {
-    expect(APPLY_PATCH_TOOL.name).toBe("apply_patch");
-    expect(APPLY_PATCH_TOOL.inputSchema).toMatchObject({
+    expect(ApplyPatch.name).toBe("apply_patch");
+    expect(ApplyPatch.inputSchema).toMatchObject({
       type: "object",
       properties: {},
       required: [],
@@ -204,13 +203,8 @@ describe("executeApplyPatch", () => {
     const error = expectErr(await executeApplyPatch({}, withPatch(root, "   ")));
 
     expect(error.code).toBe("EDIT_MISSING_PATCH");
-  });
-
-  it("rejects JSON arguments instead of a patch", async () => {
-    const root = createWorkspace();
-    const error = expectErr(await executeApplyPatch({ path: "a.txt" } as never, withPatch(root, undefined)));
-
-    expect(error.code).toBe("EDIT_INVALID_ARGUMENT");
+    expect(error.message).toContain(BEGIN_PATCH_MARKER);
+    expect(error.message).toContain(END_PATCH_MARKER);
   });
 
   it("fails preflight for a missing file to update", async () => {

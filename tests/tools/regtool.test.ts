@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { PermissionMode } from "../../src/env.js";
-import { BASH_TOOL } from "../../src/tools/bash.js";
+import { DEFAULT_LIMIT, MAX_LIMIT, PermissionMode } from "../../src/env.js";
+import { executeBash } from "../../src/tools/bash.js";
 import {
-  APPLY_PATCH_TOOL,
-  READ_FILE_TOOL,
-  SEARCH_CONTEXT_TOOL,
+  ApplyPatch,
+  Bash,
+  ReadFile,
+  SearchContext,
   TOOL_DEFINITIONS,
 } from "../../src/tools/regtools.js";
 
@@ -20,10 +21,10 @@ describe("tool registry", () => {
   });
 
   it("declares the minimum permission for each tool", () => {
-    expect(READ_FILE_TOOL.permission).toBe(PermissionMode.ReadOnly);
-    expect(SEARCH_CONTEXT_TOOL.permission).toBe(PermissionMode.ReadOnly);
-    expect(APPLY_PATCH_TOOL.permission).toBe(PermissionMode.Reversible);
-    expect(BASH_TOOL.permission).toBe(PermissionMode.Reversible);
+    expect(ReadFile.permission).toBe(PermissionMode.ReadOnly);
+    expect(SearchContext.permission).toBe(PermissionMode.ReadOnly);
+    expect(ApplyPatch.permission).toBe(PermissionMode.Reversible);
+    expect(Bash.permission).toBe(PermissionMode.Reversible);
   });
 
   it("gives every tool a description, an object schema and an executor", () => {
@@ -35,9 +36,9 @@ describe("tool registry", () => {
   });
 
   it("describes apply_patch by usage, not by provenance", () => {
-    expect(APPLY_PATCH_TOOL.description.toLowerCase()).not.toContain("codex");
-    expect(APPLY_PATCH_TOOL.description).toContain("*** Add File: path");
-    expect(APPLY_PATCH_TOOL.description).toContain("*** End Patch");
+    expect(ApplyPatch.description.toLowerCase()).not.toContain("codex");
+    expect(ApplyPatch.description).toContain("*** Add File: path");
+    expect(ApplyPatch.description).toContain("*** End Patch");
   });
 
   it("keeps tool names unique", () => {
@@ -46,40 +47,57 @@ describe("tool registry", () => {
   });
 
   it("keeps the zero-argument apply_patch schema", () => {
-    expect(APPLY_PATCH_TOOL.inputSchema).toMatchObject({
+    expect(ApplyPatch.inputSchema).toMatchObject({
       type: "object",
       properties: {},
       required: [],
     });
   });
 
-  it("keeps the read_file path requirement", () => {
-    expect(READ_FILE_TOOL.inputSchema).toMatchObject({ type: "object", required: ["path"] });
+  it("keeps the read_file path requirement and numeric bounds", () => {
+    expect(ReadFile.inputSchema).toMatchObject({ type: "object", required: ["path"] });
+    const properties = ReadFile.inputSchema["properties"] as Record<string, unknown>;
+    expect(properties["path"]).toMatchObject({ type: "string", minLength: 1 });
+    expect(properties["start_line"]).toMatchObject({ type: "integer", minimum: 1 });
+    expect(properties["end_line"]).toMatchObject({ type: "integer", minimum: -1 });
   });
 
-  it("keeps the bash command requirement and no extra arguments", () => {
-    expect(BASH_TOOL.inputSchema).toMatchObject({
+  it("registers bash with the same executor the module exports", () => {
+    expect(Bash.inputSchema).toMatchObject({
       type: "object",
       additionalProperties: false,
       required: ["command"],
     });
-    expect(BASH_TOOL.inputSchema["properties"]).toEqual({
-      command: expect.objectContaining({ type: "string" }),
+    const properties = Bash.inputSchema["properties"] as Record<string, unknown>;
+    expect(properties["command"]).toMatchObject({
+      type: "string",
+      minLength: 1,
+      pattern: "\\S",
     });
-    expect(BASH_TOOL.description).toContain("600 seconds");
-    expect(typeof BASH_TOOL.execute).toBe("function");
+    expect(Bash.description).toContain("the timeout is a deadline, not a fixed wait");
+    expect(Bash.description).not.toContain("600");
+    expect(Bash.execute).toBe(executeBash);
   });
 
   it("describes search_context by usage and bounds the limit", () => {
-    expect(SEARCH_CONTEXT_TOOL.description).toContain("compressed context");
-    expect(SEARCH_CONTEXT_TOOL.description.toLowerCase()).not.toContain("codex");
-    expect(SEARCH_CONTEXT_TOOL.inputSchema).toMatchObject({
+    expect(SearchContext.description).toContain("compressed context");
+    expect(SearchContext.description.toLowerCase()).not.toContain("codex");
+    expect(SearchContext.inputSchema).toMatchObject({
       type: "object",
       additionalProperties: false,
       required: ["query"],
     });
-    const properties = SEARCH_CONTEXT_TOOL.inputSchema["properties"] as Record<string, unknown>;
-    expect(properties["limit"]).toMatchObject({ type: "integer", minimum: 1, maximum: 50 });
-    expect(typeof SEARCH_CONTEXT_TOOL.execute).toBe("function");
+    const properties = SearchContext.inputSchema["properties"] as Record<string, unknown>;
+    expect(properties["query"]).toMatchObject({
+      type: "string",
+      minLength: 1,
+      pattern: "\\S",
+    });
+    expect(properties["limit"]).toMatchObject({
+      type: "integer",
+      minimum: 1,
+      maximum: MAX_LIMIT,
+      description: expect.stringContaining(`default ${DEFAULT_LIMIT}`),
+    });
   });
 });

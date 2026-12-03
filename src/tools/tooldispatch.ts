@@ -159,6 +159,19 @@ function validateConstraints(
     }
   }
 
+  if (typeof value === "string") {
+    const minLength = schema["minLength"];
+    if (typeof minLength === "number" && value.length < minLength) {
+      pushIssue(issues, path, `at least ${minLength} character(s)`, value);
+    }
+    const pattern = schema["pattern"];
+    if (typeof pattern === "string") {
+      if (!new RegExp(pattern, "u").test(value)) {
+        pushIssue(issues, path, `match /${pattern}/`, value);
+      }
+    }
+  }
+
   const enumValues = schema["enum"];
   if (Array.isArray(enumValues) && enumValues.length > 0) {
     if (!enumValues.some((candidate) => candidate === value)) {
