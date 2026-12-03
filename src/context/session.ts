@@ -15,6 +15,8 @@ import type { LogEntry } from "./entry/types.js";
 import { JsonlContextLog } from "./log.js";
 import { ContextManager, type ContextManagerDeps } from "./manager.js";
 import { JsonlContextStore } from "./storage/jsonl.js";
+import { DirectoryLock } from "./storage/lock.js";
+import type { DirectoryLockOptions } from "./storage/lock.js";
 import type { ContextStore } from "./storage/store.js";
 import type { CheckpointRecord, ContextSnapshot, EntryFlags } from "./storage/types.js";
 import {
@@ -81,6 +83,12 @@ export interface ContextSessionOptions {
   store?: ContextStore;
   // 归档目录：archiveFile 在检索结果里用绝对路径，便于直接打开。
   archiveDir?: string;
+  // 目录锁：同一目录同一时间只允许一个进程装载。缺省在未注入 store 时为 true；
+  // 注入内存实现（测试/嵌入）时由调用方自己决定排他性。
+  lock?: boolean;
+  lockOptions?: DirectoryLockOptions;
+  // 锁目录；缺省就是会话目录本身。
+  lockDirectory?: string;
 }
 
 // 会话目录名只允许安全字符：sessionId 来自外部（CLI/宿主），拼进路径前必须挡住
@@ -124,6 +132,7 @@ export class ContextSession {
   private readonly archiveDir: string;
   // 与 ContextManager 共用同一份已解析阈值：投影兜底要用同一个 emergencyPct。
   private readonly thresholds: CompactThresholds;
+  private lock: DirectoryLock | null = null;
 
   constructor(private readonly options: ContextSessionOptions) {
     this.store = options.store ?? new JsonlContextStore(options.directory);
@@ -148,6 +157,28 @@ export class ContextSession {
       archiveDir: this.archiveDir,
     });
   }
+
+  // 装载前先拿目录锁：被别的进程占着就不读不写——两个进程交替写同一份
+  // log.jsonl 会让 seq 单调与 pending 语义全部失效。
+  private async acquireLock(): Promise<void> {
+    if (this.lock !== null) return;
+    const enabled = this.options.lock ?? this.options.store === undefined;
+    if (!enabled) return;
+    this.lock = await DirectoryLock.acquire(
+      this.options.lockDirectory ?? this.options.directory,
+      this.options.lockOptions,
+    );
+  }
+
+  // 关闭会话：先落盘再放锁。顺序不能反——先放锁会让别的进程在本次记录
+  // 还没落盘时就读到旧日志。
+  async close(): Promise<void> {
+    await this.flush();
+    const lock = this.lock;
+    this.lock = null;
+    await lock?.release();
+  }
+
   // 目录归属：缺失就写入，冲突就拒绝——两个会话静默共用一个日志比直接失败更糟。
   private async ensureSessionMarker(): Promise<void> {
     const sessionId = this.options.sessionId ?? "unknown";
@@ -166,6 +197,7 @@ export class ContextSession {
 
   // 读取日志、丢弃坏 checkpoint、把修复作为 patch 记录追加，然后替换内存状态。
   async load(): Promise<LoadContextResult> {
+    await this.acquireLock();
     await this.ensureSessionMarker();
     const snapshot: ContextSnapshot = await this.store.readSnapshot();
     const validations = await this.validateCheckpoints(snapshot);

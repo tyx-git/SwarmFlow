@@ -7,15 +7,17 @@
 //   策略层 —— 目录、记录形状、校验、加载顺序，由调用方决定。
 // log.jsonl 是唯一真源；meta.json 只是诊断缓存，不参与恢复。
 import { createReadStream } from "node:fs";
-import { open, readFile, rename, rm, mkdir } from "node:fs/promises";
+import { open, readFile, rm, mkdir } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
 import { isToolsFailure } from "../../error/base.js";
 import type { ToolsResult } from "../../error/base.js";
 import { contextError } from "../error.js";
 import type { LogEntry } from "../entry/types.js";
+import { ignoreAsyncError, writeAtomicDurable } from "./atomic.js";
+import { retryTransient } from "./fsretry.js";
 import { SerialRunner } from "./serial.js";
 import type { ContextStore } from "./store.js";
 import type {
@@ -45,71 +47,6 @@ function isLogEntry(value: unknown): value is LogEntry {
   return typeof entry["id"] === "string" && typeof entry["type"] === "string";
 }
 
-function isTransientFsError(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code;
-  return typeof code === "string" && TRANSIENT_FS_CODES.has(code);
-}
-
-function backoffMs(attempt: number): number {
-  return Math.min(WRITE_RETRY_BASE_MS * 2 ** attempt, WRITE_RETRY_MAX_MS);
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
-const NOOP_ASYNC = (): void => {
-  // 清理与回滚失败不能掩盖原始错误。
-};
-
-// 瞬态错误退避重试的公共骨架：写临时文件与追加日志只有「怎么失败、失败了怎么办」
-// 不同，重试判定、退避与「没有错误对象」的兜底应当只有一份。
-async function retryTransient<T>(
-  describe: string,
-  attempt: (index: number) => Promise<T>,
-): Promise<T> {
-  let lastError: unknown;
-  for (let index = 0; index < WRITE_RETRY_ATTEMPTS; index += 1) {
-    try {
-      return await attempt(index);
-    } catch (error) {
-      lastError = error;
-      if (!isTransientFsError(error) || index === WRITE_RETRY_ATTEMPTS - 1) break;
-      await sleep(backoffMs(index));
-    }
-  }
-  throw lastError ?? new Error(`${describe} failed without an error`);
-}
-
-// 数据先落盘再发布：不 fsync 的 rename 在掉电后可能留下「大小正确但内容全零」
-// 的文件。临时文件每次尝试都用新名字，失败的清理在 Windows 上会留下
-// delete-pending 的名字，复用会让剩余重试全部失败。
-async function writeAtomicDurable(filePath: string, payload: string): Promise<void> {
-  const base = basename(filePath);
-  await retryTransient(`write ${filePath}`, async (index) => {
-    const tempPath = join(
-      dirname(filePath),
-      `.tmp-${base}-${process.pid}-${Date.now().toString(36)}-${index}`,
-    );
-    try {
-      await mkdir(dirname(filePath), { recursive: true });
-      const handle = await open(tempPath, "w");
-      try {
-        await handle.writeFile(payload, "utf8");
-        await handle.sync();
-      } finally {
-        await handle.close();
-      }
-      await rename(tempPath, filePath);
-    } catch (error) {
-      await rm(tempPath, { force: true }).catch(NOOP_ASYNC);
-      throw error;
-    }
-  });
-}
-
 // 追加日志：一次 append 一批记录写成连续的一段字节，fsync 后才返回。
 // 不用 tmp+rename，因为日志只追加、不替换。
 async function appendDurable(filePath: string, payload: string): Promise<void> {
@@ -132,11 +69,11 @@ async function appendDurable(filePath: string, payload: string): Promise<void> {
         // 重复的 checkpoint 记录让 validateCheckpoints 判定日志自相矛盾。
         // 回滚自身失败时不再重试，把原始错误交出去——文件已无法保证自洽，不能假装成功。
         // 改动追加写（换 writev、加压缩、合并批次）之前，先补一条能覆盖本分支的测试。
-        await handle.truncate(offset).catch(NOOP_ASYNC);
+        await handle.truncate(offset).catch(ignoreAsyncError);
         throw error;
       }
     } finally {
-      await handle.close().catch(NOOP_ASYNC);
+      await handle.close().catch(ignoreAsyncError);
     }
   });
 }

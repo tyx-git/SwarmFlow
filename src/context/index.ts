@@ -8,6 +8,7 @@ export * from "./storage/types.js";
 export * from "./storage/serial.js";
 export * from "./storage/store.js";
 export * from "./storage/jsonl.js";
+export * from "./storage/lock.js";
 export * from "./log.js";
 export * from "./window.js";
 export * from "./projection/merge.js";
