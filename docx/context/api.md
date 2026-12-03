@@ -63,7 +63,7 @@ export type NewLogEntry<T extends EntryType = EntryType> =
   Omit<LogEntry<T>, "id" | "timestamp"> & { timestamp?: number };
 
 // src/context/entry/factories.ts
-export function createSystemPrompt(text: string, id: string): LogEntry<"system_prompt">;
+export function createSystemPrompt(id: string, text: string): LogEntry<"system_prompt">;
 export function createUserMessage(
   id: string, turnIndex: number, text: string,
   opts?: { contextId?: ContextId; msgRef?: MsgRef; tuiVisible?: boolean },
@@ -191,9 +191,43 @@ export interface ActiveContextView {
 
 export function findActiveWindowStart(entries: readonly LogEntry[]): number;
 export function buildActiveContextView(entries: readonly LogEntry[]): ActiveContextView;
+
+export interface FoldCandidateOptions {
+  preserveRecentMessages?: number;
+  preserveRecentTokens?: number;
+  protectedTools?: readonly string[];
+  estimator?: TokenEstimator;
+}
+
+export const DEFAULT_PRESERVE_RECENT_MESSAGES = 20;
+
+export function selectFoldableEntries(
+  entries: readonly LogEntry[],
+  options?: FoldCandidateOptions,
+): LogEntry[];
 ```
 
-语义：纯函数；覆盖展开按 data-model §7.3；`summaries` 只含 live summary；不修改入参。
+语义：
+
+- `findActiveWindowStart` / `buildActiveContextView`：纯函数；覆盖展开按 data-model §7.3；`summaries` 只含 live 且未被丢弃的 summary；不修改入参。
+- `buildActiveContextView().visible` 是「哪些条目可投影」的唯一定义（I-13）：`archived` 一律不可见（正文是否仍在都一样），`discarded` 与 `compact_marker` 也不可见。
+- `selectFoldableEntries` 是「哪些条目可折叠」的唯一定义（I-13）：取活动窗口内的 API 可见条目 → 剔 `system_prompt`/`compact_context` → 剔 protectedTools → 保留最近 N 条消息与最近 M token → **把切点对齐到 turn 组边界**。压缩流与检索都只用它，避免两处判定漂移。
+
+### 5.1 turn 原子性
+
+最后一个步骤由内部函数 `withdrawSplitTurns` 完成，语义是「切点不能落在一个 turn 中间」：
+
+```ts
+// 内部：一个 turn 的成员一旦有留在可见侧的，已入选的那一半就退回窗口。
+function computeTurnGroups(entries: readonly LogEntry[]): string[][];
+function withdrawSplitTurns(candidates: readonly LogEntry[], entries: readonly LogEntry[]): LogEntry[];
+```
+
+- turn 的定义：一段相邻的 `reasoning` run + 紧随的 `assistant_text`/`tool_call` burst + 这些调用按 `toolCallId` 配对的全部 `tool_result`。理由是两个 provider 约束——严格回显 thinking 的 provider 会拒绝「缺 reasoning 的 assistant 工具轮次」，OpenAI wire 会拒绝「call 已消失的 result」。
+- 配对按 `callId` **跨距离**解析（并行调用的结果可以任意交错），不是相邻扫描。
+- 判定方向是**退回**而非扩张：已入选的那一半退回窗口，整组留在可见侧。扩张会把最近保留区、乃至进行中的当前 turn 一并折进历史，那是调用方显式要求保留的内容；两侧代价不对称。
+- 只裁决当前可见的成员：已被 block 覆盖的成员本来就不在窗口里，不构成「切分」（对照 billion-context `computeIntegrityWithdrawals` 的 `invisibleIds`）。
+- 整组都在候选侧时照常折叠——原子性不会让压缩失效。
 
 ## 6. projection 模块
 
@@ -204,7 +238,7 @@ export type InternalMessage = Record<string, unknown>;
 export interface ApiProjectionOptions {
   systemPrompt?: string;
   resolveImageRef?: (refPath: string) => { data: string; mediaType: string } | null;
-  resolveThinkingArtifact?: (entry: LogEntry) => unknown | null;
+  resolveReasoningState?: (value: unknown) => unknown | null;
   requiresAlternatingRoles?: boolean;
   enforceToolCallProtocol?: boolean;
   ephemeralTail?: string;
@@ -223,7 +257,7 @@ export function projectToApiMessages(
 ): ProjectionResult;
 ```
 
-语义：见 pipeline.md；`enforceToolCallProtocol` 仅在显式 true、且缺失 tool_result 的轮次不在尾部时抛错；`ephemeralTail` 追加为最后一条 user 并标记 `_ephemeral_tail`，不写入日志。
+语义：见 pipeline.md；`enforceToolCallProtocol` 仅在显式 true 时抛 `E_CONTEXT_PROJECTION_INVALID`，且**两个方向都查**——「缺失 tool_result 的轮次不在尾部」与「孤立 tool_result 没有对应 tool_call」；`ephemeralTail` 追加为最后一条 user 并标记 `_ephemeral_tail`，不写入日志。
 
 错误：`E_CONTEXT_PROJECTION_INVALID`（协议违规/未知 transport）。
 
@@ -282,7 +316,7 @@ export class ContextManager {
 }
 ```
 
-语义：`buildCompactCheck` 返回闭包；`hasToolCalls === false` 时不触发 mid_turn；阈值见 compaction.md §1.3。
+语义：`buildCompactCheck` 返回闭包；`hasToolCalls === false` 时不触发 mid_turn；分带规则（低压不压 / 高压看收益 / 紧急不看）与 `CompactFlow` 共用 `resolvePressureBand`，见 compaction.md §1.3。
 
 ## 9. compact 模块
 
@@ -306,7 +340,7 @@ export interface CompactDeps {
 
 export type CompactResult =
   | { status: "committed"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number; postTokens: number }
-  | { status: "skipped"; reason: "already_running" | "below_threshold" | "no_candidates" | "turn_limit" | "no_reduction" }
+  | { status: "skipped"; reason: "already_running" | "below_threshold" | "no_candidates" | "turn_limit" | "low_benefit" | "no_reduction" }
   | { status: "failed"; error: DataError };
 
 export class CompactFlow {
@@ -316,6 +350,9 @@ export class CompactFlow {
 ```
 
 语义：见 compaction.md；`run` 内部维护状态机与每 turn 计数；重入返回 `skipped`。
+`skipped` 的三种阈值原因各有明确边界：`below_threshold` = 落在低压带；`turn_limit` = 本 turn 自动压缩次数已达
+`maxAutoPerTurn`（**两个带都受限**）；`low_benefit` = 高压带下回收量不足 `max(5000, 1% × budget)`，
+且此分支零副作用（不写归档、不写 checkpoint、日志无变化）。
 
 ## 10. storage 模块
 
@@ -350,24 +387,30 @@ export interface MetaCounters {
 // src/context/storage/store.ts
 export interface ContextStore {
   append(records: readonly JsonlRecord[]): Promise<void>;
-  readAll(): AsyncIterable<LogEntry>;
+  readSnapshot(): Promise<ContextSnapshot>;      // 一次读完并重放
+  readAll(): AsyncIterable<LogEntry>;            // 委托 readSnapshot，逐条产出
   readCheckpoints(): Promise<readonly CheckpointRecord[]>;
   writeArchive(checkpointId: string, entries: readonly LogEntry[]): Promise<{ recordCount: number }>;
-  readMeta(): Promise<MetaCounters | null>;
+  readArchive(checkpointId: string): Promise<readonly LogEntry[] | null>;  // 缺失返回 null
+  readMeta(): Promise<MetaCounters | null>;      // 诊断缓存，任何异常都返回 null
   writeMeta(meta: MetaCounters): Promise<void>;
 }
 
 export class JsonlContextStore implements ContextStore {
-  constructor(directory: string);   // ~/.sf/sessions/<id>
+  constructor(directory: string);   // ~/.sf/sessions/<id>/context
 }
 ```
 
 语义：
 
 - `append` 串行化；单次 append 最多一个 checkpoint，且 checkpoint 必须是最后一条记录。
-- `readAll` 按 seq 顺序产出；遇到坏行抛 `E_CONTEXT_LOG_CORRUPT`（最后一行的截断除外，忽略）。
-- `writeArchive` 先写 `.tmp` 再 rename；失败抛 `E_COMPACT_ARCHIVE_REQUIRED`。
-- `writeMeta` 同样 temp+rename。
+- 写入走 `writeAtomicDurable`（temp → fsync → rename）与 `appendDurable`（append → fsync），瞬态错误按 `min(50ms·2^i, 1600ms)` 退避重试；写链用 `queue.catch(()=>{}).then(...)` 保证一次失败不毒化后续，但调用方仍拿到真实 reject（I-11/I-12）。
+- `readSnapshot` 一次读完并重放 upsert/patch/truncate/checkpoint；`lastSeq` 取自记录本身而非条目数量。
+- `readAll` 按 seq 顺序产出；遇到坏行抛 `E_CONTEXT_LOG_CORRUPT`（最后一行的截断除外，忽略并记 warning）。
+- `writeArchive` 写 `.jsonl` 与 `.meta.json` 两个文件，均 temp+fsync+rename；失败抛 `E_COMPACT_ARCHIVE_REQUIRED`。
+- `readArchive` 归档缺失返回 `null`（交给加载期按坏 checkpoint 处理，I-9）。
+- `readMeta`/`writeMeta` 只服务诊断；恢复不依赖 meta（seq 与计数器从日志重放）。
+- 完整取舍见 [durability.md](./durability.md) §1。
 
 ## 11. events 模块
 
@@ -418,6 +461,18 @@ export function rankSearchDocuments(
 ): SearchHit[];
 
 export function buildExcerpt(text: string, query: string, maxChars?: number): string;
+
+export function buildSearchDocuments(
+  entries: readonly LogEntry[],
+  checkpoints?: readonly CheckpointRecord[],
+  archiveDir?: string,
+): SearchDocument[];
+
+export function createContextSearchProvider(deps: {
+  log: { entries: readonly LogEntry[] };
+  store?: { readCheckpoints(): Promise<readonly CheckpointRecord[]> };
+  archiveDir?: string;
+}): SearchProvider;
 ```
 
 语义：
@@ -425,9 +480,10 @@ export function buildExcerpt(text: string, query: string, maxChars?: number): st
 - `query` 去首尾空白后大小写不敏感；整句命中 ×5，按空白切分的 token 命中 ×1；单文档命中计数上限 20，避免长文占满分数。
 - 分数降序 → `timestamp` 降序 → `id` 升序；过滤 score=0；`limit` 由调用方夹取到 [1,50]。
 - `buildExcerpt` 折叠空白；原文不超过 `maxChars` 时原样返回；否则以首个命中为中点取 120 字符窗口，越界补 `…` 并为省略号预留预算，最终长度 ≤ `maxChars`（默认 300）。
-- 纯函数、只读入参；不引入持久索引（Phase 1 线性扫描，见 data-model §12）。
+- `buildSearchDocuments` 是「哪些内容可检索」的唯一定义（I-13）：summary 只收活跃的，entry 收全部有正文的（含已归档）；`archiveFile` 由摘要的覆盖范围反推（见 data-model §12）。
+- `createContextSearchProvider` 每次 `search` 重新组装文档，压缩提交后无需重建索引；纯函数排序、只读入参，不引入持久索引。
 
-工具契约（定义在 `src/tools/regtool.ts` 的 `SEARCH_CONTEXT_TOOL`，执行器在 `src/tools/search_context.ts`）：
+工具契约（定义在 `src/tools/regtools.ts` 的 `SearchContext`，执行器在 `src/tools/search_context.ts`）：
 
 - name `search_context`；input `{ query: string; limit?: integer 1..50 }`，默认 10。
 - 数据来自 `ToolContext.searchContext?: SearchProvider`，由 session 在上下文存储落地后注入；未注入返回 `SEARCH_CONTEXT_UNAVAILABLE`。
@@ -465,6 +521,84 @@ Log: 1,245 entries | revision 88 | last checkpoint cp-002
 
 规则：`[usage]`/`[estimate]` 标注来源；只列 active 摘要；年龄按 turn 计。
 
+命令层的数据来源是 `ContextSession.report()`（纯数据，不含格式化）：
+
+```ts
+// src/context/session.ts
+export interface ContextReport {
+  totalTokens: number;                        // 最后一条 token_update 的 input+output
+  tokenSource: "usage" | "estimate" | "none";
+  budget: number;                             // 不可算时为 0
+  activeBlocks: readonly { checkpointId: string; coveredEntries: number }[];
+  logEntries: number;
+  revision: number;
+  lastCheckpointId: string | null;
+}
+```
+
+## 13.1 会话装配（session 模块）
+
+```ts
+// src/context/session.ts
+export type DiscardedCheckpointReason =
+  | "archive_missing" | "index_mismatch" | "marker_missing"
+  | "summary_missing" | "coverage_unknown";
+
+export interface DiscardedCheckpoint {
+  checkpointId: string;
+  reason: DiscardedCheckpointReason;
+  restoredEntries: number;
+}
+
+export interface LoadContextResult {
+  entries: readonly LogEntry[];
+  lastSeq: number;
+  checkpoints: readonly CheckpointRecord[];   // 校验通过的
+  discarded: readonly DiscardedCheckpoint[];
+  warnings: readonly string[];
+}
+
+export interface ContextSessionOptions {
+  directory: string;
+  summarize: SummarizeFn;
+  budget: ContextManagerDeps;
+  thresholds?: Partial<CompactThresholds>;
+  events?: ContextEmitter;
+  preserveRecentMessages?: number;
+  preserveRecentTokens?: number;
+  protectedTools?: readonly string[];
+  store?: ContextStore;                       // 注入替换实现（测试用）
+  archiveDir?: string;                        // archiveFile 的解析基准
+}
+
+export function defaultContextDirectory(sessionId: string): string;
+
+export class ContextSession {
+  readonly store: ContextStore;
+  readonly log: JsonlContextLog;
+  readonly manager: ContextManager;
+  readonly flow: CompactFlow;
+  readonly searchProvider: SearchProvider;
+  load(): Promise<LoadContextResult>;
+  toolContext(workspaceRoot: string, extra?: Omit<ToolContext, "workspaceRoot" | "searchContext">): ToolContext;
+  compact(origin?: CompactOrigin): Promise<CompactResult>;
+  flush(): Promise<void>;
+  report(): ContextReport;
+}
+
+export function openContextSession(options: ContextSessionOptions): ContextSession;
+```
+
+`load()` 的顺序固定：
+
+1. `store.readSnapshot()` 一次读完并重放。
+2. 逐条 `validateCheckpoints`：marker 存在且类型对、存在同 checkpointId 的 `compact_context`、summary 非空、覆盖 id 全部在日志里、归档非 null 且 id 集合与覆盖集合**完全相等**。任一不满足即判坏，原因是上表六种之一。
+3. `log.replace({ entries, lastSeq, counters })`（`directory` 非空是构造前置条件，空串直接抛错）。
+4. 坏 checkpoint 的 `markerId` 与同 checkpointId 的 summary/`compact_context` 打 `discarded: true`；被它折叠、且**没有被其他存活 checkpoint 覆盖**的原条目打 `archived: false`，让原文回到投影。
+5. `flush()`：修复只追加 patch 记录，不改历史行；重载幂等（已 discarded 的 marker 不再重复报）。
+
+`toolContext()` 是工具层唯一的接线点：`src/tools/share/types.ts` 的 `ToolContext.searchContext` 由此注入。
+
 ## 14. 错误码总表
 
 | 码 | 抛出方 | 触发 | 恢复 |
@@ -472,13 +606,12 @@ Log: 1,245 entries | revision 88 | last checkpoint cp-002
 | E_CONTEXT_BUDGET_INVALID | manager | budget ≤ 0 / 缺 context_length | 修配置 |
 | E_CONTEXT_LOG_CORRUPT | storage/log | 坏行（非末尾截断） | 告警并继续；必要时备份后重建 |
 | E_CONTEXT_PROJECTION_INVALID | projection | 工具协议缺失/非法 | 中止请求，记录 error |
-| E_CONTEXT_CHECKPOINT_MISMATCH | storage/load | checkpoint 与 marker/summary/archive 不一致 | 丢弃 checkpoint 并从日志重建 |
+| E_CONTEXT_CHECKPOINT_MISMATCH | storage/load | checkpoint 与 marker/summary/archive 不一致且**无法修复**（修复只追求丢弃坏 checkpoint） | 丢弃 checkpoint 并从日志重建；仅在日志自相矛盾时抛出 |
 | E_COMPACT_CONTINUATION_INVALID | compact/flow | continuation 不合法 | 重试压缩 |
 | E_COMPACT_NO_REDUCTION | compact/flow | 无摘要产出 | 跳过并告警 |
-| E_COMPACT_TURN_LIMIT | compact/flow | 单 turn 自动压缩 >3 | 停止自动压缩 |
+| E_COMPACT_TURN_LIMIT | — | **不再抛出**（单 turn 自动压缩超限返回 `skipped(turn_limit)`） | 换 turn 后自动恢复 |
 | E_COMPACT_WORKSPACE_LOW | compact/flow | 剩余预算 <40% | 调整范围/重试 |
 | E_COMPACT_ARCHIVE_REQUIRED | compact/flow | archive 写失败 | 中止提交（零副作用） |
-| SEARCH_CONTEXT_INVALID_ARGUMENT | search_context 工具 | query 为空 / limit 非 1..50 整数 | 由模型修正参数 |
 | SEARCH_CONTEXT_UNAVAILABLE | search_context 工具 | `ToolContext.searchContext` 未注入 | session 启动时注入 provider |
 | SEARCH_CONTEXT_FAILED | search_context 工具 | provider 抛错或归档不可读 | 告警并继续；不影响主流程 |
 
@@ -500,19 +633,20 @@ Log: 1,245 entries | revision 88 | last checkpoint cp-002
 已落地（Phase 1 核心）：
 
 1. `entry/{types,factories,ids,refs}.ts`
-2. `storage/{types,store,jsonl}.ts`（加载/恢复/计数器）
-3. `log.ts`（内存 + 队列 + 索引）
-4. `window.ts`
-5. `projection/{api,merge}.ts`
+2. `storage/{types,store,jsonl}.ts`（加载/恢复/计数器；原子耐久写、重试、写链恢复、`readSnapshot`、`readArchive`）
+3. `log.ts`（内存 + 队列 + 索引；`appendMany` 两阶段原子、`patchFlags` 替换对象、`replace` 按记录 seq 恢复）
+4. `window.ts`（活动窗口 + `selectFoldableEntries`）
+5. `projection/{api,merge}.ts`（可见性只认 `buildActiveContextView`）
 6. `token.ts`
 7. `manager.ts`
 8. `compact/{types,threshold,flow}.ts`
 9. `events.ts`、`index.ts`、`error.ts`
-10. `search.ts` + `search_context` 工具 + regtool 注册
+10. `search.ts`（`buildSearchDocuments` + `createContextSearchProvider`）+ `search_context` 工具 + regtools 注册
+11. `session.ts`（加载校验/坏 checkpoint 修复、工具上下文注入、`report()`）+ `index.ts` 导出
 
-待接线：session 集成（注入 `ContextLog`/`ContextStore`/`searchContext`）、`/compact` 与 `/context` 命令、provider adapter、文档投影、rewind/fork、nudge。
+待接线：`/compact` 与 `/context` 命令、provider adapter、文档投影、rewind/fork、nudge。session 集成已完成到「可装载 + 可检索 + 可压缩」，缺的是把 `ContextSession` 接进 CLI 的会话循环（`src/cli.ts` 目前没有循环）。
 
-测试：`tests/context/{entry,log,storage,pipeline,compact,search}.test.ts`（49 例）+ `tests/tools/search_context.test.ts`（7 例）。
+测试：`tests/context/{entry,log,storage,pipeline,compact,search,session}.test.ts`（76 例）+ `tests/tools/search_context.test.ts`（7 例）+ `tests/evaluation/*`（含耐久性、缓存稳定性、需求召回）。
 
 ## 17. 非目标（API 层）
 

@@ -1,6 +1,6 @@
 # 数据模型与存储
 
-> 依赖：`README.md` 的术语表。本文档冻结 entry 结构、ID/ref 分配、JSONL 存储格式与不变量 I-1…I-10。
+> 依赖：`README.md` 的术语表。本文档冻结 entry 结构、ID/ref 分配、JSONL 存储格式与不变量 I-1…I-14。
 > 实现路径：`src/context/entry/{types,factories,ids,refs}.ts`、`src/context/storage/{types,store,jsonl}.ts`（已落地）。
 
 ## 1. 真源与派生
@@ -274,15 +274,15 @@ for summary in 追加顺序:
 }
 ```
 
-写入规则：先写 `meta.json.tmp` 再 rename；加载时若 meta 缺失，用日志重建计数器。
+写入规则：temp → `fsync` → rename；`meta.json` 是**诊断缓存**，损坏或缺失都不影响恢复（seq 与计数器从 `log.jsonl` 重放重建），因此 `readMeta()` 任何异常都返回 `null`。
 
 ### 8.4 写入顺序
 
-1. 追加日志行（append + `fsync` 可选；崩溃时容忍最后一行不完整）。
+1. 追加日志行（append + `fsync`；崩溃时容忍最后一行不完整）。
 2. 更新内存索引与计数器。
-3. 定期/提交后写 `meta.json`。
+3. 定期/提交后写 `meta.json`（走同一套 temp + fsync + rename）。
 
-压缩提交的顺序见 compaction.md §6：archive 先落盘，checkpoint 行最后追加。
+压缩提交的顺序见 compaction.md §6：archive 先落盘，checkpoint 行最后追加。写入机制的完整取舍（重试退避、写链不中毒、为什么不 debounce/不溢写）见 [durability.md](./durability.md) §1。
 
 ## 9. 不变量
 
@@ -298,6 +298,11 @@ for summary in 追加顺序:
 | I-8 | 摘要覆盖范围可由日志重算 | 窗口错乱、消息丢失 | 重算覆盖集合与记录值比较 |
 | I-9 | archive 缺失的 checkpoint 失效并从原始日志重建 | 投影引用了不存在的摘要 | 删除 archive 后加载，回退到未压缩投影 |
 | I-10 | 重复加载/重复投影幂等 | 恢复后行为漂移 | 同一日志加载两次，投影深比较 |
+| I-11 | 写入要么完整落盘、要么零痕迹 | 半截记录让重放错乱 | 注入失败：`appendMany` 抛错后内存与 `pending` 都不含该批；`.tmp-*` 无残留 |
+| I-12 | 一次写失败不毒化后续写 | 一次瞬时占用就让会话再也写不进日志 | 同一实例第一次 append 失败后第二次成功（`tests/context/storage.test.ts`） |
+| I-13 | 「可见/可折叠/可检索」各只有一个定义 | 三处判定漂移，压缩后投影与检索互相打脸 | 投影只消费 `buildActiveContextView().visible`；候选只来自 `selectFoldableEntries` |
+| I-14 | 修复只追加，且重载幂等 | 每次启动都重复打 patch，或把可用 checkpoint 误杀 | 坏 checkpoint 丢弃后立刻重载，`discarded` 为空且条目状态不变 |
+| I-15 | 折叠切点不切开一个 turn | 窗口里留下孤儿 `tool_result`，provider 直接 400 | `selectFoldableEntries` 对切分 turn 整组退回；严格投影对双向孤儿抛 `E_CONTEXT_PROJECTION_INVALID` |
 
 ## 10. 示例
 
@@ -320,12 +325,14 @@ for summary in 追加顺序:
 
 | 来源 | id | kind | text | 附加字段 |
 | --- | --- | --- | --- | --- |
-| 压缩块 summary | blockId | `summary` | summary 正文 | `blockId`、`turnIndex`（摘要归属）、`timestamp`（摘要创建时间） |
-| 归档原始条目 | entry id | `entry` | 条目的可读文本（user / assistant / tool_result 的 content 文本；tool_call 拼接 name + arguments JSON） | `turnIndex`、`timestamp`、`archiveFile` |
+| 压缩块 summary | summary 的 entry id | `summary` | summary 正文 | `blockId`（= 所属 checkpointId）、`turnIndex`、`timestamp` |
+| 会话条目（含已归档） | entry id | `entry` | 条目正文 `content.text` | `turnIndex`、`timestamp`、`archiveFile`（仅归档条目） |
 
 约束：
 
-- 只投影“已折叠/归档”的历史，不含当前活动窗口内的条目，避免与模型已见内容重复。
-- 投影时折叠空白、去掉内部标记（`§id§`、`_thinking_artifact` 等），保证摘录可读。
+- summary 只收**活跃**的：已被更晚 summary 覆盖的旧摘要不进索引，否则同一条需求会重复占满 topK，把承载它的原始条目挤下去。
+- entry 收全部有正文的条目（`apiRole !== null` 且 `content.text` 非空），包括仍在活动窗口里的——检索是只读的补充手段，重复命中不会污染上下文，漏召回才会。
+- `archiveFile` 不来自条目本身（原始条目没有 checkpointId）：用 summary 的 `coveredEntryIds` 反推「条目 → checkpointId」，再经 checkpoint 记录的 `archiveFile` 解析；给出 `archiveDir` 时拼成绝对路径。
+- 投影时不改写正文；摘录生成见 `buildExcerpt`（折叠空白、以首个命中为中点取窗口）。
 - Phase 1 不写索引文件；provider 按需读取归档，文档数由调用方 `limit` 约束。
 - provider 未注入时工具返回 `SEARCH_CONTEXT_UNAVAILABLE`，而不是空结果。

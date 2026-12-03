@@ -28,51 +28,79 @@ budget = full ? effectiveContextLength
 - 预算来源优先级：模型配置 > 全局 settings > 默认（100%）。
 - `full` 模式用于“窗口包含输出”的模型；默认 `effective` 预留输出空间。
 
-### 1.3 阈值
+### 1.3 阈值（两极分带，移植自 billion-context）
 
-| 阈值 | 值 | 作用 |
+billion-context 不设单一触发线，而是按「用量 / 预算」分三段（`kernel/src/config.ts` 的
+`nudge.maxContextLimitPct = 0.75`、`emergencyThresholdPct = 0.95`，`compress.ts` 的 `decideNudge`）：
+
+| 分带 | 条件 | 行为 |
 | --- | --- | --- |
-| compact 触发 | `tokens > 80% * budget` | 自动压缩 |
-| 压缩后工作预算 | 至少 `40% * budget` 留给后续工作 | 摘要过长或 continuation 过长时拒绝提交 |
-| 硬上限（预检兜底） | `tokens >= budget` | 不再发请求，直接压缩或报错 |
+| 低压带 low | `usage < 75%` | 不压缩 |
+| 高压带 pressure | `75% ≤ usage < 95%` | 压缩，但要求**最小收益**：回收量 ≥ `max(5000, 1% × budget)` 才提交 |
+| 紧急带 emergency | `usage ≥ 95%` | 压缩，不看收益门槛 |
 
-阈值定义为 `DEFAULT_THRESHOLDS`：数值放 `src/env.ts` 的 `COMPACT_*` 常量，`src/context/compact/threshold.ts` 的 `resolveThresholds` 负责校验与覆盖；运行时可被 settings 覆盖但不暴露给模型。
+| 阈值 | 常量 | 值 | 作用 |
+| --- | --- | --- | --- |
+| 高压带起点 | `COMPACT_PRESSURE_PCT` | `0.75` | 低于此值不压 |
+| 紧急带起点 | `COMPACT_EMERGENCY_PCT` | `0.95` | 高于此值跳过收益门槛 |
+| 最小收益比例 | `COMPACT_MIN_PRESSURE_BENEFIT_RATIO` | `0.01` | 高压带的回收下限（占 budget） |
+| 最小收益下限 | `COMPACT_MIN_PRESSURE_BENEFIT_CAP_TOKENS` | `5000` | 高压带回收下限的绝对兜底 |
+| 压缩后工作预算 | `COMPACT_WORKSPACE_FLOOR_PCT` | `0.4` | 摘要过长时拒绝提交 |
+| 硬上限（预检兜底） | — | `usage >= 100%` | 不再发请求，直接压缩或报错 |
+
+`minContextLimitPct = 0.45`（bili 的低压带起点）在本项目没有对应的自动压缩语义，只在 dump 报告里作为提示，未引入。
+
+为什么需要收益门槛：`triggerPct` 单极阈值下，「刚到线、候选正文很小」的一次压缩会成功提交但几乎不减少占用，
+下一轮又因同样的用量触发，形成零收益循环（bili #198：「A sub-threshold rewrite resets the nudge baselines on
+success, re-arming the still-hot band next turn — a zero-yield loop」）。紧急带不做此判断：快爆时回收一点是一点。
+
+阈值定义为 `DEFAULT_THRESHOLDS`：数值放 `src/env.ts` 的 `COMPACT_*` 常量，`src/context/compact/threshold.ts` 的
+`resolveThresholds` 校验（含**单调性 `pressurePct <= emergencyPct`**，写反会让紧急带永不触发或提前触发）；
+运行时可被 settings 覆盖但不暴露给模型。
 
 ## 2. 触发点
 
 | 场景 | 触发条件 | 说明 |
 | --- | --- | --- |
-| before_turn | 新 turn 开始前，若 tokens > 80% | 压缩后再构建请求 |
-| mid_turn | 工具轮次结束时，若 tokens > 80% | 与参考实现一致，避免工具循环内爆窗 |
-| manual | 用户执行 `/compact` | 忽略阈值，但遵守最小收益约束 |
-| auto | 自动压缩 | 每 turn 最多 `MAX_AUTO_COMPACTS_PER_TURN = 3` 次，超过后只告警 |
+| before_turn | 新 turn 开始前落在高压带或紧急带 | 压缩后再构建请求 |
+| mid_turn | 工具轮次结束时落在高压带或紧急带 | 与参考实现一致，避免工具循环内爆窗 |
+| manual | 用户执行 `/compact` | 忽略分带与收益门槛，但遵守工作预算下限 |
+| auto | 自动压缩 | 每 turn 最多 `COMPACT_MAX_AUTO_PER_TURN = 3` 次，超过后返回 `skipped(turn_limit)` |
 | 子会话 | — | 子会话 `canAutoCompact = false`，预算独立；父会话压缩不影响子会话 |
 
-并发约束：
-
-- 同一 session 同时只允许一个压缩任务（`isCompactInProgress`）；重入调用返回 `skipped: already_running`。
-- 压缩期间不接收新输入（由上层 session 队列保证）；投影在压缩提交后重新计算。
+turn 上限在**两个带都保留**：它是「压缩是否真的在起作用」的安全阀而不是节拍——已达到上限却仍停在
+紧急带，说明压缩救不回来，再试也不会更好；而 `token_update` 可能陈旧不变，无上限会同一 turn 无限提交。
 
 ## 3. compact 阶段
 
 ### 3.1 请求构造
 
-1. 取活动窗口内可压缩范围：排除 protected 条目（§3.2）、最近 N 条/最近 X token、当前 turn 的进行中轮次。
-2. 生成 continuation 请求：要求模型输出一段“后续工作说明”，并逐条摘要旧消息。
-3. 将旧消息按 token 预算分组，每组一次 `summarize` 调用；单组摘要上限 `MAX_SUMMARY_CHARS = 20000`（字符，不是 token）。
-4. 循环最多 `MAX_COMPACT_PHASE_ROUNDS = 10` 轮；每轮产出 `summaries[]`。
-5. 若一轮没有产生任何摘要：`E_COMPACT_NO_REDUCTION`（已提交时 status=committed）。
+1. 取活动窗口内可压缩范围：`selectFoldableEntries`（唯一判定，见 api.md §5）排除 protected 条目、最近 N 条/最近 X token，
+   最后把切点对齐到 **turn 组边界**（见 §3.2 的最后两条）。
+2. 按 `RANGE_MAX_ENTRIES = 40` 把候选切成多个 range，每个 range 带 `text`（`renderEntry` 拼接）与 `tokenEstimate`。
+3. 一次 `summarize({ ranges, turnIndex, maxSummaryChars })` 调用拿回全部摘要与 continuation；单组摘要上限 `MAX_SUMMARY_CHARS = 20000`（字符，不是 token）。
+4. 校验每个 range 都有摘要且长度 ≤ 上限，否则 `E_COMPACT_NO_REDUCTION`；全部通过才继续。
+5. 高压带的收益门槛：`候选 token 合计 − 摘要 token 合计 < max(5000, 1% × budget)` → `skipped(low_benefit)`，
+   不写归档、不写 checkpoint，状态完全不变。紧急带跳过此步。
+6. 汇总摘要 token 超过 `budget × (1 − workspaceFloorPct)` 时 `E_COMPACT_WORKSPACE_LOW`。
+
+> 现状与设计差异（必须知道）：`maxPhaseRounds`（默认 10）只在校验层存在，`CompactFlow` **一次性提交全部 range**，没有多轮 phase。`COMPACT_VERBATIM_*` 三个上限同样只在 `src/env.ts` 定义、未实现——摘要正文完全由模型决定。continuation 会被校验（长度/控制标记），但**只用于计算摘要 token 数，不写入日志**，模型看不到它。这三项是 Phase 2 的待补工作，不要按本文档的旧描述去理解运行时行为。
 
 ### 3.2 保护规则
 
 - `protectedTools`：工具名在列表中的 `tool_call`/`tool_result` 不压缩。
 - 最近 `preserveRecentMessages` 条 / `preserveRecentTokens` token 不压缩；当前 turn 不压缩。
-- 用户消息在摘要中保留**verbatim 片段**，不是全部丢弃：
-  - `VERBATIM_USER_CAP = 4000` 字符
-  - `VERBATIM_ASSISTANT_CAP = 4000` 字符
-  - `VERBATIM_TOOL_CAP = 2000` 字符
 - 系统提示条目永不压缩。
 - thinking 密封块在摘要阶段不可改写；摘要只能引用其明文摘要（若存在）或标注省略。
+- **turn 原子性**：一个 turn 由「reasoning run + 紧随的 assistant 文本/工具调用 burst + 按 `callId` 配对的全部结果」
+  组成（`computeTurnGroups`，对照 billion-context `kernel/src/turn-integrity.ts`）。配对按 `callId` 跨距离解析，
+  因此并行调用即使结果交错也归同组。切点落在组中间时，**已入选的那一半退回窗口**，整组留在可见侧。
+  为什么不反向把另一半拉进来：拉进来会把最近保留区（甚至进行中的当前 turn）一并折进历史，而那是调用方明确要求保留的；
+  两侧代价不对称，少压一点总是安全的。已被 block 覆盖的成员不参与裁决（它们本就不在窗口里）。
+- 反向切分同样被禁止：调用折叠、结果留下会让 OpenAI wire 收到「call 已消失的 result」直接 400。
+  `projectToApiMessages({ enforceToolCallProtocol: true })` 对孤儿 `tool_result` **双向**报 `E_CONTEXT_PROJECTION_INVALID`
+  （既检查「call 缺 result」，也检查「result 缺 call」），这是切点安全的最后一道断言。
+- 摘要中保留 verbatim 片段的三个上限（`VERBATIM_USER_CAP`/`ASSISTANT_CAP`/`TOOL_CAP`）**尚未实现**（见 §3.1 的差异说明）。
 
 ### 3.3 continuation 校验
 
@@ -116,8 +144,8 @@ budget = full ? effectiveContextLength
 
 - 第 1–2 步失败：丢弃 stages，日志不变，返回 `failed`。
 - 第 3 步失败：`E_COMPACT_ARCHIVE_REQUIRED`，不追加任何日志记录。
-- 第 4–5 步失败：无 checkpoint；加载时无 checkpoint 的 marker/summary 会被当作普通条目（当前不自动回滚，Phase 2 补加载修复）。
-- 第 6 步失败：checkpoint 未落盘 = 未提交；同上，需在加载时清理孤儿 marker/summary。
+- 第 4–5 步失败：可能留下无 checkpoint 的 marker/compact_context/summary；加载时由 `ContextSession.load()` 清理（见 §7）。
+- 第 6 步失败：checkpoint 未落盘 = 未提交；同样由加载期清理孤儿 marker/summary。
 
 **提交点 = checkpoint 追加成功；之后不再修改本次压缩涉及的内存状态。**
 
@@ -130,7 +158,7 @@ budget = full ? effectiveContextLength
 | E_CONTEXT_BUDGET_INVALID | 预算 ≤ 0 或窗口缺失 | 修正 settings/model 配置 |
 | E_COMPACT_CONTINUATION_INVALID | continuation 长度/内容不合法 | 重试压缩或降低贪心范围 |
 | E_COMPACT_NO_REDUCTION | 压缩没有产生摘要 | 跳过本次；记录告警 |
-| E_COMPACT_TURN_LIMIT | 单 turn 自动压缩超过 3 次 | 停止自动压缩，提示用户 |
+| E_COMPACT_TURN_LIMIT | —（不抛出） | 单 turn 自动压缩超限改为返回 `skipped(turn_limit)`，换 turn 自动恢复 |
 | E_COMPACT_WORKSPACE_LOW | 压缩后剩余预算 < 40% | 拆分更大范围或减少 verbatim |
 | E_COMPACT_ARCHIVE_REQUIRED | archive 写失败/不可写 | 中止提交，保留原日志 |
 
@@ -151,7 +179,7 @@ budget = full ? effectiveContextLength
    - 孤立 `compact_marker`（无 checkpoint）→ 记录告警并忽略该 marker。
 6. 其余 `summary`/`compact_context` 无明显配对时保留但告警（不阻塞加载）。
 
-修复策略：只追加修复记录（`status`/`patch`），不重写历史行。
+修复策略：只追加修复记录（`patch`），不重写历史行。实现见 `src/context/session.ts` 的 `ContextSession.load()` 与 api.md §13.1：坏 checkpoint 的 marker 与同 checkpointId 的 summary/`compact_context` 打 `discarded`，被它折叠且没有其他存活 checkpoint 覆盖的原条目打 `archived:false`，原文回到投影；重载幂等（已 discarded 的 marker 不再重复报）。
 
 ## 8. 状态机
 
@@ -176,7 +204,9 @@ idle ──trigger──► preparing ──stages ok──► archiving ──a
 | 用例 | 断言 |
 | --- | --- |
 | 预算计算 | 100%/50%/full 模式；max_output_tokens 扣减；非法值抛错 |
-| 触发 | 80% 边界、mid_turn 工具循环、manual 忽略阈值 |
+| 分带触发 | 低压带不压；高压带收益不足 `skipped(low_benefit)` 且零副作用；高压带收益达标提交；紧急带跳过收益门槛；两带都受 turn 上限 |
+| mid_turn | `buildCompactCheck` 与 `CompactFlow` 用同一分带；`hasToolCalls === false` 不触发 |
+| manual | 忽略分带与收益门槛，只受工作预算下限约束 |
 | continuation | 过短/NO_REPLY/控制标记/超长均拒绝 |
 | 提交 | 在第 1–6 步各注入一次失败，验证日志可见状态 |
 | 恢复 | 删除 archive、删除 marker、制造孤儿 summary，加载后投影正确 |

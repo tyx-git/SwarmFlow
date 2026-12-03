@@ -1,6 +1,6 @@
 # SwarmFlow Context 设计（重构版）
 
-> 状态：draft / RFC。实现路径按计划新增 `src/context/`，本文档先行冻结数据模型与 API 约束。
+> 状态：Phase 1 已落地（`src/context/` 20+ 文件、76 例测试全绿）；本文档与实现同步维护，接口变更须同 PR 更新。
 > 上游参考：`external/billion-context`（设计思想）、`F:\Project\Rust\SwarmFlow`（参考实现现状）。
 > 分工：`docx/cache/arch.md` 记录参考实现现状；本文档是重构目标；`docx/settings/settings.md` 描述配置加载。
 
@@ -17,10 +17,11 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [data-model.md](./data-model.md) | 数据结构、ID/ref 分配、JSONL 存储 schema、不变量 I-1…I-10 |
+| [data-model.md](./data-model.md) | 数据结构、ID/ref 分配、JSONL 存储 schema、不变量 I-1…I-15 |
 | [pipeline.md](./pipeline.md) | 活动窗口、条目分组、四协议投影、缓存稳定性 C-1…C-5 |
 | [compaction.md](./compaction.md) | 预算与阈值、compact 状态机、提交/回滚、恢复与修复 |
-| [api.md](./api.md) | 模块接口签名、事件、错误码总表、命令面、实现顺序 |
+| [durability.md](./durability.md) | 写入（原子耐久/重试/写链）、共享（唯一定义/子会话）、内存（深拷贝/有界/无 gc）三轴与 bili 取舍 |
+| [api.md](./api.md) | 模块接口签名、事件、错误码总表、命令面、会话装配、实现顺序 |
 
 ## 3. 术语
 
@@ -62,37 +63,42 @@ billion-context 是一个代理/插件形态的上下文压缩内核，核心事
 | D-6 存储 | JSONL（每 session 一个 `log.jsonl`）、`archive/`、`meta.json` | 简单、可恢复、可手工修复；不承担多客户端 |
 | D-7 nudge | 不做模型可见 nudge；状态只经 `/context` 与内部事件输出 | 自动压缩已覆盖触发；避免模型可见文本漂移 |
 | D-8 恢复 | 加载时校验 checkpoint，坏 checkpoint 丢弃并从原始日志重建 | 日志是唯一真源，恢复优先于“修复到可用” |
+| D-9 写入耐久 | temp → fsync → rename；瞬态错误退避重试；写链失败不中毒 | 掉电留下全零/半截文件比写失败更难排查；细节见 durability.md |
+| D-10 唯一定义 | 可投影 / 可折叠 / 可检索各只有一处实现 | 三处判定漂移会让「压缩了却仍投影」「检索不到刚折叠的」同时发生 |
+| D-11 内存有界 | 不按龄失活、不做 gc；计数只用标量，不随会话增长 | bili 的按龄失活曾静默丢记忆并已移除；本项目无对应风险面 |
 
 Phase 2 再评估：compress/decompress 工具、nudge 注入、tier2/tier3 嵌套摘要、CCR 范围恢复、多客户端存储。
 
 ## 5. 非目标
 
-- 本期先落地检索工具所需的 `src/context/search.ts` 与 `search_context`；`src/context/` 其余模块按 api.md §16 顺序实现。
 - 不做 TUI 渲染细节（只约定 `tuiVisible`/`displayKind`/`display` 字段语义）。
 - 不做 provider 适配器实现（只约定投影输出与适配器边界）。
 - 不做 rewind/fork 的完整交互（compaction.md 记录接口预留）。
 - 不做向模型注入 nudge 文本。
+- 不做多进程共享存储、实例注册表、以及其上的父链回退（见 durability.md §4）。
 
 ## 6. 分层与依赖方向
 
 ```
 entry（类型/工厂/分配器）
   └─ log（内存索引 + 持久化钩子）
-       └─ window（活动窗口 + 覆盖计算）
+       └─ window（活动窗口 + 覆盖计算 + 可折叠候选）
             └─ projection（log → InternalMessage[]）
                  └─ provider adapters（InternalMessage → wire）
 manager（预算/阈值）              compact（摘要/checkpoint/archive）
                  └─ storage（JSONL/archive/meta）
+session（装配 + 加载校验 + 检索注入 + 报告）
 ```
 
-依赖只允许向右下；`entry` 不依赖任何上层；`storage` 不感知消息语义，只负责记录读写。
+依赖只允许向右下；`entry` 不依赖任何上层；`storage` 不感知消息语义，只负责记录读写；`session` 是唯一把各层接起来的地方。
 
 ## 7. 阅读顺序
 
-1. data-model.md（先看 I-1…I-10）
+1. data-model.md（先看 I-1…I-15）
 2. pipeline.md（再看 C-1…C-5）
 3. compaction.md（最后看状态机与错误码）
-4. api.md（实现时逐节对照签名）
+4. durability.md（写入/共享/内存三条工程轴与 bili 取舍）
+5. api.md（实现时逐节对照签名）
 
 ## 8. 验收清单（文档层面）
 
