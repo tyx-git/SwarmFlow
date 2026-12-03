@@ -29,6 +29,8 @@ export interface ContextLog {
   get(id: string): LogEntry | undefined;
   readonly entries: readonly LogEntry[];
   readonly revision: number;
+  // 记录层序号（含 patch/truncate/checkpoint），不是条目数。
+  readonly lastSeq: number;
   subscribe(listener: () => void): () => void;
   flush(): Promise<void>;
   readonly ids: LogIdAllocator;
@@ -59,6 +61,10 @@ export class JsonlContextLog implements ContextLog {
 
   get revision(): number {
     return this.revisionValue;
+  }
+
+  get lastSeq(): number {
+    return this.seq;
   }
 
   get(id: string): LogEntry | undefined {
@@ -185,20 +191,33 @@ export class JsonlContextLog implements ContextLog {
   }
 
   async flush(): Promise<void> {
-    const records = this.pending;
-    this.pending = [];
-    if (records.length === 0) {
+    // 先等在飞的写落定，再取本轮的记录；否则会与上一轮的 append 交错。
+    try {
       await this.flushChain;
-      return;
+    } catch {
+      // 上一轮的失败已回填到 pending，这里继续重试。
     }
+
+    const records = this.pending;
+    if (records.length === 0) return;
+    this.pending = [];
+
     // 调用方拿到真实结果；链本身挂吞错的影子 promise，一次失败不会让后续
     // flush 全部连带失败。
-    const run = this.flushChain.then(() => this.store.append(records));
+    const run = this.store.append(records);
     this.flushChain = run.then(
       () => {},
       () => {},
     );
-    await run;
+
+    try {
+      await run;
+    } catch (error) {
+      // 写失败时把记录放回队首，否则这批记录永久丢失（内存与磁盘同时没有）。
+      // 放回而不是丢弃：seq 已分配，重复写入自身幂等（upsert 按 id 覆盖）。
+      this.pending = [...records, ...this.pending];
+      throw error;
+    }
   }
 
   private prepare(input: NewLogEntry): LogEntry {

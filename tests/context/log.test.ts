@@ -134,7 +134,7 @@ describe("JsonlContextLog", () => {
     expect(log.append(createUserMessage("user-002", 2, "c")).id).toBe("user-002");
   });
 
-  it("一次 flush 失败后，后续 flush 仍能把新记录落盘", async () => {
+  it("一次 flush 失败后，失败的记录不会被丢弃，下次 flush 一并落盘", async () => {
     let failNext = true;
     class FlakyStore extends MemoryStore {
       override async append(records: readonly JsonlRecord[]): Promise<void> {
@@ -153,7 +153,9 @@ describe("JsonlContextLog", () => {
 
     log.append(createUserMessage("user-002", 2, "b"));
     await log.flush();
+    // user-001 当初写失败，必须回填待写队列，否则内存与磁盘同时没有它。
     expect(store.records.map((record) => (record.op === "upsert" ? record.entry.id : record.op))).toEqual([
+      "user-001",
       "user-002",
     ]);
   });

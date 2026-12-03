@@ -80,7 +80,7 @@ async function writeAtomicDurable(filePath: string, payload: string): Promise<vo
       await sleep(backoffMs(attempt));
     }
   }
-  throw lastError;
+  throw lastError ?? new Error(`write ${filePath} failed without an error`);
 }
 
 // 追加日志：一次 append 一批记录写成连续的一段字节，fsync 后才返回。
@@ -104,7 +104,7 @@ async function appendDurable(filePath: string, payload: string): Promise<void> {
       await sleep(backoffMs(attempt));
     }
   }
-  throw lastError;
+  throw lastError ?? new Error(`append ${filePath} failed without an error`);
 }
 
 export class JsonlContextStore implements ContextStore {
@@ -153,10 +153,25 @@ export class JsonlContextStore implements ContextStore {
     });
   }
 
+  // 流式逐行读：日志只追加且会话可能很长，整文件 readFile + split 会在内存里
+  // 复制两份全文。这里边读边解析，峰值只与单行相关。
   private async readRecords(): Promise<{ records: JsonlRecord[]; warnings: string[] }> {
-    let text: string;
+    const records: JsonlRecord[] = [];
+    const warnings: string[] = [];
+    let lineNumber = 0;
+    let pendingLine: string | null = null;
+
+    let reader: ReturnType<typeof createInterface>;
     try {
-      text = await readFile(this.logPath, "utf8");
+      const stream = createReadStream(this.logPath, { encoding: "utf8" });
+      reader = createInterface({ input: stream, crlfDelay: Infinity });
+      for await (const line of reader) {
+        lineNumber += 1;
+        if (pendingLine !== null) {
+          consume(pendingLine, lineNumber - 1, false);
+        }
+        pendingLine = line;
+      }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
         return { records: [], warnings: [] };
@@ -164,35 +179,32 @@ export class JsonlContextStore implements ContextStore {
       throw contextError("E_CONTEXT_LOG_CORRUPT", `Failed to read ${this.logPath}: ${String(error)}`, error);
     }
 
-    const lines = text.split("\n");
-    if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+    // 最后一行可能因崩溃被截断：解析失败只告警、丢弃该行。
+    if (pendingLine !== null) consume(pendingLine, lineNumber, true);
+    return { records, warnings };
 
-    const records: JsonlRecord[] = [];
-    const warnings: string[] = [];
-    for (let index = 0; index < lines.length; index += 1) {
-      const line = lines[index];
-      if (line.trim() === "") continue;
+    function consume(line: string, number: number, isLast: boolean): void {
+      if (line.trim() === "") return;
       let parsed: unknown;
       try {
         parsed = JSON.parse(line);
       } catch (error) {
-        if (index === lines.length - 1) {
+        if (isLast) {
           warnings.push(`dropped incomplete last line (${String(error)})`);
-          continue;
+          return;
         }
         throw contextError(
           "E_CONTEXT_LOG_CORRUPT",
-          `corrupt JSONL at line ${index + 1}: ${String(error)}`,
+          `corrupt JSONL at line ${number}: ${String(error)}`,
           error,
         );
       }
       if (!isRecord(parsed)) {
-        warnings.push(`ignored unknown record at line ${index + 1}`);
-        continue;
+        warnings.push(`ignored unknown record at line ${number}`);
+        return;
       }
       records.push(parsed);
     }
-    return { records, warnings };
   }
 
   async readSnapshot(): Promise<ContextSnapshot> {
@@ -219,8 +231,12 @@ export class JsonlContextStore implements ContextStore {
           const index = indexById.get(id);
           if (index === undefined) continue;
           const entry = entries[index];
-          if (record.flags.archived !== undefined) entry.archived = record.flags.archived;
-          if (record.flags.discarded !== undefined) entry.discarded = record.flags.discarded;
+          // 替换对象而不是原地改：重放期间 entries 会被 yield 给调用方，原地改
+          // 会让已取出的引用看到后续 patch 的效果。
+          const next: LogEntry = { ...entry };
+          if (record.flags.archived !== undefined) next.archived = record.flags.archived;
+          if (record.flags.discarded !== undefined) next.discarded = record.flags.discarded;
+          entries[index] = next;
         }
         continue;
       }
@@ -282,6 +298,26 @@ export class JsonlContextStore implements ContextStore {
         error,
       );
     }
+  }
+
+  // 只读归档：归档缺失返回 null，让调用方按「坏 checkpoint」处理（I-9）。
+  async readArchive(checkpointId: string): Promise<readonly LogEntry[] | null> {
+    const archivePath = join(this.archiveDir, `${checkpointId}.jsonl`);
+    let text: string;
+    try {
+      text = await readFile(archivePath, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw contextError("E_CONTEXT_LOG_CORRUPT", `Failed to read ${archivePath}: ${String(error)}`, error);
+    }
+
+    const entries: LogEntry[] = [];
+    for (const line of text.split("\n")) {
+      if (line.trim() === "") continue;
+      const parsed = JSON.parse(line) as LogEntry;
+      entries.push(parsed);
+    }
+    return entries;
   }
 
   // meta 是诊断缓存：损坏或缺失都不影响恢复（seq / 计数器从 log.jsonl 重放）。
