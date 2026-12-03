@@ -4,6 +4,8 @@ import {
   createAssistantText,
   createSystemPrompt,
   createTokenUpdate,
+  createToolCall,
+  createToolResult,
   createUserMessage,
 } from "../../src/context/entry/factories.js";
 import { CompactFlow } from "../../src/context/compact/flow.js";
@@ -11,6 +13,7 @@ import type { SummarizeFn, SummarizeRequest, SummarizeResult } from "../../src/c
 import { JsonlContextLog } from "../../src/context/log.js";
 import { ContextManager, type ContextManagerDeps } from "../../src/context/manager.js";
 import { projectToApiMessages } from "../../src/context/projection/api.js";
+import { TRUNCATION_MARKER } from "../../src/context/projection/truncate.js";
 import { ContextSession } from "../../src/context/session.js";
 import { MemoryStore } from "./helpers.js";
 
@@ -254,5 +257,61 @@ describe("ContextSession 检索与报告", () => {
     const result = await reloaded.load();
     expect(result.discarded).toEqual([]);
     expect(result.entries).toHaveLength(10);
+  });
+});
+
+describe("ContextSession.project", () => {
+  // 用量 900+120=1020 已越过紧急带（800*0.95=760），超长 tool_result 应被裁剪。
+  const LONG_OUTPUT = "x".repeat(20_000);
+
+  async function seedLongOutput(): Promise<MemoryStore> {
+    const store = new MemoryStore();
+    const log = new JsonlContextLog(store);
+    log.append(createSystemPrompt("sys-001", "You are helpful."));
+    log.append(createUserMessage("user-001", 1, "read the big file"));
+    log.append(createAssistantText("asst-001", 1, 1, "reading"));
+    log.append(createToolCall("tc-001", 1, 1, { id: "call-1", name: "read_file", arguments: { path: "big.txt" } }));
+    log.append(createToolResult("tr-001", 1, 1, { toolCallId: "call-1", toolName: "read_file", content: LONG_OUTPUT }));
+    log.append(createAssistantText("asst-002", 1, 2, "done"));
+    log.append(createUserMessage("user-002", 2, "next question"));
+    log.append(createAssistantText("asst-003", 2, 1, "next answer"));
+    log.append(createUserMessage("user-003", 3, "third question"));
+    log.append(createAssistantText("asst-004", 3, 1, "third answer"));
+    log.append(createUserMessage("user-004", 4, "current question"));
+    log.append(createTokenUpdate("tok-001", 4, { inputTokens: 900, outputTokens: 120, source: "usage" }));
+    await log.flush();
+    return store;
+  }
+
+  it("紧急带裁剪超长 tool_result，日志与归档保持原文", async () => {
+    const store = await seedLongOutput();
+    const session = open(store);
+    await session.load();
+
+    const kept = session.project({ truncate: false });
+    const truncated = session.project();
+
+    expect(truncated.truncatedCount).toBe(1);
+    expect(truncated.savedTokens).toBeGreaterThan(0);
+    expect(truncated.estimatedTokens).toBeLessThan(kept.estimatedTokens);
+
+    const keptResult = kept.messages.find((message) => message["role"] === "tool_result");
+    const truncatedResult = truncated.messages.find((message) => message["role"] === "tool_result");
+    expect(keptResult?.["content"]).toBe(LONG_OUTPUT);
+    expect((truncatedResult?.["content"] as string).includes(TRUNCATION_MARKER)).toBe(true);
+
+    // 裁剪只作用于出站投影：日志里仍是原文，检索得到的历史不受影响。
+    expect(session.log.get("tr-001")?.content).toMatchObject({ content: LONG_OUTPUT });
+  });
+
+  it("未进紧急带时不做裁剪", async () => {
+    const store = await seedLongOutput();
+    const session = open(store);
+    await session.load();
+
+    const projection = session.project({ totalTokens: 500 });
+
+    expect(projection.truncatedCount).toBe(0);
+    expect(projection.savedTokens).toBe(0);
   });
 });

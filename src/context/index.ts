@@ -11,6 +11,7 @@ export * from "./log.js";
 export * from "./window.js";
 export * from "./projection/merge.js";
 export * from "./projection/api.js";
+export * from "./projection/truncate.js";
 export * from "./token.js";
 export * from "./manager.js";
 export * from "./compact/threshold.js";

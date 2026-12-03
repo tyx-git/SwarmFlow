@@ -16,6 +16,13 @@ import { ContextManager, type ContextManagerDeps } from "./manager.js";
 import { JsonlContextStore } from "./storage/jsonl.js";
 import type { ContextStore } from "./storage/store.js";
 import type { CheckpointRecord, ContextSnapshot, EntryFlags } from "./storage/types.js";
+import {
+  projectToApiMessages,
+  type ApiProjectionOptions,
+  type ProjectionResult,
+} from "./projection/api.js";
+import { truncateLargeToolOutputs } from "./projection/truncate.js";
+import { defaultTokenEstimator } from "./token.js";
 import { buildActiveContextView, isSummary } from "./window.js";
 
 // 坏 checkpoint 的丢弃原因：每一种都对应 compaction.md §7 的一条校验。
@@ -79,7 +86,19 @@ export function defaultContextDirectory(sessionId: string): string {
   return join(getSwarmflowHomeDir(), "sessions", sessionId, "context");
 }
 
-interface CheckpointValidation {
+export interface ProjectOptions extends Omit<ApiProjectionOptions, "estimator"> {
+  // 紧急带兜底裁剪；默认开启，关掉只用于对照测试。
+  truncate?: boolean;
+  // 比较口径的用量；缺省取最近一次 token_update，没有则用本次投影的估算。
+  totalTokens?: number;
+}
+
+export interface ContextProjection extends ProjectionResult {
+  truncatedCount: number;
+  savedTokens: number;
+}
+
+export interface CheckpointValidation {
   checkpoint: CheckpointRecord;
   coveredIds: readonly string[];
   discarded?: DiscardedCheckpointReason;
@@ -92,12 +111,15 @@ export class ContextSession {
   readonly flow: CompactFlow;
   readonly searchProvider: SearchProvider;
   private readonly archiveDir: string;
+  // 与 ContextManager 共用同一份已解析阈值：投影兜底要用同一个 emergencyPct。
+  private readonly thresholds: CompactThresholds;
 
   constructor(private readonly options: ContextSessionOptions) {
     this.store = options.store ?? new JsonlContextStore(options.directory);
     this.archiveDir = options.archiveDir ?? join(options.directory, "archive");
     this.log = new JsonlContextLog(this.store);
-    this.manager = new ContextManager(options.budget, resolveThresholds(options.thresholds));
+    this.thresholds = resolveThresholds(options.thresholds);
+    this.manager = new ContextManager(options.budget, this.thresholds);
     this.flow = new CompactFlow({
       log: this.log,
       store: this.store,
@@ -249,6 +271,37 @@ export class ContextSession {
     }
 
     return results;
+  }
+
+  // 投影出站消息：在纯投影之上加紧急带兜底。裁剪只作用于投影结果，不动日志与归档，
+  // 因此原文始终可检索；输入相同则输出相同，prefix-cache 仍然稳定。
+  project(options: ProjectOptions = {}): ContextProjection {
+    const { truncate = true, totalTokens, ...projectionOptions } = options;
+    const estimator = defaultTokenEstimator;
+    const projection = projectToApiMessages(this.log.entries, { ...projectionOptions, estimator });
+    if (!truncate) {
+      return { ...projection, truncatedCount: 0, savedTokens: 0 };
+    }
+
+    const report = this.report();
+    // 有真实 usage 就用它（与 CompactFlow 同一口径），没有则退回本次投影的估算。
+    const usage = totalTokens ?? (report.totalTokens > 0 ? report.totalTokens : projection.estimatedTokens);
+    const truncated = truncateLargeToolOutputs(projection.messages, {
+      totalTokens: usage,
+      budget: report.budget,
+      emergencyPct: this.thresholds.emergencyPct,
+      countText: estimator.countText,
+    });
+    return {
+      messages: truncated.messages,
+      stablePrefixEnd: projection.stablePrefixEnd,
+      estimatedTokens:
+        truncated.truncatedCount > 0
+          ? estimator.estimateMessages(truncated.messages)
+          : projection.estimatedTokens,
+      truncatedCount: truncated.truncatedCount,
+      savedTokens: truncated.savedTokens,
+    };
   }
 
   // 注入给工具层的上下文：search_context 通过它检索已折叠历史。
