@@ -149,7 +149,7 @@ function makeSummarize(mode: CompactCase["summarize"]["mode"]) {
   return async (request: SummarizeRequest): Promise<SummarizeResult> => {
     const summaries = request.ranges.map((range, index) => ({
       rangeIndex: index,
-      text: `summary of ${range.entryIds.length} entries`,
+      text: `summary of ${range.entryIds.length} entries covering the earlier turns of this conversation`,
     }));
     if (mode === "too_short") return { summaries, continuation: "ok" };
     if (mode === "huge") return { summaries, continuation: "x".repeat(2000) };

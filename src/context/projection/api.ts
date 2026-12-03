@@ -13,8 +13,6 @@ export interface ApiProjectionOptions {
   systemPrompt?: string;
   // 把 image_ref 解析成 base64；失败时由 adapter 丢弃该块并追加 [image omitted]。
   resolveImageRef?: (refPath: string) => { data: string; media_type: string } | null;
-  // 把密封 reasoning 引用还原为原始状态；Phase 1 未接线，保留签名。
-  resolveReasoningState?: (value: unknown) => unknown | null;
   requiresAlternatingRoles?: boolean;
   enforceToolCallProtocol?: boolean;
   // 每轮变化的动态上下文；不写日志，必须排在缓存断点之后。

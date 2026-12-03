@@ -119,7 +119,7 @@ describe("压缩后的引用与缓存", () => {
       summarize: async (request) => ({
         summaries: request.ranges.map((range, index) => ({
           rangeIndex: index,
-          text: `summary of ${range.entryIds.length} entries`,
+          text: `summary of ${range.entryIds.length} entries covering the earlier turns of this conversation`,
         })),
         continuation: VALID_CONTINUATION,
       }),
@@ -167,7 +167,7 @@ describe("压缩后的引用与缓存", () => {
       summarize: async (request) => ({
         summaries: request.ranges.map((range, index) => ({
           rangeIndex: index,
-          text: `summary of ${range.entryIds.length} entries`,
+          text: `summary of ${range.entryIds.length} entries covering the earlier turns of this conversation`,
         })),
         continuation: VALID_CONTINUATION,
       }),

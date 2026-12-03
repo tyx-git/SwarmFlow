@@ -1,17 +1,18 @@
 // 压缩流程：候选范围 → 摘要阶段 → 校验 → archive → 追加条目 → checkpoint 提交。
 // 提交前失败不产生可见修改；checkpoint 写出后视为已提交（见 compaction.md §5/§6）。
-import { appError, isToolsFailure, type ToolsResult } from "../../error/base.js";
+import { isToolsFailure, type ToolsResult } from "../../error/base.js";
 import { contextError } from "../error.js";
 import { createCompactContext, createCompactMarker, createSummary } from "../entry/factories.js";
 import type { LogEntry } from "../entry/types.js";
 import { defaultTokenEstimator } from "../token.js";
-import { selectFoldableEntries } from "../window.js";
+import { isSummary, selectFoldableEntries } from "../window.js";
 import { resolveMinPressureBenefit, resolvePressureBand, resolveThresholds } from "./threshold.js";
 import type {
   CompactDeps,
   CompactOrigin,
   CompactRange,
   CompactResult,
+  SummarizeRange,
   SummarizeResult,
 } from "./types.js";
 
@@ -23,7 +24,7 @@ function toToolsFailure(error: unknown): ToolsResult<string> {
   if (isToolsFailure(error as ToolsResult<string>)) {
     return error as ToolsResult<string>;
   }
-  return appError("E_COMPACT_UNKNOWN", error instanceof Error ? error.message : String(error), error);
+  return contextError("E_COMPACT_UNKNOWN", error instanceof Error ? error.message : String(error), error);
 }
 
 function renderEntry(entry: LogEntry): string {
@@ -49,6 +50,37 @@ function renderEntry(entry: LogEntry): string {
 
 function looksLikeControlMarker(text: string): boolean {
   return CONTROL_MARKERS.some((marker) => text.includes(marker));
+}
+
+// topic 只做检索标签，不参与投影，因此这里只做「去空白 + 截断」：
+// 模型偶尔会写一整段，进 meta 会让 meta.json 与检索文档都失控。
+function normalizeTopic(topic: string | undefined): string | undefined {
+  if (typeof topic !== "string") return undefined;
+  const trimmed = topic.trim().replace(/\s+/g, " ");
+  if (trimmed.length === 0) return undefined;
+  return trimmed.slice(0, 120);
+}
+
+// 续接说明与摘要一起写进 compact_context：它既是给模型的「往下做什么」，
+// 也真实占用活动窗口，所以 postTokens 必须把它算进去（旧版只算不进日志，两头都不对）。
+function buildCompactContextText(summaryCount: number, continuation: string): string {
+  return (
+    `[Compressed conversation section]\n` +
+    `Earlier turns were compressed into ${summaryCount} summary message(s). ` +
+    `The originals remain in the archive and can be retrieved with search_context.\n\n` +
+    continuation
+  );
+}
+
+// 嵌套压缩的层数：被覆盖条目里若有上一轮摘要，本次摘要就是它的下一层。
+// 深度只用于诊断与检索排序，不影响覆盖展开（覆盖展开按 coveredEntryIds 递归，不依赖深度）。
+function resolveSummaryDepth(covered: readonly LogEntry[]): number {
+  let depth = 0;
+  for (const entry of covered) {
+    if (!isSummary(entry)) continue;
+    depth = Math.max(depth, entry.content.summaryDepth);
+  }
+  return depth + 1;
 }
 
 // 压缩产生的 contextId 用 checkpoint 序号派生：单调、天然唯一，
@@ -147,6 +179,13 @@ export class CompactFlow {
       });
     }
 
+    // 高压带的收益上限预判：候选总量本身就不足门槛时，调用摘要是纯浪费一次模型请求。
+    // 这是「连上限都够不上」的判断，不会误杀（回收量只会更小）；调用之后仍要做一次
+    // 真实收益检查，因为实际摘要可能写得很长。
+    if (automatic && band === "pressure" && pendingTokens < resolveMinPressureBenefit(budget, thresholds)) {
+      return this.skip(origin, "low_benefit");
+    }
+
     this.deps.events?.emit({ type: "compact_start", origin });
 
     let summarized: SummarizeResult;
@@ -160,18 +199,28 @@ export class CompactFlow {
       return this.fail(origin, toToolsFailure(error));
     }
 
-    const summaryByRange = new Map<number, string>();
+    const summaryByRange = new Map<number, SummarizeRange>();
     for (const item of summarized.summaries) {
       if (!Number.isInteger(item.rangeIndex) || item.rangeIndex < 0 || item.rangeIndex >= ranges.length) continue;
-      summaryByRange.set(item.rangeIndex, item.text.trim());
+      summaryByRange.set(item.rangeIndex, item);
     }
-    const summaryTexts = ranges.map((_, index) => summaryByRange.get(index) ?? "");
-    if (!summaryTexts.every((text) => text.length > 0 && text.length <= thresholds.maxSummaryChars)) {
+    const summaryTexts = ranges.map((_, index) => (summaryByRange.get(index)?.text ?? "").trim());
+    // 下限与上限一起校验：没有下限时一个字符的摘要也算「压缩完成」，
+    // 折叠掉几千 token 的正文只换回一行字，等于静默丢内容。
+    if (
+      !summaryTexts.every(
+        (text) =>
+          text.length >= thresholds.minSummaryChars && text.length <= thresholds.maxSummaryChars,
+      )
+    ) {
+      const tooShort = summaryTexts.filter((text) => text.length < thresholds.minSummaryChars).length;
       return this.fail(
         origin,
         contextError(
           "E_COMPACT_NO_REDUCTION",
-          `Summaries must cover all ${ranges.length} range(s) and stay within ${thresholds.maxSummaryChars} chars`,
+          tooShort > 0
+            ? `${tooShort} of ${ranges.length} summary(s) shorter than ${thresholds.minSummaryChars} chars`
+            : `Summaries must cover all ${ranges.length} range(s) and stay within ${thresholds.maxSummaryChars} chars`,
         ),
       );
     }
@@ -192,8 +241,11 @@ export class CompactFlow {
       );
     }
 
-    let summaryTokens = estimator.countText(continuation);
-    for (const text of summaryTexts) summaryTokens += estimator.countText(text);
+    const compactContextText = buildCompactContextText(ranges.length, continuation);
+    // postTokens 只统计真正写进活动窗口的文本：摘要 + compact_context。
+    // 旧版把 continuation 单独算进占用却不落盘，等于虚报占用去触发 workspace-low。
+    let postTokens = estimator.countText(compactContextText);
+    for (const text of summaryTexts) postTokens += estimator.countText(text);
 
     // 高压带的收益门槛（bili 的 minPressureBenefit）：本次折叠至少能回收
     // 「预算的 1%，至多 5000 token」才提交。否则「把等大的 summary 再摘要一次」
@@ -201,19 +253,19 @@ export class CompactFlow {
     // 紧急带不做这个判断：快爆了的时候，回收一点是一点。
     if (automatic && band === "pressure") {
       const minBenefit = resolveMinPressureBenefit(budget, thresholds);
-      const reclaimed = pendingTokens - summaryTokens;
+      const reclaimed = pendingTokens - postTokens;
       if (reclaimed < minBenefit) {
         return this.skip(origin, "low_benefit");
       }
     }
 
     const postLimit = budget * (1 - thresholds.workspaceFloorPct);
-    if (summaryTokens > postLimit) {
+    if (postTokens > postLimit) {
       return this.fail(
         origin,
         contextError(
           "E_COMPACT_WORKSPACE_LOW",
-          `Compaction would keep only ${Math.round((summaryTokens / budget) * 100)}% of the budget used; ` +
+          `Compaction would keep only ${Math.round((postTokens / budget) * 100)}% of the budget used; ` +
             `at least ${Math.round(thresholds.workspaceFloorPct * 100)}% must stay free`,
         ),
       );
@@ -239,6 +291,11 @@ export class CompactFlow {
       const coveredRefs = range.entryIds
         .map((id) => entriesById.get(id)?.meta?.["msgRef"])
         .filter((ref): ref is string => typeof ref === "string" && ref.length > 0);
+      const coveredEntries = range.entryIds
+        .map((id) => entriesById.get(id))
+        .filter((entry): entry is LogEntry => entry !== undefined);
+      // topic 是模型的自然语言标签（一句「这段在谈什么」），进 meta 而不是正文：
+      // 正文要逐字节稳定（C-2），而 topic 只服务检索排序，不进 wire。
       return createSummary(
         summaryId,
         currentTurn,
@@ -246,14 +303,10 @@ export class CompactFlow {
         summaryTexts[index],
         range.entryIds,
         coveredRefs,
-        1,
+        resolveSummaryDepth(coveredEntries),
+        normalizeTopic(summaryByRange.get(index)?.topic),
       );
     });
-
-    const compactContextText =
-      `[Compressed conversation section]\n` +
-      `Earlier turns were compressed into ${summaryEntries.length} summary message(s). ` +
-      `The originals remain in the archive and can be retrieved with search_context.`;
 
     // 4) 追加 marker/context/summary，并给被覆盖条目打 archived；
     // 5) flush 后再写 checkpoint（提交点，I-5）。
@@ -306,7 +359,7 @@ export class CompactFlow {
       compactIndex,
       coveredEntries: candidates.length,
       summaryEntries: summaryEntries.length,
-      postTokens: summaryTokens,
+      postTokens,
     };
   }
 

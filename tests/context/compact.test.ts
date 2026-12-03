@@ -21,7 +21,7 @@ import { MemoryStore } from "./helpers.js";
 const summarize: SummarizeFn = async (request: SummarizeRequest): Promise<SummarizeResult> => ({
   summaries: request.ranges.map((range, index) => ({
     rangeIndex: index,
-    text: `summary of ${range.entryIds.length} entries`,
+    text: `summary of ${range.entryIds.length} entries covering the earlier turns of this conversation`,
     topic: "seed",
   })),
   continuation: "The user is verifying compaction behavior. ".repeat(10).slice(0, 250),
@@ -122,12 +122,30 @@ describe("CompactFlow", () => {
     expect(String(messages[2]?.["content"])).toContain("summary of 3 entries");
   });
 
+  it("continuation 写进 compact_context，模型能看到", async () => {
+    const { log, flow } = makeFlow();
+    await flow.run("manual");
+
+    const { messages } = projectToApiMessages(log.entries);
+    expect(String(messages[1]?.["content"])).toContain("The user is verifying compaction behavior.");
+  });
+
+  it("摘要的 topic 落到 meta.topic，不混进正文", async () => {
+    const { log, flow } = makeFlow();
+    await flow.run("manual");
+
+    const summary = log.get("sum-001");
+    expect(summary?.meta?.["topic"]).toBe("seed");
+    expect(summary?.content).toMatchObject({ text: expect.not.stringContaining("seed") });
+  });
+
   it("continuation 太短时失败且不提交", async () => {
     const { store, flow } = makeFlow({
       summarize: async (request) => ({
-        summaries: request.ranges.map((_range, index) => ({
+        summaries: request.ranges.map((range, index) => ({
           rangeIndex: index,
-          text: "short",
+          // 摘要本身合法（过得了字符下限），把失败点限定在 continuation 上。
+          text: `summary of ${range.entryIds.length} entries covering the earlier turns of this conversation`,
         })),
         continuation: "too short",
       }),

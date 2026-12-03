@@ -47,7 +47,6 @@ export interface CompactDeps {
   preserveRecentMessages?: number;
   preserveRecentTokens?: number;
   protectedTools?: readonly string[];
-  now?: () => number;
 }
 
 export interface CompactCommitted {
@@ -64,8 +63,7 @@ export type CompactSkipReason =
   | "below_threshold"
   | "low_benefit"
   | "no_candidates"
-  | "turn_limit"
-  | "no_reduction";
+  | "turn_limit";
 
 export interface CompactSkipped {
   status: "skipped";

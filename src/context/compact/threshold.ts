@@ -10,11 +10,11 @@ import {
   COMPACT_EMERGENCY_PCT,
   COMPACT_MAX_AUTO_PER_TURN,
   COMPACT_MAX_CONTINUATION_CHARS,
-  COMPACT_MAX_PHASE_ROUNDS,
   COMPACT_MAX_SUMMARY_CHARS,
   COMPACT_MIN_CONTINUATION_CHARS,
   COMPACT_MIN_PRESSURE_BENEFIT_CAP_TOKENS,
   COMPACT_MIN_PRESSURE_BENEFIT_RATIO,
+  COMPACT_MIN_SUMMARY_CHARS,
   COMPACT_PRESSURE_PCT,
   COMPACT_WORKSPACE_FLOOR_PCT,
 } from "../../env.js";
@@ -30,7 +30,8 @@ export interface CompactThresholds {
   minPressureBenefitCap: number;
   workspaceFloorPct: number;
   maxAutoPerTurn: number;
-  maxPhaseRounds: number;
+  // 单条摘要的字符下限：低于它视为没有真正压缩。
+  minSummaryChars: number;
   maxSummaryChars: number;
   minContinuationChars: number;
   maxContinuationChars: number;
@@ -43,7 +44,7 @@ export const DEFAULT_THRESHOLDS: CompactThresholds = {
   minPressureBenefitCap: COMPACT_MIN_PRESSURE_BENEFIT_CAP_TOKENS,
   workspaceFloorPct: COMPACT_WORKSPACE_FLOOR_PCT,
   maxAutoPerTurn: COMPACT_MAX_AUTO_PER_TURN,
-  maxPhaseRounds: COMPACT_MAX_PHASE_ROUNDS,
+  minSummaryChars: COMPACT_MIN_SUMMARY_CHARS,
   maxSummaryChars: COMPACT_MAX_SUMMARY_CHARS,
   minContinuationChars: COMPACT_MIN_CONTINUATION_CHARS,
   maxContinuationChars: COMPACT_MAX_CONTINUATION_CHARS,
@@ -110,11 +111,19 @@ export function resolveThresholds(overrides?: Partial<CompactThresholds>): Compa
   if (!Number.isInteger(merged.maxAutoPerTurn) || merged.maxAutoPerTurn < 1) {
     invalid("maxAutoPerTurn", merged.maxAutoPerTurn, "expected positive integer");
   }
-  if (!Number.isInteger(merged.maxPhaseRounds) || merged.maxPhaseRounds < 1) {
-    invalid("maxPhaseRounds", merged.maxPhaseRounds, "expected positive integer");
+  if (!Number.isInteger(merged.minSummaryChars) || merged.minSummaryChars < 1) {
+    invalid("minSummaryChars", merged.minSummaryChars, "expected positive integer");
   }
   if (!Number.isInteger(merged.maxSummaryChars) || merged.maxSummaryChars < 1) {
     invalid("maxSummaryChars", merged.maxSummaryChars, "expected positive integer");
+  }
+  // 上下限必须单调：写反会让所有摘要都被判为长度非法，压缩永远无法提交。
+  if (!(merged.minSummaryChars <= merged.maxSummaryChars)) {
+    invalid(
+      "minSummaryChars",
+      merged.minSummaryChars,
+      `expected <= maxSummaryChars (${String(merged.maxSummaryChars)})`,
+    );
   }
   if (
     !Number.isInteger(merged.minContinuationChars) ||

@@ -17,7 +17,7 @@ import { MemoryStore } from "./helpers.js";
 const summarize: SummarizeFn = async (request: SummarizeRequest): Promise<SummarizeResult> => ({
   summaries: request.ranges.map((range, index) => ({
     rangeIndex: index,
-    text: `summary of ${range.entryIds.length} entries`,
+    text: `summary of ${range.entryIds.length} entries covering the earlier turns of this conversation`,
     topic: "seed",
   })),
   continuation: "The user is verifying compaction behavior. ".repeat(10).slice(0, 250),

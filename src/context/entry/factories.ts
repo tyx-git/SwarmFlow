@@ -162,6 +162,7 @@ export function createSummary(
   coveredEntryIds: readonly string[],
   coveredRefs: readonly string[],
   summaryDepth: number,
+  topic?: string,
 ): LogEntry<"summary"> {
   return baseEntry(id, "summary", turnIndex, {
     apiRole: "assistant",
@@ -171,7 +172,7 @@ export function createSummary(
       coveredRefs: [...coveredRefs],
       summaryDepth,
     },
-    meta: { checkpointId },
+    meta: topic === undefined ? { checkpointId } : { checkpointId, topic },
   });
 }
 

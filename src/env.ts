@@ -87,20 +87,16 @@ export const COMPACT_WORKSPACE_FLOOR_PCT = 0.4;
 // 单个 turn 自动压缩次数上限，防止压缩死循环。
 export const COMPACT_MAX_AUTO_PER_TURN = 3;
 
-// 摘要阶段最多轮数（多轮 compact 的总预算）。
-export const COMPACT_MAX_PHASE_ROUNDS = 10;
-
-// 单条摘要硬上限（字符）；超过时拆成多条 summary，不截断正文。
+// 单条摘要的下限与上限（字符）。
+// 下限对齐 billion-context 的 compress.minSummaryLength：低于这个长度说明模型没真正
+// 压缩，而是把正文换成了占位词，折叠掉几千 token 只换回一行字等于静默丢内容。
+// 上限对齐 compress.maxSummaryLength：超过说明模型没压缩，直接拒绝提交。
+export const COMPACT_MIN_SUMMARY_CHARS = 50;
 export const COMPACT_MAX_SUMMARY_CHARS = 20_000;
 
 // continuation 校验：长度与内容边界。
 export const COMPACT_MIN_CONTINUATION_CHARS = 200;
 export const COMPACT_MAX_CONTINUATION_CHARS = 16_000;
-
-// compact 阶段允许回放的 verbatim 上限（字符）。
-export const COMPACT_VERBATIM_USER_CHARS = 4_000;
-export const COMPACT_VERBATIM_ASSISTANT_CHARS = 4_000;
-export const COMPACT_VERBATIM_TOOL_CHARS = 2_000;
 
 // ------------------------------------------------------------------
 // data 层结果与工具权限

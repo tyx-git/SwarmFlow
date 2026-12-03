@@ -147,7 +147,7 @@ describe("持久化与可重放", () => {
         summarize: async (request) => ({
           summaries: request.ranges.map((range, index) => ({
             rangeIndex: index,
-            text: `summary of ${range.entryIds.length} entries`,
+            text: `summary of ${range.entryIds.length} entries covering the earlier turns of this conversation`,
           })),
           continuation: VALID_CONTINUATION,
         }),
@@ -267,7 +267,7 @@ describe("压缩与并发追加共存", () => {
           return {
             summaries: request.ranges.map((range, index) => ({
               rangeIndex: index,
-              text: `summary of ${range.entryIds.length} entries`,
+              text: `summary of ${range.entryIds.length} entries covering the earlier turns of this conversation`,
             })),
             continuation: VALID_CONTINUATION,
           };
