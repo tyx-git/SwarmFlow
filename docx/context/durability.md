@@ -40,11 +40,11 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 
 | bili | SwarmFlow | 位置 |
 | --- | --- | --- |
-| `atomicWriteDurable` | `writeAtomicDurable(filePath, payload)`：`.tmp-<base>-<pid>-<tick>-<attempt>` → mkdir → write → `handle.sync()` → close → rename；失败 `rm` 临时文件后按瞬态退避 | `src/context/storage/jsonl.ts:55` |
-| 追加写 | `appendDurable(filePath, payload)`：`open(path,"a")` → 记下 `stat().size` 作为起点 → write → `sync()` → close；失败先 `truncate` 回起点再退避重试 | `src/context/storage/jsonl.ts:88` |
-| 写链不中毒 | `private enqueue<T>(task)`：`const run = this.queue.catch(()=>{}).then(task); this.queue = run.then(()=>{},()=>{}); return run;`（调用方仍拿到真实 reject） | `src/context/storage/jsonl.ts:127` |
-| 一次性读完并重放 | `readSnapshot(): Promise<ContextSnapshot>` 返回 `{ entries, lastSeq, checkpoints, warnings }`；`readAll` 委托它；checkpoint 有内存缓存，写入 checkpoint 时失效 | `src/context/storage/jsonl.ts:198`、`:250` |
-| 归档只读回放 | `readArchive(checkpointId)`：ENOENT→`null`（让加载期按坏 checkpoint 处理） | `src/context/storage/jsonl.ts:288` |
+| `atomicWriteDurable` | `writeAtomicDurable(filePath, payload)`：`.tmp-<base>-<pid>-<tick>-<attempt>` → mkdir → write → `handle.sync()` → close → rename；失败 `rm` 临时文件后按瞬态退避 | `src/context/storage/jsonl.ts:80` |
+| 追加写 | `appendDurable(filePath, payload)`：`openAppend`（`r+`，缺失时 `w+`）→ `repairedOffset()` 截掉崩溃残行得到起点 → 定长 `writeAt` → `sync()` → close；失败先 `truncate` 回起点再退避重试 | `src/context/storage/jsonl.ts:106` |
+| 写队列不中毒 | `private readonly queue = new SerialRunner()`：`enqueue` 只是 `queue.run(task)`，排队/串行/在飞三件事由原语表达，调用方仍拿到真实 reject | `src/context/storage/jsonl.ts:195`、`src/context/storage/serial.ts:6` |
+| 一次性读完并重放 | `readSnapshot(): Promise<ContextSnapshot>` 返回 `{ entries, lastSeq, checkpoints, warnings }`；`readAll` 委托它；checkpoint 有内存缓存，写入 checkpoint 时失效 | `src/context/storage/jsonl.ts:283`、`:338` |
+| 归档只读回放 | `readArchive(checkpointId)`：ENOENT→`null`（让加载期按坏 checkpoint 处理） | `src/context/storage/jsonl.ts:377` |
 
 差异化取舍：
 
@@ -62,16 +62,34 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 - `replace(source)` 用 `source.lastSeq` 而不是条目数恢复 seq 域（seq 属于记录级：patch/truncate/checkpoint 也占号），
   并且在 `pending` 非空**或有写盘正在进行**时拒绝替换——后者以前漏了：记录已经从 `pending` 取走、正在
   `store.append`，整体替换会让在飞记录重新出现在日志里，同时 seq 从旧值续号造成重复。
-- `flush()` 把 drain 排到 `flushChain` 上串行执行（`const task = this.flushChain.then(() => this.drain())`）。
-  以前是「先 `await flushChain` 再取 pending」：同一 tick 里的第二个 flush 会读到赋值前的旧链，
-  于是两个 drain 叠在一起——第一个写失败回填时，第二个已经落盘，文件里的 seq 顺序就倒了。
-- drain 内部**失败回填**（`this.pending = [...records, ...this.pending]`）而不是丢弃，然后抛出。
+- `flush()` 只剩一行：`return this.writer.run(() => this.drain())`。排队、串行、在飞由 `SerialRunner` 表达
+  （`run(task)` + `busy`），不再有 `flushChain` 与 `writing` 两份手写状态。以前是「先 `await flushChain`
+  再取 pending」：同一 tick 里的第二个 flush 会读到赋值前的旧链，于是两个 drain 叠在一起——第一个写失败
+  回填时，第二个已经落盘，文件里的 seq 顺序就倒了。
+- drain 内部**失败回填**（`requeue(batch)` → `this.pending = [...batch, ...this.pending]`）而不是丢弃，然后抛出。
   回填与「清空 pending」发生在同一个串行任务里，因此不会有别的批次抢在回填批之前落盘。
   放回而非丢弃是安全的：seq 已分配，重复写入自身幂等（upsert 按 id 覆盖）。
+- `appendDurable` **追加前先截掉崩溃残行**（`repairedOffset`）。残行只在文件末位时读取端才容忍，
+  一旦在它后面追加，它就变成中间坏行，之后每次读取都判整份日志损坏。
 - `appendDurable` **失败先回滚到本次追加的起点**。写了一半才失败（ENOSPC/EIO）时，直接重试会把整批
   再追加一遍，那一截残片就成了文件中间的坏行，下次读取会判定整份日志损坏（只有末行允许截断）。
   「写成功但 `sync()` 失败」同样要回滚，否则重试产生重复记录——重复的 `checkpoint` 会让装载直接报
-  `E_CONTEXT_CHECKPOINT_MISMATCH`。
+  `E_CONTEXT_CHECKPOINT_MISMATCH`。这段回滚是**唯一**能防止「日志永久损坏」的代码，删掉不会立刻报错，
+  只会在下一次写失败时把整份会话变成不可装载。
+
+### 1.4 写入路径的所有权划分
+
+三条不变量，各自只有一个所有者（I-16）：
+
+| 不变量 | 所有者 | 说明 |
+| --- | --- | --- |
+| 批次顺序（哪一批先写） | `src/context/log.ts` 的 `writer: SerialRunner` | `flush()` 任务串行；同一 tick 的第二个 flush 排在第一个之后 |
+| 同一文件的字节顺序 | `src/context/storage/jsonl.ts` 的 `queue: SerialRunner` | `append` / `writeArchive` / `writeMeta` 共用同一实例，实例不可分裂；跨文件（log/archive/meta）的先后不是不变量——任一侧先落盘，加载期都能恢复 |
+| 追加的原子性（写一半怎么办） | `appendDurable` 的 capture → write+sync → 失败 `truncate` | 回滚点由本次尝试自己记录，重试不得继承上一次的起点 |
+
+`SerialRunner`（`src/context/storage/serial.ts`）是这两处顺序实现的唯一来源：`run(task)` 排队执行，
+`busy` 表达「有任务未结束」（在返回给调用方的 promise 上递减，与 `await` 返回严格同步），
+一次失败不毒化后续任务。硬约束：**改动追加写的实现前，必须先补一条能覆盖回滚分支的测试**。
 
 ## 2. 共享轴
 
@@ -141,7 +159,7 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 
 | bili | SwarmFlow | 位置 |
 | --- | --- | --- |
-| M-1 深拷贝 | 日志条目在 `patchFlags` 时**替换对象**，已取出的快照不被后续修改影响；`MemoryStore.writeArchive` 在测试里 `structuredClone` | `src/context/log.ts:107`、`tests/context/helpers.ts` |
+| M-1 深拷贝 | 日志条目在 `patchFlags` 时**替换对象**，已取出的快照不被后续修改影响；`MemoryStore.writeArchive` 在测试里 `structuredClone` | `src/context/log.ts:115`、`tests/context/helpers.ts` |
 | M-2 每轮重建视图 | `buildActiveContextView` 每轮从 `entries` 重算；压缩与检索都不缓存视图 | `src/context/window.ts:60` |
 | M-3 裁剪无界快照 | 本案无 `tokenSnapshot`；唯一按会话增长的结构是 `entries` 本身（真源，必须保留） | — |
 | M-4 有界计数器 | 自动压缩计数从 `Map<turn, count>` 改为 `autoTurn + autoCount` 两个标量，换 turn 归零；`contextId` 由 `compactIndex` 派生，不再依赖 16 位随机空间 | `src/context/compact/flow.ts` |
@@ -168,7 +186,8 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 
 ## 5. 验收要点
 
-- 写入：`tests/context/storage.test.ts` 覆盖「耐久追加无 `.tmp-*` 残留」「一次 append 失败后同一实例仍可继续写」「`readSnapshot().lastSeq` 来自记录而非条目数」「checkpoint 缓存失效」「`writeArchive` 失败抛 `E_COMPACT_ARCHIVE_REQUIRED` 且无残留」。
+- 写入：`tests/context/storage.test.ts` 覆盖「耐久追加无 `.tmp-*` 残留」「一次 append 失败后同一实例仍可继续写」「`readSnapshot().lastSeq` 来自记录而非条目数」「checkpoint 缓存失效」「`writeArchive` 失败抛 `E_COMPACT_ARCHIVE_REQUIRED` 且无残留」「并发 append 保持调用顺序」「崩溃残行在下次追加前被截掉后仍可重放」。
+- 写入顺序（I-16）：`tests/context/log.test.ts` 覆盖「同一 tick 的两次 flush 不重叠」「写失败时后一批不越过回填批」「并发 flush 与失败重试后落盘 seq 严格递增且无重复」「flush 在飞时 `replace` 拒绝执行」；`tests/context/storage.test.ts` 覆盖「并发 append 保持调用顺序」。
 - 共享：`tests/context/pipeline.test.ts` 覆盖「已归档条目不投影」与 `selectFoldableEntries` 的三组参数；`tests/context/search.test.ts` 覆盖活跃摘要过滤与 `archiveFile` 解析。
 - 切点安全（I-15）：`tests/context/pipeline.test.ts` 的「fold candidates」组覆盖「切点落在 turn 中间整组退回」「反向切分也整组退回」「整组都在候选侧仍照常折叠」「并行调用按 callId 跨距离配对」；同文件的「projection protocol」组覆盖「严格模式下孤立 tool_result 抛 `E_CONTEXT_PROJECTION_INVALID`」。评测集 `evaluation/context/compact-cases.jsonl` 的 `protected-tool-entries-survive` 与 `preserve-recent-tokens` 两例同步改成原子性后的真实覆盖数。
 - 内存：`tests/context/log.test.ts` 覆盖「appendMany 失败零副作用」「**flush 失败后失败的记录不丢、下次一并落盘**」「patchFlags 不改旧快照」；`tests/context/compact.test.ts` 覆盖「换 turn 后自动压缩重新可用」。

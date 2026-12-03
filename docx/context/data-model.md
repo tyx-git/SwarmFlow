@@ -1,6 +1,6 @@
 # 数据模型与存储
 
-> 依赖：`README.md` 的术语表。本文档冻结 entry 结构、ID/ref 分配、JSONL 存储格式与不变量 I-1…I-14。
+> 依赖：`README.md` 的术语表。本文档冻结 entry 结构、ID/ref 分配、JSONL 存储格式与不变量 I-1…I-16。
 > 实现路径：`src/context/entry/{types,factories,ids,refs}.ts`、`src/context/storage/{types,store,jsonl}.ts`（已落地）。
 
 ## 1. 真源与派生
@@ -303,6 +303,7 @@ for summary in 追加顺序:
 | I-13 | 「可见/可折叠/可检索」各只有一个定义 | 三处判定漂移，压缩后投影与检索互相打脸 | 投影只消费 `buildActiveContextView().visible`；候选只来自 `selectFoldableEntries` |
 | I-14 | 修复只追加，且重载幂等 | 每次启动都重复打 patch，或把可用 checkpoint 误杀 | 坏 checkpoint 丢弃后立刻重载，`discarded` 为空且条目状态不变 |
 | I-15 | 折叠切点不切开一个 turn | 窗口里留下孤儿 `tool_result`，provider 直接 400 | `selectFoldableEntries` 对切分 turn 整组退回；严格投影对双向孤儿抛 `E_CONTEXT_PROJECTION_INVALID` |
+| I-16 | 写入顺序 == seq 顺序（含失败重试） | 文件里 seq 倒序或重复，`truncate`/`patch` 重放错位，重复 checkpoint 让装载报 `E_CONTEXT_CHECKPOINT_MISMATCH` | 同一 tick 的两次 flush 不重叠；失败批次回填后仍先于后续批次；并发 flush 落盘 seq 严格递增且无重复 |
 
 ## 10. 示例
 

@@ -398,12 +398,19 @@ export interface ContextStore {
 export class JsonlContextStore implements ContextStore {
   constructor(directory: string);   // ~/.sf/sessions/<id>/context
 }
+
+// src/context/storage/serial.ts
+export class SerialRunner {
+  get busy(): boolean;                              // 有任务未结束（含排队与在飞）
+  run<T>(task: () => Promise<T>): Promise<T>;       // 排队执行；失败不毒化后续
+}
 ```
 
 语义：
 
 - `append` 串行化；单次 append 最多一个 checkpoint，且 checkpoint 必须是最后一条记录。
-- 写入走 `writeAtomicDurable`（temp → fsync → rename）与 `appendDurable`（append → fsync），瞬态错误按 `min(50ms·2^i, 1600ms)` 退避重试；写链用 `queue.catch(()=>{}).then(...)` 保证一次失败不毒化后续，但调用方仍拿到真实 reject（I-11/I-12）。
+- 写入走 `writeAtomicDurable`（temp → fsync → rename）与 `appendDurable`（截掉崩溃残行 → 定长写 → fsync，失败先 `truncate` 回起点），瞬态错误按 `min(50ms·2^i, 1600ms)` 退避重试；两条路径共用 `retryTransient` 骨架（I-11/I-12）。
+- `SerialRunner` 是写入顺序的唯一实现：`log.ts` 的 `writer` 与 `jsonl.ts` 的 `queue` 各持一个实例（后者由 `append`/`writeArchive`/`writeMeta` 共用），`busy` 在返回给调用方的 promise 上递减，与 `await` 返回严格同步（I-16）。
 - `readSnapshot` 一次读完并重放 upsert/patch/truncate/checkpoint；`lastSeq` 取自记录本身而非条目数量。
 - `readAll` 按 seq 顺序产出；遇到坏行抛 `E_CONTEXT_LOG_CORRUPT`（最后一行的截断除外，忽略并记 warning）。
 - `writeArchive` 写 `.jsonl` 与 `.meta.json` 两个文件，均 temp+fsync+rename；失败抛 `E_COMPACT_ARCHIVE_REQUIRED`。
