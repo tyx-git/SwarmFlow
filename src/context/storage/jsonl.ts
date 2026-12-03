@@ -8,6 +8,7 @@
 // log.jsonl 是唯一真源；meta.json 只是诊断缓存，不参与恢复。
 import { createReadStream } from "node:fs";
 import { open, readFile, rename, rm, mkdir } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -50,16 +51,38 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
+const NOOP_ASYNC = (): void => {
+  // 清理与回滚失败不能掩盖原始错误。
+};
+
+// 瞬态错误退避重试的公共骨架：写临时文件与追加日志只有「怎么失败、失败了怎么办」
+// 不同，重试判定、退避与「没有错误对象」的兜底应当只有一份。
+async function retryTransient<T>(
+  describe: string,
+  attempt: (index: number) => Promise<T>,
+): Promise<T> {
+  let lastError: unknown;
+  for (let index = 0; index < WRITE_RETRY_ATTEMPTS; index += 1) {
+    try {
+      return await attempt(index);
+    } catch (error) {
+      lastError = error;
+      if (!isTransientFsError(error) || index === WRITE_RETRY_ATTEMPTS - 1) break;
+      await sleep(backoffMs(index));
+    }
+  }
+  throw lastError ?? new Error(`${describe} failed without an error`);
+}
+
 // 数据先落盘再发布：不 fsync 的 rename 在掉电后可能留下「大小正确但内容全零」
 // 的文件。临时文件每次尝试都用新名字，失败的清理在 Windows 上会留下
 // delete-pending 的名字，复用会让剩余重试全部失败。
 async function writeAtomicDurable(filePath: string, payload: string): Promise<void> {
   const base = basename(filePath);
-  let lastError: unknown;
-  for (let attempt = 0; attempt < WRITE_RETRY_ATTEMPTS; attempt += 1) {
+  await retryTransient(`write ${filePath}`, async (index) => {
     const tempPath = join(
       dirname(filePath),
-      `.tmp-${base}-${process.pid}-${Date.now().toString(36)}-${attempt}`,
+      `.tmp-${base}-${process.pid}-${Date.now().toString(36)}-${index}`,
     );
     try {
       await mkdir(dirname(filePath), { recursive: true });
@@ -71,55 +94,94 @@ async function writeAtomicDurable(filePath: string, payload: string): Promise<vo
         await handle.close();
       }
       await rename(tempPath, filePath);
-      return;
     } catch (error) {
-      lastError = error;
-      await rm(tempPath, { force: true }).catch(() => {
-        // 清理失败不能掩盖原始错误。
-      });
-      if (!isTransientFsError(error) || attempt === WRITE_RETRY_ATTEMPTS - 1) break;
-      await sleep(backoffMs(attempt));
+      await rm(tempPath, { force: true }).catch(NOOP_ASYNC);
+      throw error;
     }
-  }
-  throw lastError ?? new Error(`write ${filePath} failed without an error`);
+  });
 }
 
 // 追加日志：一次 append 一批记录写成连续的一段字节，fsync 后才返回。
 // 不用 tmp+rename，因为日志只追加、不替换。
 async function appendDurable(filePath: string, payload: string): Promise<void> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < WRITE_RETRY_ATTEMPTS; attempt += 1) {
-    let handle: Awaited<ReturnType<typeof open>> | undefined;
-    // 本次追加的起点：失败时截回这里，否则残片会留在文件中间。
-    let offset = -1;
+  await retryTransient(`append ${filePath}`, async () => {
+    await mkdir(dirname(filePath), { recursive: true });
+    const handle = await openAppend(filePath);
     try {
-      await mkdir(dirname(filePath), { recursive: true });
-      handle = await open(filePath, "a");
-      offset = (await handle.stat()).size;
-      await handle.writeFile(payload, "utf8");
-      await handle.sync();
-      return;
-    } catch (error) {
-      lastError = error;
-      // 写了一半才失败时，重试会把整批再追加一遍，那一截残片就成了文件中间的坏行，
-      // 下次读取直接判定整份日志损坏（只有末行允许截断）。写成功但 sync 失败同样要回滚：
-      // 否则重试会重复写入，重复的 checkpoint 记录会让装载报 E_CONTEXT_CHECKPOINT_MISMATCH。
-      if (handle !== undefined && offset >= 0) {
-        await handle.truncate(offset).catch(() => {
-          // 回滚失败说明这条会话已经无法保证自洽，只能把原始错误抛给调用方。
-        });
+      // 本次追加的起点（已去掉上次崩溃留下的残行）：失败时截回这里。
+      const offset = await repairedOffset(handle);
+      try {
+        await writeAt(handle, Buffer.from(payload, "utf8"), offset);
+        await handle.sync();
+      } catch (error) {
+        // ===== 危险：这段回滚不是防御性代码，删掉会让日志永久损坏 =====
+        // 追加写不是原子动作。走到这里意味着本次尝试已经写了若干字节才失败（ENOSPC/EIO）。
+        // 若不截回起点就直接进入下一次重试，残片会变成文件中间的半行，
+        // 而读取端只容忍「末行」截断（中间坏行直接判 E_CONTEXT_LOG_CORRUPT），
+        // 结果是整份会话日志从此不可装载。
+        // 同理，「写成功但 sync() 失败」也必须回滚：否则重试会写出一模一样的第二批，
+        // 重复的 checkpoint 记录让 validateCheckpoints 判定日志自相矛盾。
+        // 回滚自身失败时不再重试，把原始错误交出去——文件已无法保证自洽，不能假装成功。
+        // 改动追加写（换 writev、加压缩、合并批次）之前，先补一条能覆盖本分支的测试。
+        await handle.truncate(offset).catch(NOOP_ASYNC);
+        throw error;
       }
-      if (!isTransientFsError(error) || attempt === WRITE_RETRY_ATTEMPTS - 1) break;
-      await sleep(backoffMs(attempt));
     } finally {
-      await handle
-        ?.close()
-        .catch(() => {
-          // close 失败不能掩盖原始错误。
-        });
+      await handle.close().catch(NOOP_ASYNC);
     }
+  });
+}
+
+// 追加用的句柄。用 r+ 而不是 a/a+：Windows 上以追加模式打开的句柄不能 ftruncate，
+// 回滚与清理残行都会 EPERM。r+ 需要文件已存在，缺失时用 w+ 新建。
+async function openAppend(filePath: string): Promise<FileHandle> {
+  try {
+    return await open(filePath, "r+");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return await open(filePath, "w+");
   }
-  throw lastError ?? new Error(`append ${filePath} failed without an error`);
+}
+
+// 定位写：不开追加模式，就得自己保证「写到文件尾」。
+async function writeAt(handle: FileHandle, buffer: Buffer, offset: number): Promise<void> {
+  let written = 0;
+  while (written < buffer.length) {
+    const { bytesWritten } = await handle.write(buffer, written, buffer.length - written, offset + written);
+    if (bytesWritten === 0) throw new Error("append made no progress");
+    written += bytesWritten;
+  }
+}
+
+// 崩溃可能留下半行 JSON：写到一半断电。残行只在**末位**时读取端才容忍，一旦在它
+// 后面追加，它就变成中间坏行，整份日志都会判损坏。所以追加前先把残行截掉，把
+// 「上次崩溃」与「本次写入」彻底隔开。
+async function repairedOffset(handle: FileHandle): Promise<number> {
+  const size = (await handle.stat()).size;
+  if (size === 0) return 0;
+
+  const tail = Buffer.alloc(1);
+  await handle.read(tail, 0, 1, size - 1);
+  if (tail[0] === 0x0a) return size;
+
+  const start = await lastNewlineEnd(handle, size);
+  await handle.truncate(start);
+  return start;
+}
+
+// 从文件尾部向前分块找最后一个换行的下一个偏移；整个文件没有换行时返回 0。
+async function lastNewlineEnd(handle: FileHandle, size: number): Promise<number> {
+  const chunk = 4_096;
+  let end = size;
+  while (end > 0) {
+    const start = Math.max(0, end - chunk);
+    const buffer = Buffer.alloc(end - start);
+    await handle.read(buffer, 0, buffer.length, start);
+    const index = buffer.lastIndexOf(0x0a);
+    if (index >= 0) return start + index + 1;
+    end = start;
+  }
+  return 0;
 }
 
 export class JsonlContextStore implements ContextStore {

@@ -64,6 +64,31 @@ describe("JsonlContextStore", () => {
     expect(snapshot.entries.map((entry) => entry.id)).toEqual(["user-001", "user-002"]);
   });
 
+  it("崩溃留下的末行残行在下次追加前被清掉，日志仍可重放", async () => {
+    const dir = tempDir();
+    await mkdir(dir, { recursive: true });
+    const store = new JsonlContextStore(dir);
+    const user = createUserMessage("user-001", 1, "hello");
+    const valid = JSON.stringify(upsert(1, user));
+    // 模拟「写到一半断电」：末尾多出半行 JSON。
+    await writeFile(join(dir, "log.jsonl"), `${valid}\n{"v":1,"seq":2,"op":"ups`, "utf8");
+
+    // 读取端当下能容忍末位残行。
+    const before = await store.readSnapshot();
+    expect(before.entries.map((entry) => entry.id)).toEqual(["user-001"]);
+    expect(before.warnings.some((warning) => warning.includes("dropped incomplete last line"))).toBe(true);
+
+    // 追加时先把残行截掉：否则它变成中间坏行，之后的每次读取都会判整份日志损坏。
+    await store.append([upsert(3, createUserMessage("user-002", 2, "world"))]);
+
+    const after = await store.readSnapshot();
+    expect(after.entries.map((entry) => entry.id)).toEqual(["user-001", "user-002"]);
+    expect(after.warnings).toEqual([]);
+    const raw = await readFile(join(dir, "log.jsonl"), "utf8");
+    expect(raw.endsWith("\n")).toBe(true);
+    expect(raw.trimEnd().split("\n")).toHaveLength(2);
+  });
+
   it("重放 patch 与 truncate", async () => {
     const store = new JsonlContextStore(tempDir());
     const user = createUserMessage("user-001", 1, "hello");
