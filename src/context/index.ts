@@ -18,3 +18,4 @@ export * from "./compact/types.js";
 export * from "./compact/flow.js";
 export * from "./events.js";
 export * from "./search.js";
+export * from "./session.js";

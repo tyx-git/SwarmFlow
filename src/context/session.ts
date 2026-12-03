@@ -1,0 +1,349 @@
+// 会话装配：把 log / store / manager / compact / 检索接到一起，并提供加载与修复入口。
+// 加载顺序见 compaction.md §7：读快照 → 校验 checkpoint → 只追加式修复 → 替换日志内存。
+import { join } from "node:path";
+
+import { getSwarmflowHomeDir } from "../settings/base.js";
+import type { ToolContext } from "../tools/share/types.js";
+import { createContextSearchProvider, type SearchProvider } from "./search.js";
+import type { CompactResult, SummarizeFn } from "./compact/types.js";
+import { CompactFlow } from "./compact/flow.js";
+import { resolveThresholds, type CompactThresholds } from "./compact/threshold.js";
+import type { ContextEmitter } from "./events.js";
+import { contextError } from "./error.js";
+import type { LogEntry } from "./entry/types.js";
+import { JsonlContextLog } from "./log.js";
+import { ContextManager, type ContextManagerDeps } from "./manager.js";
+import { JsonlContextStore } from "./storage/jsonl.js";
+import type { ContextStore } from "./storage/store.js";
+import type { CheckpointRecord, ContextSnapshot, EntryFlags } from "./storage/types.js";
+import { buildActiveContextView, isSummary } from "./window.js";
+
+// 坏 checkpoint 的丢弃原因：每一种都对应 compaction.md §7 的一条校验。
+export type DiscardedCheckpointReason =
+  | "archive_missing"
+  | "index_mismatch"
+  | "marker_missing"
+  | "summary_missing"
+  | "coverage_unknown";
+
+export interface DiscardedCheckpoint {
+  checkpointId: string;
+  reason: DiscardedCheckpointReason;
+  // 被这次丢弃牵连而恢复投影的条目数。
+  restoredEntries: number;
+}
+
+export interface LoadContextResult {
+  entries: readonly LogEntry[];
+  lastSeq: number;
+  checkpoints: readonly CheckpointRecord[];
+  discarded: readonly DiscardedCheckpoint[];
+  warnings: readonly string[];
+}
+
+export interface ContextReportBlock {
+  checkpointId: string;
+  coveredEntries: number;
+}
+
+export interface ContextReport {
+  totalTokens: number;
+  tokenSource: "usage" | "estimate" | "none";
+  budget: number;
+  activeBlocks: readonly ContextReportBlock[];
+  logEntries: number;
+  revision: number;
+  lastCheckpointId: string | null;
+}
+
+export interface ContextSessionOptions {
+  // 会话目录；默认 ~/.sf/sessions/<sessionId>/context。
+  directory: string;
+  // 会话标识；只用于 meta.json 的诊断字段。
+  sessionId?: string;
+  summarize: SummarizeFn;
+  // 预算来源：直接复用 ContextManager 的依赖形状。
+  budget: ContextManagerDeps;
+  thresholds?: Partial<CompactThresholds>;
+  events?: ContextEmitter;
+  preserveRecentMessages?: number;
+  preserveRecentTokens?: number;
+  protectedTools?: readonly string[];
+  // 注入替换实现（测试用）；缺省是 JSONL 存储。
+  store?: ContextStore;
+  // 归档目录：archiveFile 在检索结果里用绝对路径，便于直接打开。
+  archiveDir?: string;
+}
+
+export function defaultContextDirectory(sessionId: string): string {
+  return join(getSwarmflowHomeDir(), "sessions", sessionId, "context");
+}
+
+interface CheckpointValidation {
+  checkpoint: CheckpointRecord;
+  coveredIds: readonly string[];
+  discarded?: DiscardedCheckpointReason;
+}
+
+export class ContextSession {
+  readonly store: ContextStore;
+  readonly log: JsonlContextLog;
+  readonly manager: ContextManager;
+  readonly flow: CompactFlow;
+  readonly searchProvider: SearchProvider;
+  private readonly archiveDir: string;
+
+  constructor(private readonly options: ContextSessionOptions) {
+    this.store = options.store ?? new JsonlContextStore(options.directory);
+    this.archiveDir = options.archiveDir ?? join(options.directory, "archive");
+    this.log = new JsonlContextLog(this.store);
+    this.manager = new ContextManager(options.budget, resolveThresholds(options.thresholds));
+    this.flow = new CompactFlow({
+      log: this.log,
+      store: this.store,
+      manager: this.manager,
+      summarize: options.summarize,
+      thresholds: options.thresholds,
+      events: options.events,
+      preserveRecentMessages: options.preserveRecentMessages,
+      preserveRecentTokens: options.preserveRecentTokens,
+      protectedTools: options.protectedTools,
+    });
+    this.searchProvider = createContextSearchProvider({
+      log: this.log,
+      store: this.store,
+      archiveDir: this.archiveDir,
+    });
+  }
+
+  // 读取日志、丢弃坏 checkpoint、把修复作为 patch 记录追加，然后替换内存状态。
+  async load(): Promise<LoadContextResult> {
+    const snapshot: ContextSnapshot = await this.store.readSnapshot();
+    const validations = await this.validateCheckpoints(snapshot);
+    const discarded = validations.filter((item) => item.discarded !== undefined);
+    const kept = validations.filter((item) => item.discarded === undefined);
+
+    const meta = await this.store.readMeta();
+    this.log.replace({
+      entries: snapshot.entries,
+      lastSeq: snapshot.lastSeq,
+      counters: meta?.counters,
+    });
+
+    // 修复只追加 patch 记录，不重写历史行（compaction.md §7）。
+    const discardIds: string[] = [];
+    for (const item of discarded) {
+      discardIds.push(
+        item.checkpoint.markerId,
+        ...snapshot.entries
+          .filter(
+            (entry) =>
+              entry.meta?.["checkpointId"] === item.checkpoint.checkpointId && entry.type !== "compact_marker",
+          )
+          .map((entry) => entry.id),
+      );
+    }
+    const discardedIds = new Set(discardIds.filter((id) => this.log.get(id) !== undefined));
+    if (discardedIds.size > 0) {
+      this.log.patchFlags([...discardedIds], { discarded: true } satisfies EntryFlags);
+    }
+
+    // 被丢弃 checkpoint 折叠掉的原始条目要回到投影；仍被保留 checkpoint 覆盖的除外。
+    const keptCovered = new Set(kept.flatMap((item) => item.coveredIds));
+    const unarchiveIds = new Set<string>();
+    for (const item of discarded) {
+      for (const id of item.coveredIds) {
+        if (keptCovered.has(id)) continue;
+        const entry = this.log.get(id);
+        if (entry && entry.archived === true) unarchiveIds.add(id);
+      }
+    }
+    if (unarchiveIds.size > 0) {
+      this.log.patchFlags([...unarchiveIds], { archived: false } satisfies EntryFlags);
+    }
+    if (discardedIds.size > 0 || unarchiveIds.size > 0) {
+      await this.log.flush();
+      // 修复改变了折叠形态，计数器快照要跟上；meta 写失败不影响本次装载。
+      await this.writeMeta().catch(() => {});
+    }
+
+    return {
+      entries: this.log.entries,
+      lastSeq: snapshot.lastSeq,
+      checkpoints: kept.map((item) => item.checkpoint),
+      discarded: discarded.map((item) => ({
+        checkpointId: item.checkpoint.checkpointId,
+        reason: item.discarded as DiscardedCheckpointReason,
+        restoredEntries: item.coveredIds.filter((id) => unarchiveIds.has(id)).length,
+      })),
+      warnings: snapshot.warnings,
+    };
+  }
+
+  private async validateCheckpoints(snapshot: ContextSnapshot): Promise<CheckpointValidation[]> {
+    const byId = new Map(snapshot.entries.map((entry) => [entry.id, entry]));
+    const results: CheckpointValidation[] = [];
+
+    // 同一 checkpointId 出现两次是日志自相矛盾（合并过日志或重复提交），
+    // 无法判断哪一份权威——此时宁可拒绝装载，也不猜。
+    const seen = new Set<string>();
+    for (const checkpoint of snapshot.checkpoints) {
+      if (seen.has(checkpoint.checkpointId)) {
+        throw contextError(
+          "E_CONTEXT_CHECKPOINT_MISMATCH",
+          `Checkpoint ${checkpoint.checkpointId} appears more than once in the log`,
+        );
+      }
+      seen.add(checkpoint.checkpointId);
+    }
+
+    for (const checkpoint of snapshot.checkpoints) {
+      const marker = byId.get(checkpoint.markerId);
+      // 上一轮已经修过的 checkpoint 不再重复报（修复只发生在加载时，重载必须幂等）。
+      if (marker?.type === "compact_marker" && marker.discarded === true) continue;
+
+      const summaries = snapshot.entries.filter(
+        (entry): entry is LogEntry<"summary"> =>
+          entry.type === "summary" &&
+          entry.meta?.["checkpointId"] === checkpoint.checkpointId &&
+          entry.discarded !== true,
+      );
+      const compactContext = snapshot.entries.some(
+        (entry) =>
+          entry.type === "compact_context" &&
+          entry.meta?.["checkpointId"] === checkpoint.checkpointId &&
+          entry.discarded !== true,
+      );
+      const archive = await this.store.readArchive(checkpoint.checkpointId);
+      const declaredCovered = [...new Set(summaries.flatMap((summary) => summary.content.coveredEntryIds))];
+      // 摘要本身丢了就用归档里的 id 兜底：归档是压缩前的完整条目（I-9）。
+      const coveredIds = declaredCovered.length > 0 ? declaredCovered : (archive ?? []).map((entry) => entry.id);
+
+      if (!marker || marker.type !== "compact_marker") {
+        results.push({ checkpoint, coveredIds, discarded: "marker_missing" });
+        continue;
+      }
+      if (!compactContext) {
+        results.push({ checkpoint, coveredIds, discarded: "marker_missing" });
+        continue;
+      }
+      if (summaries.length === 0) {
+        results.push({ checkpoint, coveredIds, discarded: "summary_missing" });
+        continue;
+      }
+      if (coveredIds.some((id) => !byId.has(id))) {
+        results.push({ checkpoint, coveredIds, discarded: "coverage_unknown" });
+        continue;
+      }
+      if (archive === null) {
+        results.push({ checkpoint, coveredIds, discarded: "archive_missing" });
+        continue;
+      }
+      const archivedIds = new Set(archive.map((entry) => entry.id));
+      if (archivedIds.size !== coveredIds.length || coveredIds.some((id) => !archivedIds.has(id))) {
+        results.push({ checkpoint, coveredIds, discarded: "index_mismatch" });
+        continue;
+      }
+
+      results.push({ checkpoint, coveredIds });
+    }
+
+    return results;
+  }
+
+  // 注入给工具层的上下文：search_context 通过它检索已折叠历史。
+  toolContext(workspaceRoot: string, extra: Omit<ToolContext, "workspaceRoot" | "searchContext"> = {}): ToolContext {
+    return { ...extra, workspaceRoot, searchContext: this.searchProvider };
+  }
+
+  async compact(origin: "auto" | "manual" | "before_turn" | "mid_turn" = "manual"): Promise<CompactResult> {
+    const result = await this.flow.run(origin);
+    if (result.status === "committed") {
+      // 每次提交后刷新计数器快照；meta 是诊断缓存，写失败不影响已提交的压缩。
+      await this.writeMeta().catch(() => {});
+    }
+    return result;
+  }
+
+  flush(): Promise<void> {
+    return this.log.flush();
+  }
+
+  // 把计数器快照写进 meta.json（诊断用，不参与恢复）。按固定间隔落盘即可：
+  // 恢复的正确性由 log.jsonl 保证，meta 只是让 /context 与排障能看到进度。
+  async writeMeta(): Promise<void> {
+    const entries = this.log.entries;
+    await this.store.writeMeta({
+      version: 1,
+      sessionId: this.options.sessionId ?? "unknown",
+      lastSeq: this.log.lastSeq,
+      lastCheckpointId: this.report().lastCheckpointId,
+      counters: { entry: this.log.ids.snapshotCounters(), ref: this.log.refs.snapshotCounters() },
+      createdAt: entries.length > 0 ? entries[0].timestamp : Date.now(),
+      updatedAt: Date.now(),
+    });
+  }
+
+  // /context 命令的数据源：只报事实，格式化交给命令层。
+  report(): ContextReport {
+    const entries = this.log.entries;
+    const view = buildActiveContextView(entries);
+    const lastTokenUpdate = [...entries]
+      .reverse()
+      .find((entry): entry is LogEntry<"token_update"> => entry.type === "token_update");
+    const totalTokens = lastTokenUpdate
+      ? lastTokenUpdate.content.inputTokens + lastTokenUpdate.content.outputTokens
+      : 0;
+
+    let budget = 0;
+    try {
+      budget = this.manager.budgetInfo().budget;
+    } catch {
+      // 预算不可算（模型未配置）时报告 0，让命令层提示配置问题而不是崩溃。
+      budget = 0;
+    }
+
+    const summariesByCheckpoint = new Map<string, number>();
+    for (const summary of view.summaries) {
+      if (!isSummary(summary)) continue;
+      const checkpointId = summary.meta?.["checkpointId"];
+      if (typeof checkpointId !== "string") continue;
+      summariesByCheckpoint.set(
+        checkpointId,
+        (summariesByCheckpoint.get(checkpointId) ?? 0) + summary.content.coveredEntryIds.length,
+      );
+    }
+
+    // 最后一次提交由 compact_context 条目确定：它每次压缩写一条、且不过期。
+    // 不能取 view.summaries 的末位——summaries 不含被后续 checkpoint 覆盖的旧块，
+    // 顺序也不保证等于提交顺序。
+    const lastCompactContext = [...entries]
+      .reverse()
+      .find(
+        (entry): entry is LogEntry<"compact_context"> =>
+          entry.type === "compact_context" && entry.discarded !== true,
+      );
+
+    return {
+      totalTokens,
+      tokenSource: lastTokenUpdate?.content.source ?? "none",
+      budget,
+      activeBlocks: [...summariesByCheckpoint].map(([checkpointId, coveredEntries]) => ({
+        checkpointId,
+        coveredEntries,
+      })),
+      logEntries: entries.length,
+      revision: this.log.revision,
+      lastCheckpointId: typeof lastCompactContext?.meta?.["checkpointId"] === "string"
+        ? (lastCompactContext.meta["checkpointId"] as string)
+        : null,
+    };
+  }
+}
+
+export function openContextSession(options: ContextSessionOptions): ContextSession {
+  if (options.directory.trim() === "") {
+    throw contextError("E_CONTEXT_LOG_CORRUPT", "ContextSession requires a non-empty directory");
+  }
+  return new ContextSession(options);
+}

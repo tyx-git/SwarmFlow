@@ -1,0 +1,254 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  createAssistantText,
+  createSystemPrompt,
+  createTokenUpdate,
+  createUserMessage,
+} from "../../src/context/entry/factories.js";
+import { CompactFlow } from "../../src/context/compact/flow.js";
+import type { SummarizeFn, SummarizeRequest, SummarizeResult } from "../../src/context/compact/types.js";
+import { JsonlContextLog } from "../../src/context/log.js";
+import { ContextManager, type ContextManagerDeps } from "../../src/context/manager.js";
+import { projectToApiMessages } from "../../src/context/projection/api.js";
+import { ContextSession } from "../../src/context/session.js";
+import { MemoryStore } from "./helpers.js";
+
+const summarize: SummarizeFn = async (request: SummarizeRequest): Promise<SummarizeResult> => ({
+  summaries: request.ranges.map((range, index) => ({
+    rangeIndex: index,
+    text: `summary of ${range.entryIds.length} entries`,
+    topic: "seed",
+  })),
+  continuation: "The user is verifying compaction behavior. ".repeat(10).slice(0, 250),
+});
+
+const budget: ContextManagerDeps = {
+  getModelConfig: () => ({ context_length: 1000, max_output_tokens: 200 }),
+  getBudgetPercent: () => 100,
+};
+
+function seed(log: JsonlContextLog): void {
+  log.append(createSystemPrompt("sys-001", "You are helpful."));
+  log.append(createUserMessage("user-001", 1, "first question"));
+  log.append(createAssistantText("asst-001", 1, 1, "first answer"));
+  log.append(createUserMessage("user-002", 2, "second question"));
+  log.append(createAssistantText("asst-002", 2, 1, "second answer"));
+  log.append(createUserMessage("user-003", 3, "current question"));
+  log.append(createTokenUpdate("tok-001", 3, { inputTokens: 900, outputTokens: 120, source: "usage" }));
+}
+
+// 先跑一次真实压缩，让存储里留下 archive + marker/context/summary + checkpoint。
+async function seedCompacted(): Promise<MemoryStore> {
+  const store = new MemoryStore();
+  const log = new JsonlContextLog(store);
+  seed(log);
+  const flow = new CompactFlow({
+    log,
+    store,
+    manager: new ContextManager(budget),
+    summarize,
+    preserveRecentMessages: 2,
+  });
+  const result = await flow.run("manual");
+  expect(result.status).toBe("committed");
+  return store;
+}
+
+function open(store: MemoryStore): ContextSession {
+  return new ContextSession({ directory: "s1", summarize, budget, store });
+}
+
+describe("ContextSession.load", () => {
+  it("完整日志装载：checkpoint 全部保留、条目原样重放", async () => {
+    const store = await seedCompacted();
+    const session = open(store);
+
+    const result = await session.load();
+
+    expect(result.checkpoints.map((checkpoint) => checkpoint.checkpointId)).toEqual(["cp-001"]);
+    expect(result.discarded).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.entries.map((entry) => entry.id)).toEqual([
+      "sys-001",
+      "user-001",
+      "asst-001",
+      "user-002",
+      "asst-002",
+      "user-003",
+      "tok-001",
+      "cm-001",
+      "cc-001",
+      "sum-001",
+    ]);
+    expect(result.entries.find((entry) => entry.id === "user-001")?.archived).toBe(true);
+    expect(result.lastSeq).toBeGreaterThan(0);
+
+    // 装载后的投影与压缩提交后一致：system → compact_context → summary → 窗口内条目。
+    const { messages } = projectToApiMessages(session.log.entries);
+    expect(messages[0]?.["role"]).toBe("system");
+    expect(messages[1]?.["role"]).toBe("assistant");
+    expect(String(messages[2]?.["content"])).toContain("summary of 3 entries");
+    expect(JSON.stringify(messages)).not.toContain("first question");
+  });
+
+  it("归档缺失：丢弃 checkpoint、摘要把原文让回来", async () => {
+    const store = await seedCompacted();
+    store.archives.length = 0;
+    const session = open(store);
+
+    const result = await session.load();
+
+    expect(result.discarded).toEqual([
+      { checkpointId: "cp-001", reason: "archive_missing", restoredEntries: 3 },
+    ]);
+    expect(result.checkpoints).toEqual([]);
+    expect(session.log.get("cm-001")?.discarded).toBe(true);
+    expect(session.log.get("cc-001")?.discarded).toBe(true);
+    expect(session.log.get("sum-001")?.discarded).toBe(true);
+    // 被折叠的原文重新参与投影，摘要与 compact_context 不再出现。
+    expect(session.log.get("user-001")?.archived).toBe(false);
+    const { messages } = projectToApiMessages(session.log.entries);
+    expect(JSON.stringify(messages)).toContain("first question");
+    expect(JSON.stringify(messages)).not.toContain("summary of 3 entries");
+  });
+
+  it("compact_context 缺失：按 marker_missing 丢弃并修复", async () => {
+    const store = await seedCompacted();
+    store.records = store.records.filter(
+      (record) => !(record.op === "upsert" && record.entry.id === "cc-001"),
+    );
+    const session = open(store);
+
+    const result = await session.load();
+
+    expect(result.discarded).toEqual([
+      { checkpointId: "cp-001", reason: "marker_missing", restoredEntries: 3 },
+    ]);
+    expect(session.log.get("sum-001")?.discarded).toBe(true);
+    expect(session.log.get("user-001")?.archived).toBe(false);
+    const { messages } = projectToApiMessages(session.log.entries);
+    expect(JSON.stringify(messages)).toContain("first answer");
+  });
+
+  it("修复只追加记录：重载幂等，不再重复报丢弃", async () => {
+    const store = await seedCompacted();
+    store.archives.length = 0;
+    const first = open(store);
+    await first.load();
+    await first.flush();
+
+    const second = open(store);
+    const result = await second.load();
+
+    expect(result.discarded).toEqual([]);
+    expect(result.checkpoints).toEqual([]);
+    expect(second.log.get("user-001")?.archived).toBe(false);
+    expect(second.log.get("sum-001")?.discarded).toBe(true);
+  });
+
+  it("同一 checkpointId 出现两次：拒绝装载而不是猜哪份权威", async () => {
+    const store = await seedCompacted();
+    const checkpointRecord = store.records.find(
+      (record): record is Extract<typeof record, { op: "checkpoint" }> => record.op === "checkpoint",
+    );
+    expect(checkpointRecord).toBeDefined();
+    store.records.push({ ...checkpointRecord!, seq: 999 });
+
+    const session = open(store);
+    await expect(session.load()).rejects.toMatchObject({
+      code: "E_CONTEXT_CHECKPOINT_MISMATCH",
+    });
+  });
+});
+
+describe("ContextSession 检索与报告", () => {
+  it("注入 search_context 的 provider 能命中归档条目并给出归档路径", async () => {
+    const store = await seedCompacted();
+    const session = open(store);
+    await session.load();
+
+    const context = session.toolContext("F:/ws");
+    expect(context.workspaceRoot).toBe("F:/ws");
+    const matches = await context.searchContext?.search("first question", 5);
+
+    // 归档条目带归档路径；仍在窗口里的条目（user-003）没有归档文件。
+    expect(matches?.map((match) => [match.id, match.archiveFile])).toEqual([
+      ["user-001", "s1\\archive\\cp-001.jsonl"],
+      ["asst-001", "s1\\archive\\cp-001.jsonl"],
+      ["user-002", "s1\\archive\\cp-001.jsonl"],
+      ["user-003", undefined],
+    ]);
+  });
+
+  it("report 报出预算、活跃块与最后 checkpoint", async () => {
+    const store = await seedCompacted();
+    const session = open(store);
+    await session.load();
+
+    const report = session.report();
+
+    expect(report).toMatchObject({
+      totalTokens: 1020,
+      tokenSource: "usage",
+      budget: 800,
+      logEntries: 10,
+      lastCheckpointId: "cp-001",
+    });
+    expect(report.activeBlocks).toEqual([{ checkpointId: "cp-001", coveredEntries: 3 }]);
+  });
+
+  it("多次压缩后 report 报的是最后一次提交，而不是仍可见的最旧摘要所在块", async () => {
+    const store = await seedCompacted();
+    // 再压一轮：新 checkpoint 覆盖上一轮的摘要，旧摘要随之不可见。
+    const log = new JsonlContextLog(store);
+    log.replace({ entries: store.materialize(), lastSeq: 20 });
+    const flow = new CompactFlow({
+      log,
+      store,
+      manager: new ContextManager(budget),
+      summarize,
+      preserveRecentMessages: 1,
+    });
+    log.append(createUserMessage("user-004", 4, "another question"));
+    log.append(createAssistantText("asst-004", 4, 1, "another answer"));
+    log.append(createTokenUpdate("tok-002", 4, { inputTokens: 900, outputTokens: 120, source: "usage" }));
+    const second = await flow.run("manual");
+    expect(second.status).toBe("committed");
+    await log.flush();
+
+    const session = open(store);
+    await session.load();
+    expect(session.report().lastCheckpointId).toBe("cp-002");
+  });
+
+  it("writeMeta 落盘计数器快照，供排障而不参与恢复", async () => {
+    const store = await seedCompacted();
+    const session = new ContextSession({
+      directory: "s1",
+      sessionId: "sess-42",
+      summarize,
+      budget,
+      store,
+    });
+    await session.load();
+    await session.writeMeta();
+
+    expect(store.meta).toMatchObject({
+      version: 1,
+      sessionId: "sess-42",
+      lastCheckpointId: "cp-001",
+    });
+    // 6 条原始可投影条目 + 1 条摘要 + 1 条 compact_context 都消耗了 msgRef。
+    expect(store.meta?.counters.entry["user"]).toBe(3);
+    expect(store.meta?.counters.ref).toBe(8);
+    expect(store.meta?.lastSeq).toBeGreaterThan(0);
+
+    // meta 只是诊断缓存：读不到也不影响装载。
+    store.meta = null;
+    const reloaded = open(store);
+    const result = await reloaded.load();
+    expect(result.discarded).toEqual([]);
+    expect(result.entries).toHaveLength(10);
+  });
+});
