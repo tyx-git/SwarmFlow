@@ -371,6 +371,13 @@ export class ContextSession {
   async compact(origin: "auto" | "manual" | "before_turn" | "mid_turn" = "manual"): Promise<CompactResult> {
     const result = await this.flow.run(origin);
     if (result.status === "committed") {
+      // 提交后立刻写一条估算用量：否则分带判定会一直用压缩前的旧样本，
+      // 刚压完就又被判进高压带（甚至紧急带），形成「压完立刻再压」的循环。
+      this.recordUsage({
+        inputTokens: result.postTokens,
+        outputTokens: 0,
+        source: "estimate",
+      });
       // 每次提交后刷新计数器快照；meta 是诊断缓存，写失败不影响已提交的压缩。
       await this.writeMeta().catch(() => {});
     }

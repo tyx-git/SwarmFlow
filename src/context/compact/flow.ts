@@ -171,6 +171,7 @@ export class CompactFlow {
       for (const entry of chunk) tokenEstimate += estimator.estimateEntry(entry);
       pendingTokens += tokenEstimate;
       ranges.push({
+        index: ranges.length,
         startEntryId: chunk[0].id,
         endEntryId: chunk[chunk.length - 1].id,
         entryIds: chunk.map((entry) => entry.id),
@@ -196,23 +197,67 @@ export class CompactFlow {
 
     this.deps.events?.emit({ type: "compact_start", origin });
 
-    let summarized: SummarizeResult;
-    try {
-      summarized = await this.deps.summarize({
-        ranges,
-        turnIndex: currentTurn,
-        maxSummaryChars: thresholds.maxSummaryChars,
-      });
-    } catch (error) {
-      return this.fail(origin, toToolsFailure(error));
+    // 分批摘要：单次请求塞进整个候选历史，既会被上游按输出上限截断，
+    // 也会让模型在长输入里丢掉细节。每轮只折叠「已经拿到合格摘要」的前缀，
+    // 后面那些留到下一轮——轮数上限防止模型反复失败时空转。
+    const batches: CompactRange[][] = [];
+    let batch: CompactRange[] = [];
+    let batchChars = 0;
+    for (const range of ranges) {
+      if (batch.length > 0 && batchChars + range.text.length > thresholds.summaryCallChars) {
+        batches.push(batch);
+        batch = [];
+        batchChars = 0;
+      }
+      batch.push(range);
+      batchChars += range.text.length;
     }
+    if (batch.length > 0) batches.push(batch);
 
     const summaryByRange = new Map<number, SummarizeRange>();
-    for (const item of summarized.summaries) {
-      if (!Number.isInteger(item.rangeIndex) || item.rangeIndex < 0 || item.rangeIndex >= ranges.length) continue;
-      summaryByRange.set(item.rangeIndex, item);
+    let continuation = "";
+    let calls = 0;
+    for (const current of batches) {
+      if (calls >= thresholds.maxPhaseRounds) break;
+      calls += 1;
+      let summarized: SummarizeResult;
+      try {
+        summarized = await this.deps.summarize({
+          rangeOffset: current[0].index,
+          ranges: current,
+          turnIndex: currentTurn,
+          maxSummaryChars: thresholds.maxSummaryChars,
+        });
+      } catch (error) {
+        // 已经拿到的摘要仍然可以折叠：失败只意味着这一批及之后留到下一轮。
+        if (summaryByRange.size === 0) return this.fail(origin, toToolsFailure(error));
+        break;
+      }
+      for (const item of summarized.summaries) {
+        const index = current[0].index + item.rangeIndex;
+        if (!Number.isInteger(item.rangeIndex) || item.rangeIndex < 0 || item.rangeIndex >= current.length) {
+          continue;
+        }
+        summaryByRange.set(index, item);
+      }
+      continuation = summarized.continuation.trim();
+      // 前缀原则：本批出现空洞就停在这里，不越过未摘要的 range 继续折叠。
+      if (!current.every((range) => summaryByRange.has(range.index))) break;
     }
-    const summaryTexts = ranges.map((_, index) => (summaryByRange.get(index)?.text ?? "").trim());
+
+    // 只折叠有合格摘要的连续前缀——空洞之后的 range 原样留在窗口里。
+    const folded: CompactRange[] = [];
+    for (const range of ranges) {
+      const text = summaryByRange.get(range.index)?.text.trim() ?? "";
+      if (text.length === 0) break;
+      folded.push(range);
+    }
+    const summaryTexts = folded.map((range) => summaryByRange.get(range.index)?.text.trim() ?? "");
+    if (folded.length === 0) {
+      return this.fail(origin, contextError("E_COMPACT_NO_REDUCTION", `No usable summary among ${String(ranges.length)} range(s)`));
+    }
+    // 只有折叠掉的那部分参与收益计算：留下的 range 仍在窗口里占用预算。
+    const foldedTokens = folded.reduce((sum, range) => sum + range.tokenEstimate, 0);
     // 下限与上限一起校验：没有下限时一个字符的摘要也算「压缩完成」，
     // 折叠掉几千 token 的正文只换回一行字，等于静默丢内容。
     if (
@@ -227,13 +272,12 @@ export class CompactFlow {
         contextError(
           "E_COMPACT_NO_REDUCTION",
           tooShort > 0
-            ? `${tooShort} of ${ranges.length} summary(s) shorter than ${thresholds.minSummaryChars} chars`
-            : `Summaries must cover all ${ranges.length} range(s) and stay within ${thresholds.maxSummaryChars} chars`,
+            ? `${tooShort} of ${folded.length} summary(s) shorter than ${thresholds.minSummaryChars} chars`
+            : `Summaries must cover all ${folded.length} range(s) and stay within ${thresholds.maxSummaryChars} chars`,
         ),
       );
     }
 
-    const continuation = summarized.continuation.trim();
     if (
       continuation.length < thresholds.minContinuationChars ||
       continuation.length > thresholds.maxContinuationChars ||
@@ -249,7 +293,7 @@ export class CompactFlow {
       );
     }
 
-    const compactContextText = buildCompactContextText(ranges.length, continuation);
+    const compactContextText = buildCompactContextText(folded.length, continuation);
     // postTokens 只统计真正写进活动窗口的文本：摘要 + compact_context。
     // 旧版把 continuation 单独算进占用却不落盘，等于虚报占用去触发 workspace-low。
     let postTokens = estimator.countText(compactContextText);
@@ -261,7 +305,7 @@ export class CompactFlow {
     // 紧急带不做这个判断：快爆了的时候，回收一点是一点。
     if (automatic && band === "pressure") {
       const minBenefit = resolveMinPressureBenefit(budget, thresholds);
-      const reclaimed = pendingTokens - postTokens;
+      const reclaimed = foldedTokens - postTokens;
       if (reclaimed < minBenefit) {
         return this.skip(origin, "low_benefit");
       }
@@ -284,7 +328,14 @@ export class CompactFlow {
     const checkpointId = `cp-${String(compactIndex).padStart(3, "0")}`;
 
     try {
-      await this.deps.store.writeArchive(checkpointId, candidates);
+      await this.deps.store.writeArchive(
+        checkpointId,
+        folded.flatMap((range) =>
+          range.entryIds
+            .map((id) => candidates.find((entry) => entry.id === id))
+            .filter((entry): entry is LogEntry => entry !== undefined),
+        ),
+      );
     } catch (error) {
       return this.fail(origin, toToolsFailure(error));
     }
@@ -294,7 +345,7 @@ export class CompactFlow {
     const contextId = allocateContextId(compactIndex);
     const entriesById = new Map(candidates.map((entry) => [entry.id, entry]));
 
-    const summaryEntries = ranges.map((range, index) => {
+    const summaryEntries = folded.map((range, index) => {
       const summaryId = this.deps.log.ids.next("summary");
       const coveredRefs = range.entryIds
         .map((id) => entriesById.get(id)?.meta?.["msgRef"])
@@ -312,10 +363,12 @@ export class CompactFlow {
         range.entryIds,
         coveredRefs,
         resolveSummaryDepth(coveredEntries),
-        normalizeTopic(summaryByRange.get(index)?.topic),
+        normalizeTopic(summaryByRange.get(range.index)?.topic),
       );
     });
 
+    // 只有折叠掉的那些条目被归档、被打 archived：留到下一轮的 range 必须原样可见。
+    const coveredIds = folded.flatMap((range) => range.entryIds);
     // 4) 追加 marker/context/summary，并给被覆盖条目打 archived；
     // 5) flush 后再写 checkpoint（提交点，I-5）。
     this.deps.log.appendMany([
@@ -324,7 +377,7 @@ export class CompactFlow {
       ...summaryEntries,
     ]);
     this.deps.log.patchFlags(
-      candidates.map((entry) => entry.id),
+      coveredIds,
       { archived: true },
     );
 
@@ -351,15 +404,16 @@ export class CompactFlow {
       type: "compact_commit",
       checkpointId,
       compactIndex,
-      coveredEntries: candidates.length,
+      coveredEntries: coveredIds.length,
       summaryEntries: summaryEntries.length,
+      postTokens,
     });
 
     return {
       status: "committed",
       checkpointId,
       compactIndex,
-      coveredEntries: candidates.length,
+      coveredEntries: coveredIds.length,
       summaryEntries: summaryEntries.length,
       postTokens,
     };

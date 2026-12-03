@@ -11,6 +11,8 @@ export type ContextEvent =
       compactIndex: number;
       coveredEntries: number;
       summaryEntries: number;
+      // 提交后窗口的估算占用：订阅方用它立刻更新用量显示，不必等下一次 token_update。
+      postTokens: number;
     }
   | { type: "compact_failed"; origin: CompactOrigin; error: ToolsResult<string> }
   | { type: "compact_skipped"; origin: CompactOrigin; reason: string };

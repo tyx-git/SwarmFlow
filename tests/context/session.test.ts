@@ -361,4 +361,30 @@ describe("ContextSession 隔离与用量", () => {
     // 归属到当前 turn，才能被分带判定与压缩记账一致地看到。
     expect(session.log.get("tok-001")?.turnIndex).toBe(3);
   });
+
+  it("压缩提交后自动补一条估算用量，分带判定不会立刻又判进高压带", async () => {
+    const store = new MemoryStore();
+    const session = new ContextSession({
+      directory: "s1",
+      summarize,
+      budget,
+      store,
+      // 夹具只有 5 条可折叠条目；默认保留 20 条会让它一条候选都没有。
+      preserveRecentMessages: 2,
+      // 夹具正文远小于 manual 的最小压缩量门槛；门槛本身由 compact-batch 覆盖。
+      thresholds: { minRangeChars: 0 },
+    });
+    await session.load();
+    seed(session.log);
+
+    const result = await session.compact("manual");
+
+    expect(result.status).toBe("committed");
+    const postTokens = result.status === "committed" ? result.postTokens : -1;
+    const report = session.report();
+    expect(report.tokenSource).toBe("estimate");
+    expect(report.totalTokens).toBe(postTokens);
+    // 旧样本仍然在日志里：补的是新一轮，不是改写历史。
+    expect(session.log.entries.filter((entry) => entry.type === "token_update")).toHaveLength(2);
+  });
 });

@@ -10,6 +10,8 @@ import type { CompactThresholds } from "./threshold.js";
 export type CompactOrigin = "auto" | "manual" | "before_turn" | "mid_turn";
 
 export interface CompactRange {
+  // 在整个候选序列里的序号（分批调用时用它对回原 range）。
+  index: number;
   startEntryId: string;
   endEntryId: string;
   entryIds: readonly string[];
@@ -18,6 +20,8 @@ export interface CompactRange {
 }
 
 export interface SummarizeRequest {
+  // 本批第一个 range 在候选序列里的序号；SummarizeRange.rangeIndex 相对本批。
+  rangeOffset: number;
   ranges: readonly CompactRange[];
   turnIndex: number;
   maxSummaryChars: number;

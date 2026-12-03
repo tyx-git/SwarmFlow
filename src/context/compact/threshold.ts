@@ -10,6 +10,7 @@ import {
   COMPACT_EMERGENCY_PCT,
   COMPACT_MAX_AUTO_PER_TURN,
   COMPACT_MAX_CONTINUATION_CHARS,
+  COMPACT_MAX_PHASE_ROUNDS,
   COMPACT_MAX_SUMMARY_CHARS,
   COMPACT_MIN_CONTINUATION_CHARS,
   COMPACT_MIN_PRESSURE_BENEFIT_CAP_TOKENS,
@@ -17,6 +18,7 @@ import {
   COMPACT_MIN_RANGE_CHARS,
   COMPACT_MIN_SUMMARY_CHARS,
   COMPACT_PRESSURE_PCT,
+  COMPACT_SUMMARY_CALL_CHARS,
   COMPACT_WORKSPACE_FLOOR_PCT,
 } from "../../env.js";
 import { contextError } from "../error.js";
@@ -38,6 +40,10 @@ export interface CompactThresholds {
   maxSummaryChars: number;
   minContinuationChars: number;
   maxContinuationChars: number;
+  // 单次摘要请求的正文上限（字符）：超过就分批调用。
+  summaryCallChars: number;
+  // 单次压缩最多调几轮摘要。
+  maxPhaseRounds: number;
 }
 
 export const DEFAULT_THRESHOLDS: CompactThresholds = {
@@ -52,6 +58,8 @@ export const DEFAULT_THRESHOLDS: CompactThresholds = {
   maxSummaryChars: COMPACT_MAX_SUMMARY_CHARS,
   minContinuationChars: COMPACT_MIN_CONTINUATION_CHARS,
   maxContinuationChars: COMPACT_MAX_CONTINUATION_CHARS,
+  summaryCallChars: COMPACT_SUMMARY_CALL_CHARS,
+  maxPhaseRounds: COMPACT_MAX_PHASE_ROUNDS,
 };
 
 export type PressureBand = "low" | "pressure" | "emergency";
@@ -144,6 +152,13 @@ export function resolveThresholds(overrides?: Partial<CompactThresholds>): Compa
       merged.maxContinuationChars,
       "expected 0 <= min <= max",
     );
+  }
+  // 分批参数：正文上限必须为正，否则每个 range 都超过上限、每轮只折一条。
+  if (!Number.isInteger(merged.summaryCallChars) || merged.summaryCallChars < 1) {
+    invalid("summaryCallChars", merged.summaryCallChars, "expected positive integer");
+  }
+  if (!Number.isInteger(merged.maxPhaseRounds) || merged.maxPhaseRounds < 1) {
+    invalid("maxPhaseRounds", merged.maxPhaseRounds, "expected positive integer");
   }
   return merged;
 }

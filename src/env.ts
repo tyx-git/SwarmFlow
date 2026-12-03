@@ -103,6 +103,14 @@ export const COMPACT_MAX_SUMMARY_CHARS = 20_000;
 export const COMPACT_MIN_CONTINUATION_CHARS = 200;
 export const COMPACT_MAX_CONTINUATION_CHARS = 16_000;
 
+// 单次摘要请求的正文上限（字符）。超过就分批调用：一次请求塞进整个候选历史，
+// 既会被上游按输出上限截断，也会让模型在长输入里丢掉细节。
+export const COMPACT_SUMMARY_CALL_CHARS = 60_000;
+
+// 单次压缩最多调几轮摘要。每轮只折叠「已经拿到合格摘要」的前缀，
+// 剩下的留到下一轮——轮数上限防止模型反复失败时空转。
+export const COMPACT_MAX_PHASE_ROUNDS = 10;
+
 // ------------------------------------------------------------------
 // data 层结果与工具权限
 // ------------------------------------------------------------------
