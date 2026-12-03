@@ -169,3 +169,4 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 - 阈值分带：`tests/context/compact.test.ts` 的「分带阈值」5 例覆盖低压不压、高压收益不足零副作用、高压收益达标提交、紧急带跳过门槛、两带同受 turn 上限。
 - 最小压缩量：同文件「最小压缩量门槛」3 例覆盖「manual 正文不足零副作用」「manual 正文够时提交」「紧急带不受门槛约束」；评测集 `manual-refuses-tiny-range` 断言零记录零归档。
 - 检索复用：`tests/context/search.test.ts` 的「检索索引复用」4 例覆盖「同 revision 复用文档对象且原地改内容不被看到」「revision 变化只新增变化文档」「`maxFoldedChars: 0` 仍保持大小写不敏感」「无 ASCII 查询跳过折叠仍能命中」。
+- 紧急带截断：`tests/context/truncate.test.ts` 6 例覆盖「未进紧急带原样返回」「裁最长者且严格变短」「已含标记不重复裁」「最近消息不参与」「代理对不被切开」「预算不可算时不裁」；`tests/context/session.test.ts` 的「ContextSession.project」2 例覆盖「紧急带裁剪出站投影而日志仍是原文」「`totalTokens` 未达门限时不裁」。

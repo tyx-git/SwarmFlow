@@ -601,8 +601,20 @@ export class ContextSession {
   load(): Promise<LoadContextResult>;
   toolContext(workspaceRoot: string, extra?: Omit<ToolContext, "workspaceRoot" | "searchContext">): ToolContext;
   compact(origin?: CompactOrigin): Promise<CompactResult>;
+  project(options?: ProjectOptions): ContextProjection;
   flush(): Promise<void>;
+  writeMeta(): Promise<void>;
   report(): ContextReport;
+}
+
+export interface ProjectOptions extends Omit<ApiProjectionOptions, "estimator"> {
+  truncate?: boolean;      // 紧急带兜底裁剪；默认开启，关掉用于对照
+  totalTokens?: number;    // 比较口径；缺省取最近一次 token_update，再退回投影估算
+}
+
+export interface ContextProjection extends ProjectionResult {
+  truncatedCount: number;
+  savedTokens: number;
 }
 
 export function openContextSession(options: ContextSessionOptions): ContextSession;
@@ -617,6 +629,56 @@ export function openContextSession(options: ContextSessionOptions): ContextSessi
 5. `flush()`：修复只追加 patch 记录，不改历史行；重载幂等（已 discarded 的 marker 不再重复报）。
 
 `toolContext()` 是工具层唯一的接线点：`src/tools/share/types.ts` 的 `ToolContext.searchContext` 由此注入。
+
+`project()` 是出站消息的唯一入口：投影 + 紧急带兜底。顺序固定——先 `projectToApiMessages`
+（真源 → 消息数组），再在用量进入紧急带时 `truncateLargeToolOutputs` 裁剪超长 `tool_result`。
+裁剪只作用于返回值：日志与归档保持原文，检索不受影响。`truncate: false` 返回未裁版本，
+用于对照与测试。
+
+`writeMeta()` 把计数器快照写进 `meta.json`（`load()` 与每次成功 `compact()` 后各刷一次）。
+meta 是诊断缓存：写失败只影响排障，不影响恢复。
+
+## 13.2 truncate 模块（投影层兜底）
+
+```ts
+// src/context/projection/truncate.ts
+export const TRUNCATION_MARKER = "[truncated for context space]";
+
+export interface TruncateOptions {
+  minOutputTokens?: number;      // 默认 1000
+  keepPrefixChars?: number;      // 默认 2000
+  keepSuffixChars?: number;      // 默认 2000
+  protectRecentMessages?: number; // 默认 3
+}
+
+export interface TruncateRequest extends TruncateOptions {
+  totalTokens: number;
+  budget: number;
+  emergencyPct: number;
+  countText: (text: string) => number;
+}
+
+export interface TruncateResult {
+  messages: InternalMessage[];
+  truncatedCount: number;
+  savedTokens: number;
+}
+
+export function truncateLargeToolOutputs(
+  messages: readonly InternalMessage[],
+  request: TruncateRequest,
+): TruncateResult;
+```
+
+- 门限：`budget <= 0 || totalTokens < emergencyPct * budget` 时原样返回（`messages` 是浅拷贝）。
+- 候选：`protectRecentMessages` 之外的 `tool_result`，content 为 string、不含标记、
+  `countText(content) >= minOutputTokens`；按 token 降序。
+- 裁剪：保留前 `keepPrefixChars` 与后 `keepSuffixChars`，中间插入标记；
+  直到用量回到 `emergencyPct * budget * 0.9` 以下或候选耗尽。
+- 两条硬约束：替换串必须严格短于原文（否则跳过，标记本身会吃掉节省并改写 prefix-cache
+  字节）；代理对不被切开（孤立代理经 `JSON.stringify` 转义后会击穿严格 UTF-8 网关，
+  billion-context#816）。
+- 纯函数：不改入参，返回新数组，未命中的消息保持原对象引用（prefix-cache 友好）。
 
 ## 14. 错误码总表
 

@@ -342,3 +342,6 @@ for summary in 追加顺序:
 - 文档对象按「条目对象身份 + 活跃性 + checkpoint 集合」复用（`SearchDocumentCache`）：同一 `revision` 下第二次检索不重组；原地修改条目内容不算变化，`revision` 变一次才重读。
 - 大小写折叠按需发生：查询里没有 ASCII 字母时整轮跳过（CJK 无大小写），文档里没有大写字母时直接用原文——省掉的是整份语料的小写副本，这是 6 万条规模下检索峰值的主因。
 - provider 未注入时工具返回 `SEARCH_CONTEXT_UNAVAILABLE`，而不是空结果。
+- 投影层可以裁剪**出站**文本（紧急带截断超长 `tool_result`），但这不改变真源：
+  `log.jsonl` 与 `archive/<cp>.jsonl` 里始终是原文，检索取回的也是原文。裁剪是每次投影
+  重新计算的纯函数结果，不落盘、不累积（标记幂等）。

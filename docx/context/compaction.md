@@ -117,22 +117,45 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 - 不含未闭合的代码围栏或工具调用语法（避免把 continuation 当工具调用执行）；
 - 失败：`E_COMPACT_CONTINUATION_INVALID`，不提交，保留原状态。
 
+### 3.4 紧急带兜底（投影层截断）
+
+摘要是唯一「有语义」的缩减手段，但它可能失败：模型报错、摘要不合格、请求超时。紧急带
+（`totalTokens >= emergencyPct * budget`）必须有第二条路，否则一次摘要失败就等于放任请求超窗。
+移植 billion-context 的 `kernel/src/truncate-tools.ts`：
+
+- **位置**：出站投影层（`ContextSession.project()`，`src/context/projection/truncate.ts`），
+  不改日志、不改归档。原文仍在 `log.jsonl` 与 `archive/<cp>.jsonl` 里，`search_context`
+  照样能取回全文。
+- **门限**：`totalTokens < emergencyPct * budget` 时原样返回。`totalTokens` 缺省取最近一次
+  `token_update`，没有 usage 时退回投影自身的估算。
+- **候选**：最近 `protectRecentMessages = 3` 条之外的 `tool_result`，且单条
+  `countText(content) >= minOutputTokens = 1000`、文本里不含标记（幂等：重复投影不会叠加）。
+  候选按 token 降序处理。
+- **裁法**：保留前 `keepPrefixChars = 2000` 与后 `keepSuffixChars = 2000` 字符，中间插入
+  `\n\n...[truncated for context space] — original ~N tokens]...\n\n`，一直裁到用量回到
+  `emergencyPct * budget * 0.9` 以下或候选耗尽。
+- **硬约束**：替换串必须**严格短于**原文，否则跳过——省下的 token 抵不过标记本身，
+  还会改写 prefix-cache 的字节白烧钱；`maxKeep = 正文长度 - 标记长度 - 4 < 64` 时同样跳过。
+- **代理对安全**：截断点落在 UTF-16 代理对中间会产生孤立代理，`JSON.stringify` 转义成
+  `\ud83e` 之后，严格的 UTF-8 网关会抛 `UnicodeEncodeError` 且这条会话永久不可用
+  （billion-context#816）。因此前缀裁剪后若末位是高代理就退一位，后缀窗口两端各自吸附。
+- **顺序**：先压缩（有语义）→ 再截断（兜底）；截断之后仍然超预算是模型侧的问题，交给上游 413。
+
 ## 4. 摘要格式
 
-每条 `summary` 条目的 `content.text` 使用固定结构，便于投影与审计：
+摘要正文完全由模型撰写，运行时**只校验长度区间**，不规定内部结构。建议格式：
 
 ```markdown
 [Compressed conversation section]
 <2–6 句摘要：目标、决定、结论、未决事项>
-
-[blockId | N messages | topic: "..."]
 ```
 
-规则：
+需要强调的几点：
 
-- `topic` 可选，20 字以内；`N` 为覆盖条目数。
-- 运行时**不要求**摘要正文包含上述头部/脚注结构（模型自由写），代码只校验长度区间；
-  模型返回的 `topic` 落到 summary 的 `meta.topic`，检索时前置为关键词，不进正文。
+- 代码只生成 `compact_context` 的固定引言（`[Compressed conversation section]\nEarlier turns
+  were compressed into N summary message(s)...` + continuation），摘要正文一个字都不改写。
+- 模型返回的 `topic`（可选，20 字以内，`normalizeTopic` 折叠空白后截到 120 字符）落到
+  summary 的 `meta.topic`，检索时前置为关键词，**不进正文**。
 - 摘要正文必须逐字节稳定（C-2）：同一段历史重复出现在不同请求里必须产生同一份文本，
   因此 topic 之类的元数据一律放 `meta`，不拼进 `text`。
 - `coveredEntryIds` 去重、按日志顺序；`coveredRefs` 记录首尾 `m` 编号。
