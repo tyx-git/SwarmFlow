@@ -335,4 +335,18 @@ describe("JsonlContextStore", () => {
       message: expect.stringContaining("corrupt archive line 2"),
     });
   });
+
+  it("归属标记缺失返回 null，写入后可读回，非法内容判损坏", async () => {
+    const dir = tempDir();
+    const store = new JsonlContextStore(dir);
+    expect(await store.readSession()).toBeNull();
+
+    const marker = { version: 1 as const, sessionId: "sess-1", createdAt: 7 };
+    await store.writeSession(marker);
+    expect(await store.readSession()).toEqual(marker);
+
+    // 归属信息不能猜：内容非法时拒绝装载，而不是静默当成首次使用。
+    await writeFile(join(dir, "session.json"), '{"version":1}', "utf8");
+    await expect(store.readSession()).rejects.toMatchObject({ code: "E_CONTEXT_LOG_CORRUPT" });
+  });
 });

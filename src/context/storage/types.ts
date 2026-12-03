@@ -31,6 +31,14 @@ export interface ContextSnapshot {
   warnings: readonly string[];
 }
 
+// 会话目录的归属标记：这个目录属于哪个会话，只由 session.json 决定
+// （见 data-model I-17）。缺失视为首次使用，冲突则拒绝装载。
+export interface SessionMarker {
+  version: 1;
+  sessionId: string;
+  createdAt: number;
+}
+
 export interface MetaCounters {
   version: 1;
   sessionId: string;

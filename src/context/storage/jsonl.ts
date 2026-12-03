@@ -23,6 +23,7 @@ import type {
   ContextSnapshot,
   JsonlRecord,
   MetaCounters,
+  SessionMarker,
 } from "./types.js";
 
 // 瞬态文件系统错误：Windows 上 AV/索引器/SMB 会短暂锁住刚写的文件，
@@ -196,6 +197,7 @@ export class JsonlContextStore implements ContextStore {
   readonly directory: string;
   readonly logPath: string;
   readonly metaPath: string;
+  readonly sessionPath: string;
   readonly archiveDir: string;
   // 写队列的唯一所有者：append / writeArchive / writeMeta 共用这一条实例，
   // 因此同一 log 文件内的追加顺序与调用顺序一致。跨文件（log / archive / meta）
@@ -207,6 +209,7 @@ export class JsonlContextStore implements ContextStore {
     this.directory = directory;
     this.logPath = join(directory, "log.jsonl");
     this.metaPath = join(directory, "meta.json");
+    this.sessionPath = join(directory, "session.json");
     this.archiveDir = join(directory, "archive");
   }
 
@@ -435,6 +438,44 @@ export class JsonlContextStore implements ContextStore {
   async writeMeta(meta: MetaCounters): Promise<void> {
     await this.enqueue(async () => {
       await writeAtomicDurable(this.metaPath, JSON.stringify(meta, null, 2));
+    });
+  }
+
+  // 归属标记：缺失返回 null（首次使用）；存在但不合法就抛错——默默覆盖等于
+  // 把别人的目录占为己有（见 data-model I-17）。
+  async readSession(): Promise<SessionMarker | null> {
+    let text: string;
+    try {
+      text = await readFile(this.sessionPath, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw contextError(
+        "E_CONTEXT_LOG_CORRUPT",
+        `Failed to read ${this.sessionPath}: ${String(error)}`,
+        error,
+      );
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch (error) {
+      throw contextError(
+        "E_CONTEXT_LOG_CORRUPT",
+        `corrupt session marker ${this.sessionPath}: ${String(error)}`,
+        error,
+      );
+    }
+    const marker = parsed as Partial<SessionMarker> | null;
+    if (!marker || marker.version !== 1 || typeof marker.sessionId !== "string") {
+      throw contextError("E_CONTEXT_LOG_CORRUPT", `invalid session marker ${this.sessionPath}`);
+    }
+    return marker as SessionMarker;
+  }
+
+  async writeSession(marker: SessionMarker): Promise<void> {
+    await this.enqueue(async () => {
+      await writeAtomicDurable(this.sessionPath, JSON.stringify(marker, null, 2));
     });
   }
 }

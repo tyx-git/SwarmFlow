@@ -10,6 +10,7 @@ import { CompactFlow } from "./compact/flow.js";
 import { resolveThresholds, type CompactThresholds } from "./compact/threshold.js";
 import type { ContextEmitter } from "./events.js";
 import { contextError } from "./error.js";
+import { createTokenUpdate } from "./entry/factories.js";
 import type { LogEntry } from "./entry/types.js";
 import { JsonlContextLog } from "./log.js";
 import { ContextManager, type ContextManagerDeps } from "./manager.js";
@@ -82,7 +83,17 @@ export interface ContextSessionOptions {
   archiveDir?: string;
 }
 
+// 会话目录名只允许安全字符：sessionId 来自外部（CLI/宿主），拼进路径前必须挡住
+// 分隔符、上跳与绝对路径，否则 ~/.sf/sessions 之下可以写到任意位置。
+const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
 export function defaultContextDirectory(sessionId: string): string {
+  if (!SESSION_ID_PATTERN.test(sessionId)) {
+    throw contextError(
+      "E_CONTEXT_SESSION_INVALID",
+      `Invalid session id "${sessionId}": expected ${SESSION_ID_PATTERN.source}`,
+    );
+  }
   return join(getSwarmflowHomeDir(), "sessions", sessionId, "context");
 }
 
@@ -137,9 +148,25 @@ export class ContextSession {
       archiveDir: this.archiveDir,
     });
   }
+  // 目录归属：缺失就写入，冲突就拒绝——两个会话静默共用一个日志比直接失败更糟。
+  private async ensureSessionMarker(): Promise<void> {
+    const sessionId = this.options.sessionId ?? "unknown";
+    const existing = await this.store.readSession();
+    if (existing === null) {
+      await this.store.writeSession({ version: 1, sessionId, createdAt: Date.now() });
+      return;
+    }
+    if (existing.sessionId !== sessionId) {
+      throw contextError(
+        "E_CONTEXT_SESSION_MISMATCH",
+        `Context directory ${this.options.directory} belongs to session ${existing.sessionId}, not ${sessionId}`,
+      );
+    }
+  }
 
   // 读取日志、丢弃坏 checkpoint、把修复作为 patch 记录追加，然后替换内存状态。
   async load(): Promise<LoadContextResult> {
+    await this.ensureSessionMarker();
     const snapshot: ContextSnapshot = await this.store.readSnapshot();
     const validations = await this.validateCheckpoints(snapshot);
     const discarded = validations.filter((item) => item.discarded !== undefined);
@@ -320,6 +347,25 @@ export class ContextSession {
 
   flush(): Promise<void> {
     return this.log.flush();
+  }
+
+  // TODO(session-loop): 由 turn 循环在每次响应后调用。它是分带判定的唯一输入源：
+  // 没有 token_update，CompactFlow 读到的 totalTokens 永远是 0，自动压缩一次都不会触发。
+  recordUsage(usage: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens?: number;
+    cacheWriteTokens?: number;
+    contextTokens?: number;
+    source?: "usage" | "estimate";
+  }): LogEntry<"token_update"> {
+    const turnIndex = this.log.entries.at(-1)?.turnIndex ?? 0;
+    return this.log.append(
+      createTokenUpdate(this.log.ids.next("token_update"), turnIndex, {
+        ...usage,
+        source: usage.source ?? "usage",
+      }),
+    ) as LogEntry<"token_update">;
   }
 
   // 把计数器快照写进 meta.json（诊断用，不参与恢复）。按固定间隔落盘即可：

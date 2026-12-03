@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -14,7 +16,7 @@ import { JsonlContextLog } from "../../src/context/log.js";
 import { ContextManager, type ContextManagerDeps } from "../../src/context/manager.js";
 import { projectToApiMessages } from "../../src/context/projection/api.js";
 import { TRUNCATION_MARKER } from "../../src/context/projection/truncate.js";
-import { ContextSession } from "../../src/context/session.js";
+import { ContextSession, defaultContextDirectory } from "../../src/context/session.js";
 import { MemoryStore } from "./helpers.js";
 
 const summarize: SummarizeFn = async (request: SummarizeRequest): Promise<SummarizeResult> => ({
@@ -60,8 +62,8 @@ async function seedCompacted(): Promise<MemoryStore> {
   return store;
 }
 
-function open(store: MemoryStore): ContextSession {
-  return new ContextSession({ directory: "s1", summarize, budget, store });
+function open(store: MemoryStore, sessionId?: string): ContextSession {
+  return new ContextSession({ directory: "s1", sessionId, summarize, budget, store });
 }
 
 describe("ContextSession.load", () => {
@@ -253,7 +255,7 @@ describe("ContextSession 检索与报告", () => {
 
     // meta 只是诊断缓存：读不到也不影响装载。
     store.meta = null;
-    const reloaded = open(store);
+    const reloaded = open(store, "sess-42");
     const result = await reloaded.load();
     expect(result.discarded).toEqual([]);
     expect(result.entries).toHaveLength(10);
@@ -313,5 +315,50 @@ describe("ContextSession.project", () => {
 
     expect(projection.truncatedCount).toBe(0);
     expect(projection.savedTokens).toBe(0);
+  });
+});
+
+describe("ContextSession 隔离与用量", () => {
+  it("sessionId 不能穿出 sessions 目录", () => {
+    expect(() => defaultContextDirectory("../../evil")).toThrow(/E_CONTEXT_SESSION_INVALID|Invalid session id/i);
+    expect(() => defaultContextDirectory("a/b")).toThrow(/Invalid session id/i);
+    expect(() => defaultContextDirectory("")).toThrow(/Invalid session id/i);
+    expect(() => defaultContextDirectory("C:\\abs")).toThrow(/Invalid session id/i);
+
+    expect(defaultContextDirectory("sess-2024.12_04").endsWith(join("sessions", "sess-2024.12_04", "context"))).toBe(
+      true,
+    );
+  });
+
+  it("首次装载写入归属标记，异会话打开同一目录直接失败", async () => {
+    const store = new MemoryStore();
+    await open(store, "sess-1").load();
+
+    expect(store.session).toMatchObject({ version: 1, sessionId: "sess-1" });
+    // 同会话重开是正常路径。
+    await expect(open(store, "sess-1").load()).resolves.toMatchObject({ discarded: [] });
+
+    const other = open(store, "sess-2");
+    await expect(other.load()).rejects.toMatchObject({ code: "E_CONTEXT_SESSION_MISMATCH" });
+  });
+
+  it("recordUsage 写入 token_update，报告直接反映用量", async () => {
+    const store = new MemoryStore();
+    const session = open(store);
+    await session.load();
+    session.log.append(createUserMessage("user-001", 3, "question"));
+
+    session.recordUsage({ inputTokens: 900, outputTokens: 120 });
+
+    const report = session.report();
+    expect(report.totalTokens).toBe(1020);
+    expect(report.tokenSource).toBe("usage");
+    expect(session.log.get("tok-001")?.content).toMatchObject({
+      inputTokens: 900,
+      outputTokens: 120,
+      source: "usage",
+    });
+    // 归属到当前 turn，才能被分带判定与压缩记账一致地看到。
+    expect(session.log.get("tok-001")?.turnIndex).toBe(3);
   });
 });

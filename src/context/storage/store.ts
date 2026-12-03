@@ -1,6 +1,12 @@
 // 持久化接口：日志追加、加载、归档与 meta。实现见 jsonl.ts。
 import type { LogEntry } from "../entry/types.js";
-import type { CheckpointRecord, ContextSnapshot, JsonlRecord, MetaCounters } from "./types.js";
+import type {
+  CheckpointRecord,
+  ContextSnapshot,
+  JsonlRecord,
+  MetaCounters,
+  SessionMarker,
+} from "./types.js";
 
 export interface ContextStore {
   // 串行追加；一次最多一个 checkpoint，且必须是最后一条。
@@ -17,4 +23,7 @@ export interface ContextStore {
   readArchive(checkpointId: string): Promise<readonly LogEntry[] | null>;
   readMeta(): Promise<MetaCounters | null>;
   writeMeta(meta: MetaCounters): Promise<void>;
+  // 目录归属：缺失返回 null（首次使用）；存在但不合法抛 E_CONTEXT_LOG_CORRUPT。
+  readSession(): Promise<SessionMarker | null>;
+  writeSession(marker: SessionMarker): Promise<void>;
 }

@@ -4,6 +4,7 @@ import type {
   ContextSnapshot,
   JsonlRecord,
   MetaCounters,
+  SessionMarker,
 } from "../../src/context/storage/types.js";
 import type { ContextStore } from "../../src/context/storage/store.js";
 
@@ -12,6 +13,7 @@ export class MemoryStore implements ContextStore {
   records: JsonlRecord[] = [];
   archives: Array<{ checkpointId: string; entries: LogEntry[] }> = [];
   meta: MetaCounters | null = null;
+  session: SessionMarker | null = null;
   appends = 0;
 
   async append(records: readonly JsonlRecord[]): Promise<void> {
@@ -60,6 +62,14 @@ export class MemoryStore implements ContextStore {
 
   async writeMeta(meta: MetaCounters): Promise<void> {
     this.meta = meta;
+  }
+
+  async readSession(): Promise<SessionMarker | null> {
+    return this.session;
+  }
+
+  async writeSession(marker: SessionMarker): Promise<void> {
+    this.session = marker;
   }
 
   materialize(): LogEntry[] {
