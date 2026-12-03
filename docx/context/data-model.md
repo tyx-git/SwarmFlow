@@ -1,6 +1,6 @@
 # 数据模型与存储
 
-> 依赖：`README.md` 的术语表。本文档冻结 entry 结构、ID/ref 分配、JSONL 存储格式与不变量 I-1…I-16。
+> 依赖：`README.md` 的术语表。本文档冻结 entry 结构、ID/ref 分配、JSONL 存储格式与不变量 I-1…I-18。
 > 实现路径：`src/context/entry/{types,factories,ids,refs}.ts`、`src/context/storage/{types,store,jsonl}.ts`（已落地）。
 
 ## 1. 真源与派生
@@ -216,6 +216,14 @@ for summary in 追加顺序:
 
 结果必须与日志可重算一致（I-8）。
 
+### 7.4 一次提交覆盖哪些条目
+
+压缩可以分批调用摘要（`summaryCallChars`），因此一次提交覆盖的**不是全部候选**，而是「已经拿到合格摘要的连续前缀」：
+
+- 前缀原则：一旦某个 range 没有摘要，它和它之后的 range 都不折叠，原样留在窗口里可见（下一轮再压）。
+- 归档、`archived` patch、summary、`coveredEntryIds`、checkpoint 的覆盖集合完全一致，都只含这段前缀。
+- 因此「部分摘要」不再是失败：失败只发生在连一条合格摘要都没有时（`E_COMPACT_NO_REDUCTION`）。
+
 ## 8. JSONL 存储
 
 ### 8.1 文件布局
@@ -223,7 +231,9 @@ for summary in 追加顺序:
 ```
 ~/.sf/sessions/<session-id>/
   log.jsonl                  # append-only 记录流
-  meta.json                  # 计数器/最后 seq/最后 checkpoint
+  meta.json                  # 计数器/最后 seq/最后 checkpoint（诊断缓存，缺失可重建）
+  session.json               # 目录归属标记 {version,sessionId,createdAt}（I-17）
+  .lock/owner.json           # 目录锁持有者 {version,pid,host,sessionId,acquiredAt}（I-18），释放后整个 .lock 目录被删除
   archive/
     <checkpointId>.jsonl     # 压缩前完整条目
     <checkpointId>.meta.json # 归档索引（条目 id → 行号、范围、摘要）
@@ -304,6 +314,8 @@ for summary in 追加顺序:
 | I-14 | 修复只追加，且重载幂等 | 每次启动都重复打 patch，或把可用 checkpoint 误杀 | 坏 checkpoint 丢弃后立刻重载，`discarded` 为空且条目状态不变 |
 | I-15 | 折叠切点不切开一个 turn | 窗口里留下孤儿 `tool_result`，provider 直接 400 | `selectFoldableEntries` 对切分 turn 整组退回；严格投影对双向孤儿抛 `E_CONTEXT_PROJECTION_INVALID` |
 | I-16 | 写入顺序 == seq 顺序（含失败重试） | 文件里 seq 倒序或重复，`truncate`/`patch` 重放错位，重复 checkpoint 让装载报 `E_CONTEXT_CHECKPOINT_MISMATCH` | 同一 tick 的两次 flush 不重叠；失败批次回填后仍先于后续批次；并发 flush 落盘 seq 严格递增且无重复 |
+| I-17 | 一个目录只属于一个 session | 两个会话把历史混进同一份日志，摘要覆盖跨会话内容 | `session.json` 首装载写入；异 id 打开同一目录抛 `E_CONTEXT_SESSION_MISMATCH`（不做合并猜测） |
+| I-18 | 一个目录同一时刻只有一个装载进程 | 两个进程各自 flush，互相覆盖/交错写坏 `log.jsonl` | `DirectoryLock`：`mkdir(.lock)` 原子获取、心跳续租、同 host 死 pid 立即接管；超时抛 `E_CONTEXT_LOCK_HELD` |
 
 ## 10. 示例
 

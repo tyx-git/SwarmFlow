@@ -17,7 +17,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [data-model.md](./data-model.md) | 数据结构、ID/ref 分配、JSONL 存储 schema、不变量 I-1…I-16 |
+| [data-model.md](./data-model.md) | 数据结构、ID/ref 分配、JSONL 存储 schema、不变量 I-1…I-18 |
 | [pipeline.md](./pipeline.md) | 活动窗口、条目分组、四协议投影、缓存稳定性 C-1…C-5 |
 | [compaction.md](./compaction.md) | 预算与阈值、compact 状态机、提交/回滚、恢复与修复 |
 | [durability.md](./durability.md) | 写入（原子耐久/重试/写链）、共享（唯一定义/子会话）、内存（深拷贝/有界/无 gc）三轴与 bili 取舍 |
@@ -75,7 +75,7 @@ Phase 2 再评估：compress/decompress 工具、nudge 注入、tier2/tier3 嵌�
 - 不做 provider 适配器实现（只约定投影输出与适配器边界）。
 - 不做 rewind/fork 的完整交互（compaction.md 记录接口预留）。
 - 不做向模型注入 nudge 文本。
-- 不做多进程共享存储、实例注册表、以及其上的父链回退（见 durability.md §4）。
+- 不做多进程共享同一会话的**并发读写**：跨进程只保证「同一目录同一时刻只有一个装载者」（目录锁 + 归属标记，见 durability.md §2）；不引实例注册表、lane 分区，也不做父链回退（§4）。
 
 ## 6. 分层与依赖方向
 
@@ -87,14 +87,15 @@ entry（类型/工厂/分配器）
                  └─ provider adapters（InternalMessage → wire）
 manager（预算/阈值）              compact（摘要/checkpoint/archive）
                  └─ storage（JSONL/archive/meta）
-session（装配 + 加载校验 + 检索注入 + 报告）
+storage 的跨进程排他：lock（目录锁）+ session.json（归属）
+session（装配 + 加锁 + 加载校验 + 检索注入 + 用量记账 + 报告）
 ```
 
 依赖只允许向右下；`entry` 不依赖任何上层；`storage` 不感知消息语义，只负责记录读写；`session` 是唯一把各层接起来的地方。
 
 ## 7. 阅读顺序
 
-1. data-model.md（先看 I-1…I-16）
+1. data-model.md（先看 I-1…I-18）
 2. pipeline.md（再看 C-1…C-5）
 3. compaction.md（最后看状态机与错误码）
 4. durability.md（写入/共享/内存三条工程轴与 bili 取舍）

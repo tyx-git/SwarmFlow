@@ -46,6 +46,9 @@ billion-context 不设单一触发线，而是按「用量 / 预算」分三段�
 | 最小收益比例 | `COMPACT_MIN_PRESSURE_BENEFIT_RATIO` | `0.01` | 高压带的回收下限（占 budget） |
 | 最小收益下限 | `COMPACT_MIN_PRESSURE_BENEFIT_CAP_TOKENS` | `5000` | 高压带回收下限的绝对兜底 |
 | 压缩后工作预算 | `COMPACT_WORKSPACE_FLOOR_PCT` | `0.4` | 摘要过长时拒绝提交 |
+| 单批摘要正文上限 | `COMPACT_SUMMARY_CALL_CHARS` | `60000` | 超过就分批调用摘要 |
+| 单次压缩最多几轮摘要 | `COMPACT_MAX_PHASE_ROUNDS` | `10` | 防止模型反复失败时空转 |
+| manual 最小压缩量 | `COMPACT_MIN_RANGE_CHARS` | `5000` | 候选正文太少就不值得调摘要（只对 manual） |
 | 硬上限（预检兜底） | — | `usage >= 100%` | 不再发请求，直接压缩或报错 |
 
 `minContextLimitPct = 0.45`（bili 的低压带起点）在本项目没有对应的自动压缩语义，只在 dump 报告里作为提示，未引入。
@@ -64,7 +67,7 @@ success, re-arming the still-hot band next turn — a zero-yield loop」）。�
 | --- | --- | --- |
 | before_turn | 新 turn 开始前落在高压带或紧急带 | 压缩后再构建请求 |
 | mid_turn | 工具轮次结束时落在高压带或紧急带 | 与参考实现一致，避免工具循环内爆窗 |
-| manual | 用户执行 `/compact` | 忽略分带与收益门槛，但遵守工作预算下限 |
+| manual | 用户执行 `/compact` | 忽略分带与收益门槛，但遵守最小压缩量（`COMPACT_MIN_RANGE_CHARS`）与工作预算下限 |
 | auto | 自动压缩 | 每 turn 最多 `COMPACT_MAX_AUTO_PER_TURN = 3` 次，超过后返回 `skipped(turn_limit)` |
 | 子会话 | — | 子会话 `canAutoCompact = false`，预算独立；父会话压缩不影响子会话 |
 
@@ -78,15 +81,24 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 1. 取活动窗口内可压缩范围：`selectFoldableEntries`（唯一判定，见 api.md §5）排除 protected 条目、最近 N 条/最近 X token，
    最后把切点对齐到 **turn 组边界**（见 §3.2 的最后两条）。
 2. 按 `RANGE_MAX_ENTRIES = 40` 把候选切成多个 range，每个 range 带 `text`（`renderEntry` 拼接）与 `tokenEstimate`。
-3. 一次 `summarize({ ranges, turnIndex, maxSummaryChars })` 调用拿回全部摘要与 continuation；单组摘要长度必须落在 `MIN_SUMMARY_CHARS = 50` … `MAX_SUMMARY_CHARS = 20000`（字符，按词切会是 token；下限对齐 billion-context 的 `compress.minSummaryLength`）。
-4. 校验每个 range 都有摘要且长度在上下限之内，否则 `E_COMPACT_NO_REDUCTION`；全部通过才继续。
+3. **分批摘要**：把 ranges 按正文上限 `SUMMARY_CALL_CHARS = 60000` 切成多批，逐批调用
+   `summarize({ rangeOffset, ranges, turnIndex, maxSummaryChars })`（`rangeOffset` 是本批第一个 range 的序号，
+   回填时用 `rangeOffset + SummarizeRange.rangeIndex` 对回原 range），最多 `MAX_PHASE_ROUNDS = 10` 轮。
+   单组摘要长度必须落在 `MIN_SUMMARY_CHARS = 50` … `MAX_SUMMARY_CHARS = 20000`
+   （字符，按词切会是 token；下限对齐 billion-context 的 `compress.minSummaryLength`）。
+   一次请求塞进整个候选历史，既会被上游按输出上限截断，也会让模型在长输入里丢掉细节。
+4. **只折叠已摘要的前缀**：从第一个 range 起，连续拿到合格摘要的那段才折叠；一旦出现空洞就停在空洞之前，
+   后面的 range 原样留在窗口里（下一轮再压）。某批摘要调用抛错时同理——已经拿到的摘要仍然可以折叠。
+   连一条合格摘要都没有（含摘要长度不在上下限之内）才 `E_COMPACT_NO_REDUCTION`。
    没有下限时「一个字符的摘要」也算压缩完成，折叠掉几千 token 只换回一行字，等于静默丢内容。
-5. 高压带的收益门槛：`候选 token 合计 − 摘要与 compact_context token 合计 < max(5000, 1% × budget)` → `skipped(low_benefit)`，
+5. 高压带的收益门槛：`被折叠 range 的 token 合计 − 摘要与 compact_context token 合计 < max(5000, 1% × budget)` → `skipped(low_benefit)`，
    不写归档、不写 checkpoint，状态完全不变。紧急带跳过此步。调用摘要之前还有一次上限预判：
    候选总量本身就不足门槛时直接跳过，不浪费一次模型请求。
 6. 汇总摘要 token 超过 `budget × (1 − workspaceFloorPct)` 时 `E_COMPACT_WORKSPACE_LOW`。
 
 > 提交时的三个产物：`compact_marker`（划窗口）、`compact_context`（固定引言 + continuation）、N 条 `summary`。
+> 归档、`archived` patch、summary 的 `coveredEntryIds` 与 checkpoint 的覆盖集合都只含**被折叠的前缀**；
+> 留在窗口里的 range 既不入归档也不打 archived（否则它们会从投影里消失）。
 > continuation 会与引言一起写进 `compact_context`，因此真实占用活动窗口、也真实出现在模型可见的历史里；
 > 摘要的 `topic`（模型给的一句话标签）写进 summary 的 `meta.topic`，只服务检索排序，不进正文（正文须逐字节稳定）。
 
@@ -239,9 +251,11 @@ idle ──trigger──► preparing ──stages ok──► archiving ──a
 | 预算计算 | 100%/50%/full 模式；max_output_tokens 扣减；非法值抛错 |
 | 分带触发 | 低压带不压；高压带收益不足 `skipped(low_benefit)` 且零副作用；高压带收益达标提交；紧急带跳过收益门槛；两带都受 turn 上限 |
 | mid_turn | `buildCompactCheck` 与 `CompactFlow` 用同一分带；`hasToolCalls === false` 不触发 |
-| manual | 忽略分带与收益门槛，只受工作预算下限约束 |
+| manual | 忽略分带与收益门槛，只受最小压缩量（`range_too_small`）与工作预算下限约束 |
 | continuation | 过短/NO_REPLY/控制标记/超长均拒绝 |
 | 提交 | 在第 1–6 步各注入一次失败，验证日志可见状态 |
+| 分批摘要 | 正文超 `SUMMARY_CALL_CHARS` 时按批调用、`rangeOffset` 递增；只折叠已摘要前缀，尾部 range 不被归档且仍可投影；`maxPhaseRounds` 限制轮数 |
 | 恢复 | 删除 archive、删除 marker、制造孤儿 summary，加载后投影正确 |
 | 并发 | 重入返回 already_running；压缩期间新输入排队 |
 | 预算下限 | 压缩后 < 40% 时拒绝提交 |
+| 提交后用量 | 提交后自动写一条 `source: "estimate"` 的 `token_update`，`report().tokenSource` 立刻变 `estimate` |

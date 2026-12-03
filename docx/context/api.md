@@ -339,19 +339,38 @@ export interface CompactDeps {
 
 export type CompactResult =
   | { status: "committed"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number; postTokens: number }
-  | { status: "skipped"; reason: "already_running" | "below_threshold" | "no_candidates" | "turn_limit" | "low_benefit" }
+  | { status: "skipped"; reason: "already_running" | "below_threshold" | "no_candidates" | "turn_limit" | "low_benefit" | "range_too_small" }
   | { status: "failed"; error: DataError };
 
 export class CompactFlow {
   constructor(deps: CompactDeps);
   run(origin: CompactOrigin): Promise<CompactResult>;
 }
+
+// src/context/compact/types.ts
+export interface CompactRange {
+  index: number;                      // 在整个候选序列里的序号（分批调用时用它对回原 range）
+  startEntryId: string;
+  endEntryId: string;
+  entryIds: readonly string[];
+  text: string;
+  tokenEstimate: number;
+}
+
+export interface SummarizeRequest {
+  rangeOffset: number;                // 本批第一个 range 的序号；SummarizeRange.rangeIndex 相对本批
+  ranges: readonly CompactRange[];
+  turnIndex: number;
+  maxSummaryChars: number;
+}
 ```
 
 语义：见 compaction.md；`run` 内部维护状态机与每 turn 计数；重入返回 `skipped`。
-`skipped` 的三种阈值原因各有明确边界：`below_threshold` = 落在低压带；`turn_limit` = 本 turn 自动压缩次数已达
-`maxAutoPerTurn`（**两个带都受限**）；`low_benefit` = 高压带下回收量不足 `max(5000, 1% × budget)`，
-且此分支零副作用（不写归档、不写 checkpoint、日志无变化）。
+`skipped` 的四种门槛原因各有明确边界：`below_threshold` = 落在低压带；`turn_limit` = 本 turn 自动压缩次数已达
+`maxAutoPerTurn`（**两个带都受限**）；`low_benefit` = 高压带下回收量不足 `max(5000, 1% × budget)`
+（先按候选上限预判，真正调用摘要后再复核），此分支零副作用（不写归档、不写 checkpoint、日志无变化）；
+`range_too_small` = manual 的候选正文合计不足 `minRangeChars`（对齐 billion-context 的 `compress.minCompressRange`），
+只作用于 manual：高压带已有收益门槛，紧急带必须能就地压缩。
 
 ## 10. storage 模块
 
@@ -383,6 +402,13 @@ export interface MetaCounters {
   updatedAt: number;
 }
 
+// src/context/storage/types.ts
+export interface SessionMarker {
+  version: 1;
+  sessionId: string;
+  createdAt: number;
+}
+
 // src/context/storage/store.ts
 export interface ContextStore {
   append(records: readonly JsonlRecord[]): Promise<void>;
@@ -393,6 +419,8 @@ export interface ContextStore {
   readArchive(checkpointId: string): Promise<readonly LogEntry[] | null>;  // 缺失返回 null
   readMeta(): Promise<MetaCounters | null>;      // 诊断缓存，任何异常都返回 null
   writeMeta(meta: MetaCounters): Promise<void>;
+  readSession(): Promise<SessionMarker | null>;   // 缺失返回 null，内容非法抛 E_CONTEXT_LOG_CORRUPT
+  writeSession(marker: SessionMarker): Promise<void>;
 }
 
 export class JsonlContextStore implements ContextStore {
@@ -403,7 +431,24 @@ export class JsonlContextStore implements ContextStore {
 export class SerialRunner {
   get busy(): boolean;                              // 有任务未结束（含排队与在飞）
   run<T>(task: () => Promise<T>): Promise<T>;       // 排队执行；失败不毒化后续
+  idle(): Promise<void>;                            // 等到当前链结束（不 reject）
 }
+
+// src/context/storage/lock.ts
+export interface LockOwner { version: 1; pid: number; host: string; sessionId: string; acquiredAt: number }
+export interface DirectoryLockOptions { heartbeatMs?: number; staleMs?: number; acquireTimeoutMs?: number }
+export class DirectoryLock {
+  static acquire(directory: string, options?: DirectoryLockOptions): Promise<DirectoryLock>;
+  readonly path: string;                            // <directory>/.lock
+  release(): Promise<void>;
+}
+
+// src/context/storage/fsretry.ts
+export function retryTransient<T>(describe: string, attempt: (index: number) => Promise<T>): Promise<T>;
+
+// src/context/storage/atomic.ts
+export const ignoreAsyncError: () => void;
+export function writeAtomicDurable(filePath: string, payload: string): Promise<void>;
 ```
 
 语义：
@@ -411,11 +456,14 @@ export class SerialRunner {
 - `append` 串行化；单次 append 最多一个 checkpoint，且 checkpoint 必须是最后一条记录。
 - 写入走 `writeAtomicDurable`（temp → fsync → rename）与 `appendDurable`（截掉崩溃残行 → 定长写 → fsync，失败先 `truncate` 回起点），瞬态错误按 `min(50ms·2^i, 1600ms)` 退避重试；两条路径共用 `retryTransient` 骨架（I-11/I-12）。
 - `SerialRunner` 是写入顺序的唯一实现：`log.ts` 的 `writer` 与 `jsonl.ts` 的 `queue` 各持一个实例（后者由 `append`/`writeArchive`/`writeMeta` 共用），`busy` 在返回给调用方的 promise 上递减，与 `await` 返回严格同步（I-16）。
-- `readSnapshot` 一次读完并重放 upsert/patch/truncate/checkpoint；`lastSeq` 取自记录本身而非条目数量。
-- `readAll` 按 seq 顺序产出；遇到坏行抛 `E_CONTEXT_LOG_CORRUPT`（最后一行的截断除外，忽略并记 warning）。
+- `readSnapshot` 边读边重放 upsert/patch/truncate/checkpoint（不先攒 records 数组）；`lastSeq` 取自记录本身而非条目数量。
+- `readAll` 按 seq 顺序产出；遇到坏行抛 `E_CONTEXT_LOG_CORRUPT`（只容忍最后一行的截断，忽略并记 warning）。
 - `writeArchive` 写 `.jsonl` 与 `.meta.json` 两个文件，均 temp+fsync+rename；失败抛 `E_COMPACT_ARCHIVE_REQUIRED`。
 - `readArchive` 归档缺失返回 `null`（交给加载期按坏 checkpoint 处理，I-9）。
 - `readMeta`/`writeMeta` 只服务诊断；恢复不依赖 meta（seq 与计数器从日志重放）。
+- `readSession`/`writeSession` 记目录归属（I-17）：缺失即「首次装载」，内容非法（`version !== 1` 或 `sessionId` 非字符串）按损坏报错。
+- `DirectoryLock` 用 `mkdir(<dir>/.lock, { recursive: false })` 原子获取（`recursive: true` 会把 `EEXIST` 吞掉），`owner.json` 记 pid/host/sessionId，心跳 `utimes` 续租；同 host 的死 pid 立即接管，其余等 `staleMs`（I-18）。超时抛 `E_CONTEXT_LOCK_HELD`。
+- 读取是流式的：`readRecords()` 是 `AsyncGenerator<JsonlRecord>`，边读边解析并在 `finally` 关闭 reader/stream；中间坏行带行号抛错，只有末行允许截断。
 - 完整取舍见 [durability.md](./durability.md) §1。
 
 ## 11. events 模块
@@ -425,7 +473,7 @@ export class SerialRunner {
 export type ContextEvent =
   | { type: "log_changed"; revision: number }
   | { type: "compact_start"; origin: CompactOrigin }
-  | { type: "compact_commit"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number }
+  | { type: "compact_commit"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number; postTokens: number }
   | { type: "compact_failed"; origin: CompactOrigin; error: DataError }
   | { type: "compact_skipped"; origin: CompactOrigin; reason: string };
 
@@ -588,6 +636,7 @@ export interface ContextSessionOptions {
   directory: string;
   summarize: SummarizeFn;
   budget: ContextManagerDeps;
+  sessionId?: string;                         // 写入 session.json 的归属标记；缺省 "unknown"
   thresholds?: Partial<CompactThresholds>;
   events?: ContextEmitter;
   preserveRecentMessages?: number;
@@ -595,9 +644,12 @@ export interface ContextSessionOptions {
   protectedTools?: readonly string[];
   store?: ContextStore;                       // 注入替换实现（测试用）
   archiveDir?: string;                        // archiveFile 的解析基准
+  lock?: boolean;                             // 是否加目录锁；缺省在未注入 store 时为 true
+  lockOptions?: DirectoryLockOptions;
+  lockDirectory?: string;                     // 缺省与 directory 相同
 }
 
-export function defaultContextDirectory(sessionId: string): string;
+export function defaultContextDirectory(sessionId: string): string;   // 非法 id 抛 E_CONTEXT_SESSION_INVALID
 
 export class ContextSession {
   readonly store: ContextStore;
@@ -605,12 +657,14 @@ export class ContextSession {
   readonly manager: ContextManager;
   readonly flow: CompactFlow;
   readonly searchProvider: SearchProvider;
-  load(): Promise<LoadContextResult>;
+  load(): Promise<LoadContextResult>;          // 先加锁，再校验归属标记，再校验 checkpoint
   toolContext(workspaceRoot: string, extra?: Omit<ToolContext, "workspaceRoot" | "searchContext">): ToolContext;
-  compact(origin?: CompactOrigin): Promise<CompactResult>;
+  compact(origin?: CompactOrigin): Promise<CompactResult>;   // 提交后补一条估算用量的 token_update
   project(options?: ProjectOptions): ContextProjection;
+  recordUsage(usage: Omit<TokenUpdateContent, "source"> & { source?: "usage" | "estimate" }): LogEntry<"token_update">;
   flush(): Promise<void>;
   writeMeta(): Promise<void>;
+  close(): Promise<void>;                      // 先 flush 再放锁
   report(): ContextReport;
 }
 
@@ -696,10 +750,13 @@ export function truncateLargeToolOutputs(
 | E_CONTEXT_PROJECTION_INVALID | projection | 工具协议缺失/非法 | 中止请求，记录 error |
 | E_CONTEXT_CHECKPOINT_MISMATCH | storage/load | checkpoint 与 marker/summary/archive 不一致且**无法修复**（修复只追求丢弃坏 checkpoint） | 丢弃 checkpoint 并从日志重建；仅在日志自相矛盾时抛出 |
 | E_COMPACT_CONTINUATION_INVALID | compact/flow | continuation 不合法 | 重试压缩 |
-| E_COMPACT_NO_REDUCTION | compact/flow | 无摘要产出 | 跳过并告警 |
+| E_COMPACT_NO_REDUCTION | compact/flow | 完全没有可提交的摘要（整批无产出，或摘要短于 `minSummaryChars` / 长于 `maxSummaryChars`） | 跳过并告警；部分批次缺摘要时按前缀折叠而不是报错 |
 | E_COMPACT_UNKNOWN | compact/flow | 摘要阶段抛出非 `ToolsResult` 的异常 | 包成失败结果，本次不提交 |
 | E_COMPACT_WORKSPACE_LOW | compact/flow | 剩余预算 <40% | 调整范围/重试 |
 | E_COMPACT_ARCHIVE_REQUIRED | compact/flow | archive 写失败 | 中止提交（零副作用） |
+| E_CONTEXT_SESSION_INVALID | session | `sessionId` 不匹配 `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`（会穿出 sessions 目录） | 修调用方 |
+| E_CONTEXT_SESSION_MISMATCH | session | 目录已属于另一个 session（`session.json` 不符） | 换目录；不做合并猜测 |
+| E_CONTEXT_LOCK_HELD | lock | 目录被另一个进程持有且未过期（同 host 死 pid 会立即接管） | 等待或确认旧进程已退出 |
 | SEARCH_CONTEXT_UNAVAILABLE | search_context 工具 | `ToolContext.searchContext` 未注入 | session 启动时注入 provider |
 | SEARCH_CONTEXT_FAILED | search_context 工具 | provider 抛错或归档不可读 | 告警并继续；不影响主流程 |
 
@@ -709,11 +766,13 @@ export function truncateLargeToolOutputs(
 
 | 场景 | 规则 |
 | --- | --- |
-| 日志写入 | 单 session 单写者；所有 append/flush 串行化 |
+| 日志写入 | 单 session 单写者；批次顺序由 `log.writer`（`SerialRunner`）串行，同一文件的字节顺序由 `store.queue` 串行 |
+| 提交点 | checkpoint 经 `log.commitCheckpoint()` 走同一条写链：先 `drain()` 再取号写入，并发 flush 不会跨过它 |
 | 投影 | 只读 `entries` 快照；投影期间不得 commit 压缩（由 session 队列保证） |
-| 压缩 | CompactFlow 内部 running 标志；重入返回 `skipped` |
+| 压缩 | CompactFlow 内部 running 标志；重入返回 `skipped`；分批摘要时只折叠已拿到合格摘要的前缀 |
 | 事件 | 只在内存状态提交后发出；监听器同步调用，异常隔离 |
 | 存储 | `append` 串行；archive 先于 `log.flush()`；checkpoint 最后追加 |
+| 跨进程 | `DirectoryLock` 保证同一目录只有一个进程装载；`session.json` 保证归属唯一 |
 | 恢复 | 加载期间不发出事件；加载完成后由 session 发 `log_changed` |
 
 ## 16. Phase 1 实现顺序

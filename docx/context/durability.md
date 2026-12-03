@@ -36,15 +36,18 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 
 ### 1.2 本案的落地（已实现）
 
-改动集中在 `src/context/storage/jsonl.ts`，对外接口只加了一个读方法：
+写入机制已按职责拆成三个文件：`fsretry.ts`（退避重试）、`atomic.ts`（temp+fsync+rename）、`jsonl.ts`（日志/归档/meta/归属标记的具体布局）。
 
 | bili | SwarmFlow | 位置 |
 | --- | --- | --- |
-| `atomicWriteDurable` | `writeAtomicDurable(filePath, payload)`：`.tmp-<base>-<pid>-<tick>-<attempt>` → mkdir → write → `handle.sync()` → close → rename；失败 `rm` 临时文件后按瞬态退避 | `src/context/storage/jsonl.ts:80` |
-| 追加写 | `appendDurable(filePath, payload)`：`openAppend`（`r+`，缺失时 `w+`）→ `repairedOffset()` 截掉崩溃残行得到起点 → 定长 `writeAt` → `sync()` → close；失败先 `truncate` 回起点再退避重试 | `src/context/storage/jsonl.ts:106` |
-| 写队列不中毒 | `private readonly queue = new SerialRunner()`：`enqueue` 只是 `queue.run(task)`，排队/串行/在飞三件事由原语表达，调用方仍拿到真实 reject | `src/context/storage/jsonl.ts:195`、`src/context/storage/serial.ts:6` |
-| 一次性读完并重放 | `readSnapshot(): Promise<ContextSnapshot>` 返回 `{ entries, lastSeq, checkpoints, warnings }`；`readAll` 委托它；checkpoint 有内存缓存，写入 checkpoint 时失效 | `src/context/storage/jsonl.ts:283`、`:338` |
-| 归档只读回放 | `readArchive(checkpointId)`：ENOENT→`null`（让加载期按坏 checkpoint 处理） | `src/context/storage/jsonl.ts:377` |
+| `atomicWriteDurable` | `writeAtomicDurable(filePath, payload)`：`.tmp-<base>-<pid>-<tick>-<attempt>` → mkdir → write → `handle.sync()` → close → rename；失败 `rm` 临时文件后按瞬态退避 | `src/context/storage/atomic.ts:13` |
+| 追加写 | `appendDurable(filePath, payload)`：`openAppend`（`r+`，缺失时 `w+`）→ `repairedOffset()` 截掉崩溃残行得到起点 → 定长 `writeAt` → `sync()` → close；失败先 `truncate` 回起点再退避重试 | `src/context/storage/jsonl.ts:52` |
+| 写队列不中毒 | `private readonly queue = new SerialRunner()`：`enqueue` 只是 `queue.run(task)`，排队/串行/在飞三件事由原语表达，调用方仍拿到真实 reject | `src/context/storage/jsonl.ts:157`、`src/context/storage/serial.ts:6` |
+| 一次性读完并重放 | `readSnapshot(): Promise<ContextSnapshot>` 返回 `{ entries, lastSeq, checkpoints, warnings }`；`readAll` 委托它；checkpoint 有内存缓存，写入 checkpoint 时失效 | `src/context/storage/jsonl.ts:235`、`:289` |
+| 归档只读回放 | `readArchive(checkpointId)`：ENOENT→`null`（让加载期按坏 checkpoint 处理） | `src/context/storage/jsonl.ts:328` |
+| 流式读取 | `readRecords()` 是 `AsyncGenerator<JsonlRecord>`：边读边解析、峰值只与单行相关，`finally` 里关 reader/stream；中间坏行报 `corrupt JSONL at line N`，只有末行允许截断 | `src/context/storage/jsonl.ts:157` 起 |
+| 归属标记 | `readSession()`/`writeSession()` 走 `session.json`：缺失返回 `null`、内容非法判 `E_CONTEXT_LOG_CORRUPT`，写入复用 `writeAtomicDurable` | `src/context/storage/jsonl.ts:383`、`:413` |
+| 目录锁 | `DirectoryLock.acquire(dir)`：`mkdir(.lock)` 原子获取 + `owner.json` + 心跳 `utimes` + 僵尸接管 | `src/context/storage/lock.ts:58` |
 
 差异化取舍：
 
@@ -86,6 +89,7 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 | 批次顺序（哪一批先写） | `src/context/log.ts` 的 `writer: SerialRunner` | `flush()` 任务串行；同一 tick 的第二个 flush 排在第一个之后 |
 | 同一文件的字节顺序 | `src/context/storage/jsonl.ts` 的 `queue: SerialRunner` | `append` / `writeArchive` / `writeMeta` 共用同一实例，实例不可分裂；跨文件（log/archive/meta）的先后不是不变量——任一侧先落盘，加载期都能恢复 |
 | 追加的原子性（写一半怎么办） | `appendDurable` 的 capture → write+sync → 失败 `truncate` | 回滚点由本次尝试自己记录，重试不得继承上一次的起点 |
+| 提交点（checkpoint）不绕过写链 | `src/context/log.ts` 的 `commitCheckpoint()` | 在 `writer.run` 内先 `drain()` 再取号写 checkpoint：并发 flush 不会把旧记录写到提交点之后（`docs` 侧 I-5） |
 
 `SerialRunner`（`src/context/storage/serial.ts`）是这两处顺序实现的唯一来源：`run(task)` 排队执行，
 `busy` 表达「有任务未结束」（在返回给调用方的 promise 上递减，与 `await` 返回严格同步），
@@ -103,7 +107,12 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 
 ### 2.2 本案的落地
 
-本项目是**单进程、单会话、单写者**，因此共享轴只需要守住「谁定义可折叠/可投影/可检索」与「子会话怎么复用」两件事：
+本项目是**单进程单写者**，跨进程排他靠目录锁，会话归属靠 `session.json`。共享轴要守住「谁定义可折叠/可投影/可检索」「哪个进程能装载这个目录」「子会话怎么复用」三件事：
+
+- **进程内**：`SerialRunner` 保证同一份日志的写入串行（批次顺序 + 字节顺序，见 §1.4）。
+- **跨进程**：`DirectoryLock` 用 `mkdir(.lock)` 原子获取，`owner.json` 记 pid/host/sessionId，心跳 `utimes` 续租；同 host 的死 pid 立即接管，其余等 `staleMs`。装载失败抛 `E_CONTEXT_LOCK_HELD`（含持有者 pid/host/since），不会静默双写。
+- **归属**：`session.json` 写一次 `{version,sessionId,createdAt}`；目录已属于别的 session 时抛 `E_CONTEXT_SESSION_MISMATCH`，不做「覆盖/合并」的猜测。
+- **释放顺序**：`close()` 先 `flush()` 再放锁——先放锁会让别的进程在本次记录还没落盘时读到旧日志。
 
 | 问题 | 本案答案 | 位置 |
 | --- | --- | --- |
@@ -112,6 +121,7 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 | 哪些条目可检索 | `buildSearchDocuments(entries, checkpoints, archiveDir?)`：summary 只收活跃的，entry 收全部有正文的（含归档） | `src/context/search.ts:162` |
 | 检索入口 | `createContextSearchProvider({ log, store, archiveDir })`，每次 search 重新组装（压缩提交后无需重建索引） | `src/context/search.ts:214` |
 | 子会话复用 | 只传 `(log, store)` 引用，不复制条目；归档路径由 `archiveDir` 拼出 | `src/context/session.ts` |
+| 谁能装载目录 | `DirectoryLock`（跨进程）+ `session.json`（归属）：缺省在未注入 store 时自动加锁 | `src/context/storage/lock.ts:58`、`src/context/session.ts` |
 
 与 bili 的对应关系：
 
@@ -189,6 +199,8 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 - 写入：`tests/context/storage.test.ts` 覆盖「耐久追加无 `.tmp-*` 残留」「一次 append 失败后同一实例仍可继续写」「`readSnapshot().lastSeq` 来自记录而非条目数」「checkpoint 缓存失效」「`writeArchive` 失败抛 `E_COMPACT_ARCHIVE_REQUIRED` 且无残留」「并发 append 保持调用顺序」「崩溃残行在下次追加前被截掉后仍可重放」。
 - 写入顺序（I-16）：`tests/context/log.test.ts` 覆盖「同一 tick 的两次 flush 不重叠」「写失败时后一批不越过回填批」「并发 flush 与失败重试后落盘 seq 严格递增且无重复」「flush 在飞时 `replace` 拒绝执行」；`tests/context/storage.test.ts` 覆盖「并发 append 保持调用顺序」。
 - 共享：`tests/context/pipeline.test.ts` 覆盖「已归档条目不投影」与 `selectFoldableEntries` 的三组参数；`tests/context/search.test.ts` 覆盖活跃摘要过滤与 `archiveFile` 解析。
+- 会话隔离与排他（I-17/I-18）：`tests/context/session.test.ts` 覆盖「sessionId 不能穿出 sessions 目录」「首次装载写标记、异会话打开同一目录失败」；`tests/context/lock.test.ts` 覆盖「二次获取超时 `E_CONTEXT_LOCK_HELD`、释放后可再获取」「无 `owner.json` 时按 mtime 判定僵尸」「同机死 pid 立即接管」「释放后锁目录为空」「未 close 的会话挡住第二个会话，close 后可装载」。
+- 分批摘要：`tests/context/compact-batch.test.ts` 覆盖「超上限按批调用且 `rangeOffset` 递增」「只折叠已摘要前缀、尾部 range 不被归档」「`maxPhaseRounds` 限制调用次数」「`compact_commit` 带 `postTokens`」；评测集 `partial-summaries-fold-prefix` 断言折叠前缀 40 条、摘要 1 条、尾部保留。
 - 切点安全（I-15）：`tests/context/pipeline.test.ts` 的「fold candidates」组覆盖「切点落在 turn 中间整组退回」「反向切分也整组退回」「整组都在候选侧仍照常折叠」「并行调用按 callId 跨距离配对」；同文件的「projection protocol」组覆盖「严格模式下孤立 tool_result 抛 `E_CONTEXT_PROJECTION_INVALID`」。评测集 `evaluation/context/compact-cases.jsonl` 的 `protected-tool-entries-survive` 与 `preserve-recent-tokens` 两例同步改成原子性后的真实覆盖数。
 - 内存：`tests/context/log.test.ts` 覆盖「appendMany 失败零副作用」「**flush 失败后失败的记录不丢、下次一并落盘**」「patchFlags 不改旧快照」；`tests/context/compact.test.ts` 覆盖「换 turn 后自动压缩重新可用」。
 - 加载与修复：`tests/context/session.test.ts` 覆盖「完整装载」「归档缺失丢弃并让回原文」「compact_context 缺失丢弃」「修复只追加、重载幂等」「同一 checkpointId 重复时抛 `E_CONTEXT_CHECKPOINT_MISMATCH`」「多次压缩后 report 报最后一次提交」「writeMeta 落盘且缺失不影响装载」。
