@@ -6,7 +6,7 @@ import { RefAllocator } from "./entry/refs.js";
 import type { LogEntry, NewLogEntry } from "./entry/types.js";
 import { SerialRunner } from "./storage/serial.js";
 import type { ContextStore } from "./storage/store.js";
-import type { EntryFlags, JsonlRecord } from "./storage/types.js";
+import type { CheckpointRecord, EntryFlags, JsonlRecord } from "./storage/types.js";
 
 export interface ContextLogOptions {
   shouldPersist?: (entry: LogEntry) => boolean;
@@ -24,7 +24,9 @@ export interface ContextLog {
   append(entry: NewLogEntry): LogEntry;
   appendMany(entries: readonly NewLogEntry[]): readonly LogEntry[];
   patchFlags(ids: readonly string[], flags: EntryFlags): void;
-  allocateSeq(): number;
+  // 提交点由日志自己写：checkpoint 必须排在已排队记录之后，并与它们共用同一条
+  // 写链（见 data-model I-5）。
+  commitCheckpoint(checkpoint: CheckpointRecord): Promise<number>;
   replace(source: ContextReplaceSource): void;
   rewind(fromEntryId: string): void;
   get(id: string): LogEntry | undefined;
@@ -136,8 +138,16 @@ export class JsonlContextLog implements ContextLog {
     this.bump();
   }
 
-  allocateSeq(): number {
-    return this.nextSeq();
+  // 提交点与普通批次共用一条写链：先 drain 保证之前的记录都已落盘，再自己分配
+  // seq 并写入文件。若让调用方在 flush 之后单独 store.append，并发的 flush 可能
+  // 把更早的记录写到 checkpoint 之后，装载时就会看到「提交点之后还有未覆盖的旧记录」。
+  commitCheckpoint(checkpoint: CheckpointRecord): Promise<number> {
+    return this.writer.run(async () => {
+      await this.drain();
+      const seq = this.nextSeq();
+      await this.store.append([{ v: 1, seq, op: "checkpoint", checkpoint }]);
+      return seq;
+    });
   }
 
   replace(source: ContextReplaceSource): void {
@@ -154,6 +164,16 @@ export class JsonlContextLog implements ContextLog {
     }
 
     const entries = source.entries;
+    // 条目 id 唯一是日志的基石（I-1）：重复 id 会让 idIndex 只剩后者，
+    // 先出现的条目从此既不可寻址也不可投影——宁可拒绝装载，也不静默丢条目。
+    const seen = new Set<string>();
+    for (const entry of entries) {
+      if (seen.has(entry.id)) {
+        throw contextError("E_CONTEXT_LOG_CORRUPT", `ContextLog.replace received duplicate entry id ${entry.id}`);
+      }
+      seen.add(entry.id);
+    }
+
     this.entriesList = [...entries];
     // seq 是记录层的序号，含 patch/truncate/checkpoint；不能用条目数量代替，
     // 否则重启后新记录会与旧文件里的 seq 重复。

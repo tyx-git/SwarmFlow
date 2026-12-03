@@ -2,7 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { createAssistantText, createTurnStart, createUserMessage } from "../../src/context/entry/factories.js";
 import { JsonlContextLog } from "../../src/context/log.js";
+import type { CheckpointRecord } from "../../src/context/storage/types.js";
 import { FailOnceMemoryStore, GatedMemoryStore, MemoryStore } from "./helpers.js";
+
+const checkpoint: CheckpointRecord = {
+  checkpointId: "cp-001",
+  archiveFile: "cp-001.jsonl",
+  archiveIndexFile: "cp-001.meta.json",
+  compactIndex: 1,
+  scenario: "auto",
+  markerId: "cm-001",
+  contextId: "§ab12§",
+};
 
 function createLog(store = new MemoryStore()): { store: MemoryStore; log: JsonlContextLog } {
   return { store, log: new JsonlContextLog(store) };
@@ -278,5 +289,42 @@ describe("JsonlContextLog", () => {
     expect(snapshot.archived).toBeUndefined();
     expect(log.get("user-001")).not.toBe(snapshot);
     expect(log.get("user-001")?.archived).toBe(true);
+  });
+
+  it("commitCheckpoint 排在已排队 flush 之后且自成一批", async () => {
+    const store = new GatedMemoryStore();
+    const log = new JsonlContextLog(store);
+    log.append(createUserMessage("user-001", 1, "a"));
+
+    const flushing = log.flush();
+    const committing = log.commitCheckpoint(checkpoint);
+    expect(store.batches).toEqual([]);
+
+    store.open();
+    await Promise.all([flushing, committing]);
+
+    // 提交点必须晚于它要提交的那批记录，且不能与它们混在同一批里。
+    expect(store.batches).toEqual([["user-001"], ["checkpoint"]]);
+  });
+
+  it("并发 flush 与 commitCheckpoint 后文件里的 seq 严格递增", async () => {
+    const store = new MemoryStore();
+    const log = new JsonlContextLog(store);
+    log.append(createUserMessage("user-001", 1, "a"));
+
+    await Promise.all([log.flush(), log.commitCheckpoint(checkpoint), log.flush()]);
+
+    const seqs = store.records.map((record) => record.seq);
+    expect(seqs).toEqual([...seqs].sort((left, right) => left - right));
+    expect(new Set(seqs).size).toBe(seqs.length);
+    expect(store.records.at(-1)?.op).toBe("checkpoint");
+  });
+
+  it("replace 拒绝重复的条目 id，不静默丢掉先出现的条目", async () => {
+    const log = new JsonlContextLog(new MemoryStore());
+    const user = createUserMessage("user-001", 1, "a");
+
+    expect(() => log.replace({ entries: [user, { ...user }] })).toThrow(/duplicate entry id user-001/i);
+    expect(log.entries).toEqual([]);
   });
 });

@@ -329,21 +329,15 @@ export class CompactFlow {
     );
 
     try {
-      await this.deps.log.flush();
-      await this.deps.store.append([{
-        v: 1,
-        seq: this.deps.log.allocateSeq(),
-        op: "checkpoint",
-        checkpoint: {
-          checkpointId,
-          archiveFile: `${checkpointId}.jsonl`,
-          archiveIndexFile: `${checkpointId}.meta.json`,
-          compactIndex,
-          scenario: origin,
-          markerId,
-          contextId,
-        },
-      }]);
+      await this.deps.log.commitCheckpoint({
+        checkpointId,
+        archiveFile: `${checkpointId}.jsonl`,
+        archiveIndexFile: `${checkpointId}.meta.json`,
+        compactIndex,
+        scenario: origin,
+        markerId,
+        contextId,
+      });
     } catch (error) {
       return this.fail(origin, toToolsFailure(error));
     }

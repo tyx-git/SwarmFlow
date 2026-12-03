@@ -13,6 +13,12 @@ export class SerialRunner {
     return this.inFlight > 0;
   }
 
+  // 等到此刻队列里没有任务。用吞错的影子链而不是 inFlight：影子链只会晚于或等于
+  // 在飞任务结束，且不会因为某次失败而 reject。
+  idle(): Promise<void> {
+    return this.chain;
+  }
+
   run<T>(task: () => Promise<T>): Promise<T> {
     this.inFlight += 1;
     const run = this.chain.then(() => task());
