@@ -5,6 +5,7 @@ export * from "./entry/ids.js";
 export * from "./entry/refs.js";
 export * from "./entry/factories.js";
 export * from "./storage/types.js";
+export * from "./storage/serial.js";
 export * from "./storage/store.js";
 export * from "./storage/jsonl.js";
 export * from "./log.js";

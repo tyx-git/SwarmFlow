@@ -92,3 +92,47 @@ export class MemoryStore implements ContextStore {
     return entries;
   }
 }
+
+// 一批记录的可读标识：upsert 取 entry id，其它 op 取 op 名。
+function batchIds(records: readonly JsonlRecord[]): string[] {
+  return records.map((record) => (record.op === "upsert" ? record.entry.id : record.op));
+}
+
+// 把写卡在 gate 上：用于观测「在飞写」与同一 tick 的并发 flush。
+export class GatedMemoryStore extends MemoryStore {
+  readonly batches: string[][] = [];
+  private release!: () => void;
+  private readonly gate = new Promise<void>((resolve) => {
+    this.release = resolve;
+  });
+
+  override async append(records: readonly JsonlRecord[]): Promise<void> {
+    await this.gate;
+    this.batches.push(batchIds(records));
+    await super.append(records);
+  }
+
+  open(): void {
+    this.release();
+  }
+}
+
+// 前 failures 次写失败、之后成功：用于观测回填批次与「失败不毒化后续」。
+export class FailOnceMemoryStore extends MemoryStore {
+  readonly batches: string[][] = [];
+  private failures: number;
+
+  constructor(failures = 1) {
+    super();
+    this.failures = failures;
+  }
+
+  override async append(records: readonly JsonlRecord[]): Promise<void> {
+    if (this.failures > 0) {
+      this.failures -= 1;
+      throw new Error("disk full");
+    }
+    this.batches.push(batchIds(records));
+    await super.append(records);
+  }
+}

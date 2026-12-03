@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createAssistantText, createTurnStart, createUserMessage } from "../../src/context/entry/factories.js";
 import { JsonlContextLog } from "../../src/context/log.js";
-import type { JsonlRecord } from "../../src/context/storage/types.js";
-import { MemoryStore } from "./helpers.js";
+import { FailOnceMemoryStore, GatedMemoryStore, MemoryStore } from "./helpers.js";
 
 function createLog(store = new MemoryStore()): { store: MemoryStore; log: JsonlContextLog } {
   return { store, log: new JsonlContextLog(store) };
@@ -109,25 +108,7 @@ describe("JsonlContextLog", () => {
   });
 
   it("同一 tick 的两次 flush 不重叠：第二次等第一次的写落定", async () => {
-    class GatedStore extends MemoryStore {
-      readonly batches: string[][] = [];
-      private release!: () => void;
-      private readonly gate = new Promise<void>((resolve) => {
-        this.release = resolve;
-      });
-
-      override async append(records: readonly JsonlRecord[]): Promise<void> {
-        await this.gate;
-        this.batches.push(records.map((record) => (record.op === "upsert" ? record.entry.id : record.op)));
-        await super.append(records);
-      }
-
-      open(): void {
-        this.release();
-      }
-    }
-
-    const store = new GatedStore();
+    const store = new GatedMemoryStore();
     const log = new JsonlContextLog(store);
     log.append(createUserMessage("user-001", 1, "a"));
     const first = log.flush();
@@ -150,21 +131,7 @@ describe("JsonlContextLog", () => {
   });
 
   it("同一 tick 的两次 flush 遇写失败时，后一批不会越过回填的批次", async () => {
-    class FailOnceStore extends MemoryStore {
-      readonly batches: string[][] = [];
-      private failures = 1;
-
-      override async append(records: readonly JsonlRecord[]): Promise<void> {
-        if (this.failures > 0) {
-          this.failures -= 1;
-          throw new Error("disk full");
-        }
-        this.batches.push(records.map((record) => (record.op === "upsert" ? record.entry.id : record.op)));
-        await super.append(records);
-      }
-    }
-
-    const store = new FailOnceStore();
+    const store = new FailOnceMemoryStore();
     const log = new JsonlContextLog(store);
     log.append(createUserMessage("user-001", 1, "a"));
     const first = log.flush();
@@ -181,24 +148,31 @@ describe("JsonlContextLog", () => {
     ]);
   });
 
+  it("并发 flush 与失败重试后，落盘 seq 仍严格递增且无重复", async () => {
+    const store = new FailOnceMemoryStore(1);
+    const log = new JsonlContextLog(store);
+    log.append(createUserMessage("user-001", 1, "a"));
+    log.append(createUserMessage("user-002", 2, "b"));
+
+    // 同一 tick 连发 5 次：第一次写失败后，其余调用必须接着把回填批写完。
+    const settled = Promise.allSettled([log.flush(), log.flush(), log.flush(), log.flush(), log.flush()]);
+    log.append(createUserMessage("user-003", 3, "c"));
+    await settled;
+    await log.flush();
+
+    expect(store.records.map((record) => (record.op === "upsert" ? record.entry.id : record.op))).toEqual([
+      "user-001",
+      "user-002",
+      "user-003",
+    ]);
+    // 顺序即身份：文件里的 seq 只能递增，也不能出现两份同号记录（重试不得重复追加）。
+    const seqs = store.records.map((record) => record.seq);
+    expect(seqs).toEqual([...seqs].sort((left, right) => left - right));
+    expect(new Set(seqs).size).toBe(seqs.length);
+  });
+
   it("flush 在飞时 replace 拒绝执行", async () => {
-    class GatedStore extends MemoryStore {
-      private release!: () => void;
-      private readonly gate = new Promise<void>((resolve) => {
-        this.release = resolve;
-      });
-
-      override async append(records: readonly JsonlRecord[]): Promise<void> {
-        await this.gate;
-        await super.append(records);
-      }
-
-      open(): void {
-        this.release();
-      }
-    }
-
-    const store = new GatedStore();
+    const store = new GatedMemoryStore();
     const log = new JsonlContextLog(store);
     log.append(createUserMessage("user-001", 1, "a"));
     const inFlight = log.flush();
