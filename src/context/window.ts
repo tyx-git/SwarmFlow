@@ -28,7 +28,18 @@ export function findActiveWindowStart(entries: readonly LogEntry[]): number {
     const entry = entries[index];
     if (entry.type !== "compact_marker" || entry.discarded) continue;
     if (covered.has(entry.id)) continue;
-    return index + 1;
+    // marker 之后是新窗口，但 marker 之前仍可能存在未折叠的存活条目：压缩会保留最近 N 条
+    // 消息与 protectedTools 的调用，它们排在 marker 之前却必须继续参与投影，否则模型会
+    // 丢掉最近几轮（往往正是当前任务），压缩后上下文以 assistant 消息结尾。
+    let start = index + 1;
+    for (let before = index - 1; before >= 0; before -= 1) {
+      const candidate = entries[before];
+      if (candidate.type === "system_prompt") break;
+      if (candidate.discarded || candidate.apiRole === null) continue;
+      if (candidate.archived || covered.has(candidate.id)) continue;
+      start = before;
+    }
+    return start;
   }
   return 0;
 }
@@ -67,9 +78,12 @@ export function buildActiveContextView(entries: readonly LogEntry[]): ActiveCont
 
   const visible = windowEntries.filter((entry) => {
     if (entry.type === "summary") return false;
+    // compact_marker 是窗口分隔标记，不是消息内容。
+    if (entry.type === "compact_marker") return false;
     if (covered.has(entry.id)) return false;
     if (entry.discarded) return false;
-    if (entry.archived && entry.content === null) return false;
+    // 归档即「已折叠进摘要」：无论正文是否清除，都不再直接投影（data-model §7 / pipeline §2）。
+    if (entry.archived) return false;
     return true;
   });
 

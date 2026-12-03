@@ -19,16 +19,31 @@ import { createTokenEstimator } from "../../src/context/token.js";
 import { buildActiveContextView, findActiveWindowStart } from "../../src/context/window.js";
 
 describe("active window", () => {
-  it("以最后一个未被覆盖的 compact_marker 为界", () => {
+  it("以最后一个未被覆盖的 compact_marker 为界，但 marker 之前仍未折叠的条目继续投影", () => {
     const entries = [
       createUserMessage("user-001", 1, "one"),
       createCompactMarker("cm-001", 1, "auto_compact"),
       createUserMessage("user-002", 2, "two"),
     ];
-    expect(findActiveWindowStart(entries)).toBe(2);
+    // user-001 既没被 summary 覆盖也没被归档：marker 只是「压缩过」的事实记录，
+    // 不能凭它丢掉还在活动上下文里的消息（压缩会保留最近 N 条，它们排在 marker 之前）。
+    expect(findActiveWindowStart(entries)).toBe(0);
     expect(buildActiveContextView(entries).visible.map((entry) => entry.id)).toEqual([
+      "user-001",
       "user-002",
     ]);
+  });
+
+  it("marker 之前已被归档的条目不进入窗口", () => {
+    const archived = createUserMessage("user-001", 1, "one");
+    archived.archived = true;
+    const entries: LogEntry[] = [
+      archived,
+      createCompactMarker("cm-001", 1, "auto_compact"),
+      createUserMessage("user-002", 2, "two"),
+    ];
+    expect(findActiveWindowStart(entries)).toBe(2);
+    expect(buildActiveContextView(entries).visible.map((entry) => entry.id)).toEqual(["user-002"]);
   });
 
   it("marker 被 summary 覆盖时不再划窗；summary 覆盖的条目不出现在可见列表", () => {

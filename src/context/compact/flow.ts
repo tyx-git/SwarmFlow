@@ -40,6 +40,9 @@ function renderEntry(entry: LogEntry): string {
       return `[tool_call ${String(content["name"] ?? "")}] ${JSON.stringify(content["arguments"] ?? null)}`;
     case "tool_result":
       return `[tool_result ${String(content["toolName"] ?? "")}] ${String(content["content"] ?? "")}`;
+    case "summary":
+    case "compact_context":
+      return `[${entry.type}] ${String(content["text"] ?? "")}`;
     default:
       return `[${entry.type}]`;
   }
@@ -124,9 +127,19 @@ export class CompactFlow {
       return false;
     };
 
-    let candidates = view.visible.filter(
-      (entry) => entry.apiRole !== null && entry.type !== "system_prompt" && entry.type !== "compact_context",
-    );
+    // 上一轮的 summary 必须作为下一轮的输入：新 checkpoint 会把窗口起点推到新的
+    // compact_marker 之后，旧的 summary 一旦不被重新摘要，就会被静默挤出活动上下文。
+    const activeSummaryIds = new Set(view.summaries.map((summary) => summary.id));
+    const visibleIds = new Set(view.visible.map((entry) => entry.id));
+    let candidates = entries
+      .slice(view.startIndex)
+      .filter(
+        (entry) =>
+          entry.apiRole !== null &&
+          entry.type !== "system_prompt" &&
+          entry.type !== "compact_context" &&
+          (entry.type === "summary" ? activeSummaryIds.has(entry.id) : visibleIds.has(entry.id)),
+      );
     candidates = candidates.filter((entry) => !isProtected(entry));
 
     const preserveMessages = this.deps.preserveRecentMessages ?? DEFAULT_PRESERVE_RECENT_MESSAGES;

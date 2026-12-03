@@ -45,19 +45,33 @@ function countOccurrences(haystack: string, needle: string): number {
   return count;
 }
 
+// 查询里的标点通常是句读，不是要匹配的内容：模型常把整个问句塞进来（「缓存断点？」）。
+// 但标点夹在词中时是内容（「1.5 秒」里的小数点），所以只削掉词首尾的标点。
+const EDGE_PUNCT_RE = /^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu;
+
 function tokenize(query: string): string[] {
-  return query.split(/\s+/).filter((token) => token.length > 0);
+  const tokens: string[] = [];
+  for (const token of query.toLowerCase().split(/\s+/)) {
+    const cleaned = token.replaceAll(EDGE_PUNCT_RE, "");
+    if (cleaned.length > 0) tokens.push(cleaned);
+  }
+  return tokens;
+}
+
+function normalizeQuery(query: string): { phrase: string; tokens: string[] } {
+  const tokens = tokenize(query.trim());
+  return { phrase: tokens.join(" "), tokens };
 }
 
 function scoreDocument(
   document: SearchDocument,
-  normalizedQuery: string,
+  phrase: string,
   tokens: readonly string[],
 ): number {
   const haystack = document.text.toLowerCase();
   if (haystack.length === 0) return 0;
 
-  let score = countOccurrences(haystack, normalizedQuery) * PHRASE_WEIGHT;
+  let score = countOccurrences(haystack, phrase) * PHRASE_WEIGHT;
   for (const token of tokens) {
     score += countOccurrences(haystack, token) * TOKEN_WEIGHT;
   }
@@ -73,13 +87,12 @@ export function rankSearchDocuments(
   query: string,
   limit: number,
 ): SearchHit[] {
-  const normalizedQuery = query.trim().toLowerCase();
-  if (normalizedQuery.length === 0) return [];
+  const { phrase, tokens } = normalizeQuery(query);
+  if (tokens.length === 0) return [];
 
-  const tokens = tokenize(normalizedQuery);
   const hits: SearchHit[] = [];
   for (const document of documents) {
-    const score = scoreDocument(document, normalizedQuery, tokens);
+    const score = scoreDocument(document, phrase, tokens);
     if (score > 0) hits.push({ document, score });
   }
 
@@ -108,7 +121,7 @@ export function buildExcerpt(
   if (collapsed.length <= maxChars) return collapsed;
 
   const window = Math.max(20, Math.min(EXCERPT_WINDOW, Math.floor(maxChars / 2)));
-  const needle = query.trim().toLowerCase();
+  const needle = normalizeQuery(query).phrase;
   const lower = collapsed.toLowerCase();
 
   let start = 0;
