@@ -108,6 +108,110 @@ describe("JsonlContextLog", () => {
     ]);
   });
 
+  it("同一 tick 的两次 flush 不重叠：第二次等第一次的写落定", async () => {
+    class GatedStore extends MemoryStore {
+      readonly batches: string[][] = [];
+      private release!: () => void;
+      private readonly gate = new Promise<void>((resolve) => {
+        this.release = resolve;
+      });
+
+      override async append(records: readonly JsonlRecord[]): Promise<void> {
+        await this.gate;
+        this.batches.push(records.map((record) => (record.op === "upsert" ? record.entry.id : record.op)));
+        await super.append(records);
+      }
+
+      open(): void {
+        this.release();
+      }
+    }
+
+    const store = new GatedStore();
+    const log = new JsonlContextLog(store);
+    log.append(createUserMessage("user-001", 1, "a"));
+    const first = log.flush();
+    log.append(createUserMessage("user-002", 2, "b"));
+    const second = log.flush();
+
+    // 第二次 flush 的调用发生在第一次还没开始写的时候：它必须排在第一次之后，
+    // 不能因为第一次的写还在飞就立刻 resolve（那等于宣称记录已落盘）。
+    let settled = false;
+    void second.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    store.open();
+    await Promise.all([first, second]);
+    expect(store.batches).toEqual([["user-001", "user-002"]]);
+  });
+
+  it("同一 tick 的两次 flush 遇写失败时，后一批不会越过回填的批次", async () => {
+    class FailOnceStore extends MemoryStore {
+      readonly batches: string[][] = [];
+      private failures = 1;
+
+      override async append(records: readonly JsonlRecord[]): Promise<void> {
+        if (this.failures > 0) {
+          this.failures -= 1;
+          throw new Error("disk full");
+        }
+        this.batches.push(records.map((record) => (record.op === "upsert" ? record.entry.id : record.op)));
+        await super.append(records);
+      }
+    }
+
+    const store = new FailOnceStore();
+    const log = new JsonlContextLog(store);
+    log.append(createUserMessage("user-001", 1, "a"));
+    const first = log.flush();
+    log.append(createUserMessage("user-002", 2, "b"));
+    const second = log.flush();
+
+    await expect(first).rejects.toThrow(/disk full/);
+    await second;
+    // 回填的批次必须整体先于后续批次：文件里的 seq 只能单调递增。
+    expect(store.batches).toEqual([["user-001", "user-002"]]);
+    expect(store.records.map((record) => (record.op === "upsert" ? record.entry.id : record.op))).toEqual([
+      "user-001",
+      "user-002",
+    ]);
+  });
+
+  it("flush 在飞时 replace 拒绝执行", async () => {
+    class GatedStore extends MemoryStore {
+      private release!: () => void;
+      private readonly gate = new Promise<void>((resolve) => {
+        this.release = resolve;
+      });
+
+      override async append(records: readonly JsonlRecord[]): Promise<void> {
+        await this.gate;
+        await super.append(records);
+      }
+
+      open(): void {
+        this.release();
+      }
+    }
+
+    const store = new GatedStore();
+    const log = new JsonlContextLog(store);
+    log.append(createUserMessage("user-001", 1, "a"));
+    const inFlight = log.flush();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // 记录已经从 pending 里取走、正在写盘：此时整体替换会丢掉在飞记录并让 seq 重复。
+    expect(() => log.replace({ entries: [] })).toThrow(/in flight/);
+
+    store.open();
+    await inFlight;
+  });
+
   it("持久化钩子抛错时内存与待写队列都不留下半截记录", async () => {
     const store = new MemoryStore();
     let calls = 0;

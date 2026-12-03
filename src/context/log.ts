@@ -43,6 +43,8 @@ export class JsonlContextLog implements ContextLog {
   private listeners = new Set<() => void>();
   private pending: JsonlRecord[] = [];
   private flushChain: Promise<void> = Promise.resolve();
+  // 有 drain 正在进行（pending 可能已空、记录在 store 里还没落盘）。
+  private writing = false;
   private notifying = false;
   private idIndex = new Map<string, number>();
   private seq = 0;
@@ -142,10 +144,12 @@ export class JsonlContextLog implements ContextLog {
     if (this.notifying) {
       throw contextError("E_CONTEXT_LOG_CORRUPT", "ContextLog cannot be modified while notifying listeners");
     }
-    if (this.pending.length > 0) {
+    if (this.pending.length > 0 || this.writing) {
       throw contextError(
         "E_CONTEXT_LOG_CORRUPT",
-        "ContextLog.replace would drop unflushed records; flush before replacing",
+        this.writing
+          ? "ContextLog.replace cannot run while a flush is in flight; await flush before replacing"
+          : "ContextLog.replace would drop unflushed records; flush before replacing",
       );
     }
 
@@ -191,32 +195,36 @@ export class JsonlContextLog implements ContextLog {
   }
 
   async flush(): Promise<void> {
-    // 先等在飞的写落定，再取本轮的记录；否则会与上一轮的 append 交错。
-    try {
-      await this.flushChain;
-    } catch {
-      // 上一轮的失败已回填到 pending，这里继续重试。
-    }
-
-    const records = this.pending;
-    if (records.length === 0) return;
-    this.pending = [];
-
-    // 调用方拿到真实结果；链本身挂吞错的影子 promise，一次失败不会让后续
-    // flush 全部连带失败。
-    const run = this.store.append(records);
-    this.flushChain = run.then(
+    // 每个 flush 都排到上一个 flush 的任务之后：屏障必须在「取 pending」之前生效，
+    // 否则同一 tick 里的第二个 flush 读到的是旧链，两个 drain 会叠在一起——
+    // 一旦前一批写失败回填，后一批已经落盘，文件里的 seq 顺序就倒了。
+    const task = this.flushChain.then(() => this.drain());
+    // 链本身挂吞错的影子 promise：一次失败不让后续 flush 连带失败，调用方拿到的仍是真实结果。
+    this.flushChain = task.then(
       () => {},
       () => {},
     );
+    return task;
+  }
 
+  private async drain(): Promise<void> {
+    this.writing = true;
     try {
-      await run;
-    } catch (error) {
-      // 写失败时把记录放回队首，否则这批记录永久丢失（内存与磁盘同时没有）。
-      // 放回而不是丢弃：seq 已分配，重复写入自身幂等（upsert 按 id 覆盖）。
-      this.pending = [...records, ...this.pending];
-      throw error;
+      while (this.pending.length > 0) {
+        const records = this.pending;
+        this.pending = [];
+        try {
+          await this.store.append(records);
+        } catch (error) {
+          // 写失败时把记录放回队首，否则这批记录永久丢失（内存与磁盘同时没有）。
+          // 放回而不是丢弃：seq 已分配，重复写入自身幂等（upsert 按 id 覆盖）。
+          // 回填发生在串行任务内部，因此不会有别的批次抢在它前面落盘。
+          this.pending = [...records, ...this.pending];
+          throw error;
+        }
+      }
+    } finally {
+      this.writing = false;
     }
   }
 

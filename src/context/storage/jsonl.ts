@@ -88,20 +88,34 @@ async function writeAtomicDurable(filePath: string, payload: string): Promise<vo
 async function appendDurable(filePath: string, payload: string): Promise<void> {
   let lastError: unknown;
   for (let attempt = 0; attempt < WRITE_RETRY_ATTEMPTS; attempt += 1) {
+    let handle: Awaited<ReturnType<typeof open>> | undefined;
+    // 本次追加的起点：失败时截回这里，否则残片会留在文件中间。
+    let offset = -1;
     try {
       await mkdir(dirname(filePath), { recursive: true });
-      const handle = await open(filePath, "a");
-      try {
-        await handle.writeFile(payload, "utf8");
-        await handle.sync();
-      } finally {
-        await handle.close();
-      }
+      handle = await open(filePath, "a");
+      offset = (await handle.stat()).size;
+      await handle.writeFile(payload, "utf8");
+      await handle.sync();
       return;
     } catch (error) {
       lastError = error;
+      // 写了一半才失败时，重试会把整批再追加一遍，那一截残片就成了文件中间的坏行，
+      // 下次读取直接判定整份日志损坏（只有末行允许截断）。写成功但 sync 失败同样要回滚：
+      // 否则重试会重复写入，重复的 checkpoint 记录会让装载报 E_CONTEXT_CHECKPOINT_MISMATCH。
+      if (handle !== undefined && offset >= 0) {
+        await handle.truncate(offset).catch(() => {
+          // 回滚失败说明这条会话已经无法保证自洽，只能把原始错误抛给调用方。
+        });
+      }
       if (!isTransientFsError(error) || attempt === WRITE_RETRY_ATTEMPTS - 1) break;
       await sleep(backoffMs(attempt));
+    } finally {
+      await handle
+        ?.close()
+        .catch(() => {
+          // close 失败不能掩盖原始错误。
+        });
     }
   }
   throw lastError ?? new Error(`append ${filePath} failed without an error`);

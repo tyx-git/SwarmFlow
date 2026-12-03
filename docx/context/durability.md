@@ -41,7 +41,7 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 | bili | SwarmFlow | 位置 |
 | --- | --- | --- |
 | `atomicWriteDurable` | `writeAtomicDurable(filePath, payload)`：`.tmp-<base>-<pid>-<tick>-<attempt>` → mkdir → write → `handle.sync()` → close → rename；失败 `rm` 临时文件后按瞬态退避 | `src/context/storage/jsonl.ts:55` |
-| 追加写 | `appendDurable(filePath, payload)`：`open(path,"a")` → write → `sync()` → close，同样退避重试 | `src/context/storage/jsonl.ts:88` |
+| 追加写 | `appendDurable(filePath, payload)`：`open(path,"a")` → 记下 `stat().size` 作为起点 → write → `sync()` → close；失败先 `truncate` 回起点再退避重试 | `src/context/storage/jsonl.ts:88` |
 | 写链不中毒 | `private enqueue<T>(task)`：`const run = this.queue.catch(()=>{}).then(task); this.queue = run.then(()=>{},()=>{}); return run;`（调用方仍拿到真实 reject） | `src/context/storage/jsonl.ts:127` |
 | 一次性读完并重放 | `readSnapshot(): Promise<ContextSnapshot>` 返回 `{ entries, lastSeq, checkpoints, warnings }`；`readAll` 委托它；checkpoint 有内存缓存，写入 checkpoint 时失效 | `src/context/storage/jsonl.ts:198`、`:250` |
 | 归档只读回放 | `readArchive(checkpointId)`：ENOENT→`null`（让加载期按坏 checkpoint 处理） | `src/context/storage/jsonl.ts:288` |
@@ -59,12 +59,19 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 
 - `appendMany` 两阶段：先 `prepare`（分配 id/msgRef、取时间戳）与 `prepareForPersistence` 全部算完，再统一 `nextSeq()` 生成记录，最后才推进内存数组。任一条变换抛错，内存与 `pending` 都不留痕（测试：`tests/context/log.test.ts`）。
 - `patchFlags` 改为**替换对象**而不是原地改写：已经取出的投影快照必须保持稳定（`pipeline.md` C-2）。
-- `replace(source)` 用 `source.lastSeq` 而不是条目数恢复 seq 域（seq 属于记录级：patch/truncate/checkpoint 也占号），并且在 `pending` 非空时拒绝替换——否则未落盘的记录会被静默丢弃。
-- `flush()` 的链同样采用 `.then(()=>{},()=>{})` 善后：一次 flush 失败不会让后续 flush 永久失败。
-- `flush()` **失败时把记录放回队首**（`this.pending = [...records, ...this.pending]`）再抛错。旧实现在写之前就清空
-  `pending`，一旦 `store.append` 失败，这批记录既不在内存队列也不在磁盘——下一轮 flush 只 await 空链，静默返回成功，
-  数据永久丢失。放回而非丢弃是安全的：seq 已分配，重复写入自身幂等（upsert 按 id 覆盖）。并发 flush 由 `flushChain`
-  串行化：第二次 flush 先 `await` 上一次的链，再取队列，因此不会写出交错批次。
+- `replace(source)` 用 `source.lastSeq` 而不是条目数恢复 seq 域（seq 属于记录级：patch/truncate/checkpoint 也占号），
+  并且在 `pending` 非空**或有写盘正在进行**时拒绝替换——后者以前漏了：记录已经从 `pending` 取走、正在
+  `store.append`，整体替换会让在飞记录重新出现在日志里，同时 seq 从旧值续号造成重复。
+- `flush()` 把 drain 排到 `flushChain` 上串行执行（`const task = this.flushChain.then(() => this.drain())`）。
+  以前是「先 `await flushChain` 再取 pending」：同一 tick 里的第二个 flush 会读到赋值前的旧链，
+  于是两个 drain 叠在一起——第一个写失败回填时，第二个已经落盘，文件里的 seq 顺序就倒了。
+- drain 内部**失败回填**（`this.pending = [...records, ...this.pending]`）而不是丢弃，然后抛出。
+  回填与「清空 pending」发生在同一个串行任务里，因此不会有别的批次抢在回填批之前落盘。
+  放回而非丢弃是安全的：seq 已分配，重复写入自身幂等（upsert 按 id 覆盖）。
+- `appendDurable` **失败先回滚到本次追加的起点**。写了一半才失败（ENOSPC/EIO）时，直接重试会把整批
+  再追加一遍，那一截残片就成了文件中间的坏行，下次读取会判定整份日志损坏（只有末行允许截断）。
+  「写成功但 `sync()` 失败」同样要回滚，否则重试产生重复记录——重复的 `checkpoint` 会让装载直接报
+  `E_CONTEXT_CHECKPOINT_MISMATCH`。
 
 ## 2. 共享轴
 
