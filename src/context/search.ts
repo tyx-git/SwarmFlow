@@ -187,13 +187,21 @@ export function buildSearchDocuments(
   const documents: SearchDocument[] = [];
   for (const entry of entries) {
     if (entry.type === "summary" && !activeSummaryIds.has(entry.id)) continue;
+    // compact_context 是每次提交都写一条的固定引言（外加续接说明），不是被折叠的内容：
+    // 进索引后每次压缩都会多出几份几乎相同的文档，靠新鲜度挤占 topK，把真正承载需求的
+    // 原始条目顶下去。折叠过的正文由 summary 与归档条目代表。
+    if (entry.type === "compact_context") continue;
     if (entry.apiRole === null) continue;
     const text = entryText(entry);
     if (text === null || text.length === 0) continue;
+    // topic 是模型给的「这段在谈什么」，只在检索里当关键词用，不进正文（正文要逐字节稳定）。
+    const topic = entry.type === "summary" ? entry.meta?.["topic"] : undefined;
+    const searchable =
+      typeof topic === "string" && topic.length > 0 ? `${topic}\n${text}` : text;
     documents.push({
       id: entry.id,
       kind: entry.type === "summary" ? "summary" : "entry",
-      text,
+      text: searchable,
       turnIndex: entry.turnIndex,
       timestamp: entry.timestamp,
       ...(entry.type === "summary" ? { blockId: entry.meta?.["checkpointId"] as string | undefined } : {}),

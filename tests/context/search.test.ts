@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createUserMessage,
+  createCompactContext,
   createCompactMarker,
   createSummary,
   createSystemPrompt,
@@ -182,6 +183,36 @@ describe("buildSearchDocuments", () => {
     ];
     const documents = buildSearchDocuments(entries);
     expect(documents.map((document) => document.id)).toEqual(["sys-001", "user-001", "sum-002", "user-002"]);
+  });
+
+  it("compact_context 不进索引：每次压缩都写的固定引言会挤占 topK", () => {
+    const entries: LogEntry[] = [
+      createSystemPrompt("sys-001", "system"),
+      createUserMessage("user-001", 1, "把命令转入后台"),
+      createCompactMarker("cm-001", 1, "auto_compact"),
+      createCompactContext("cc-001", 1, "cp-001", "[Compressed conversation section]\n把命令转入后台"),
+      createSummary("sum-001", 1, "cp-001", "压缩摘要", ["user-001"], [], 1),
+      createUserMessage("user-002", 2, "继续"),
+    ];
+    const documents = buildSearchDocuments(entries);
+    expect(documents.map((document) => document.id)).toEqual(["sys-001", "user-001", "sum-001", "user-002"]);
+  });
+
+  it("摘要的 meta.topic 前置进检索文本，但不动 summary 正文", () => {
+    const entries: LogEntry[] = [
+      createSystemPrompt("sys-001", "system"),
+      createUserMessage("user-001", 1, "把命令转入后台"),
+      createCompactMarker("cm-001", 1, "auto_compact"),
+      createSummary("sum-001", 1, "cp-001", "压缩摘要正文", ["user-001"], [], 1, "bash 超时改后台"),
+    ];
+    const documents = buildSearchDocuments(entries);
+    const summaryDocument = documents.find((document) => document.id === "sum-001");
+    expect(summaryDocument?.text).toBe("bash 超时改后台\n压缩摘要正文");
+    // 正文保持原样：同一段历史重复进请求必须产生同一份文本（C-2）。
+    const summaryEntry = entries[3] as LogEntry<"summary">;
+    expect(summaryEntry.content.text).toBe("压缩摘要正文");
+    // topic 也能被检索到。
+    expect(rankSearchDocuments(documents, "超时改后台", 5).map((hit) => hit.document.id)).toEqual(["sum-001"]);
   });
 
   it("provider 每次按当前日志重算，压缩后新增的归档立刻可检索", async () => {
