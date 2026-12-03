@@ -2,7 +2,7 @@
 ### 读取
 #### read_file
 `read_file(path, start_line?, end_line?, limit?, max_line_chars?, tail_lines?)`
-读取文本文件或有界范围（最大 50 MB；图片最大 20 MB）。每次调用最多返回 2000 行和 160,000 个字符；除非提高 `max_line_chars`，超过 5000 字符的行会被截断；正文每行带行号（如 `12| …`），首行显示文件路径（工作区内为相对路径）。范围是包含式的（`end_line: -1` 读取到文件末尾）。当不知道日志长度时，用 `tail_lines` 读取日志末尾（上限为最新的 2000 行；省略它则从第 1 行开始读；所有分页值必须 >= 1，只有 `end_line` 接受 -1）。只读取你要修改的确切区域及其直接调用方；不要清点无关文件。对于 packet 标记为 `create` 的路径，不要先读取它：`edit` 会创建它，然后再读回来。
+读取文本文件或有界范围（最大 50 MB；图片最大 20 MB）。每次调用最多返回 2000 行和 160,000 个字符；除非提高 `max_line_chars`，超过 5000 字符的行会被截断；正文每行带行号（如 `12| …`），首行显示文件路径（工作区内为相对路径）。范围是包含式的（`end_line: -1` 读取到文件末尾）。当不知道日志长度时，用 `tail_lines` 读取日志末尾（上限为最新的 2000 行；省略它则从第 1 行开始读；所有分页值必须 >= 1，只有 `end_line` 接受 -1）。只读取你要修改的确切区域及其直接调用方；不要清点无关文件。对于 packet 标记为 `create` 的路径，不要先读取它：`apply_patch` 会创建它，然后再读回来。
 
 #### find_symbol
 `find_symbol(query, path?, language?, kind?, include?, max_results?)`
@@ -39,8 +39,8 @@
 
 ### 文件编辑
 
-#### edit
-`edit()`
+#### apply_patch
+`apply_patch()`
 应用 codex 风格的文件补丁。调用此工具时**不带参数**，并将原始补丁放在同一条 assistant 消息中，位于 `*** Begin Patch` 和 `*** End Patch` 之间。不要将补丁包在 JSON 中，也不要把它放进工具参数。
 
 支持的标记：`*** Add File: path`（创建或覆盖；会创建父目录）、`*** Delete File: path`、`*** Update File: path`，可选 `*** Move to: path`、`@@` / `@@ anchor` 块分隔符、上下文行前缀一个空格、删除行前缀 `-`、新增行前缀 `+`，以及可选 `*** End of File`。仅包含 `+` 行的块会追加到文件末尾。各 hunk 按顺序应用；相同上下文取前一个 hunk 之后的第一个匹配，因此要包含足够的上下文行或一个 `@@` anchor。每个路径只能出现在一个文件级 hunk 中，`Delete File` 删除的是文件而不是目录。多个文件按顺序应用；后面的失败会保留前面的修改，结果会列出它们。`Add` 总是以换行符结束文件。编辑大于 50 MB 的现有文件或二进制文件会被拒绝。留在 Queen 分配的路径内；如果 packet 没有命名路径，只修改任务所需的内容，并报告你触碰了什么。当 packet 命名了已批准的 `plan.md` 时，你维护该文件：更新你的工作完成或使其失效的阶段行，保持已批准的目标和约束不变，并且不要动 Queen 的根任务列表。
@@ -112,7 +112,7 @@
 工具调用统一经 `src/tools/tooldispatch.ts` 分派，不再由各工具自行解析原始参数。
 
 - **流程**：查找 `regtools.ts` 中的定义 → 解析 JSON 参数 → 按 `inputSchema` 校验 → 仅对失败字段用 `repair.ts` 的纯函数修复（autolink 路径、字符串化数组等）→ 重新校验 → 权限闸门 → 执行器 → 组装 JSON 结果。
-- **权限**：工具声明最低权限 `read_only` / `reversible` / `yolo`；当前分配为 `read_file`、`search_context` = `read_only`，`edit`、`bash` = `reversible`。会话模式低于工具要求时拒绝执行。
+- **权限**：工具声明最低权限 `read_only` / `reversible` / `yolo`；当前分配为 `read_file`、`search_context` = `read_only`，`apply_patch`、`bash` = `reversible`。会话模式低于工具要求时拒绝执行。
 - **结果形状**（JSON，供 tool_result 与日志使用）：`code`（`DataCode.Tools`）、`status`（`success`/`error`）、`tool`、`toolCallId`、`content`（模型可见内容块）、可选 `meta`、可选 `error {reason, message, details}`、可选 `repairs [{key, kind}]`。
 - **错误分层**：data 层失败用 `ToolsResult`（`status: "error"`，调用方可以继续；覆盖工具执行失败、参数非法/修复失败、权限拒绝、bash 非零退出，以及后续接入的命令分类器/MCP/hook 错误）；throw 层错误用 `SystemError`（配置缺失、重复注册、审批挂起等），直接中断本轮，不伪装成工具结果。
 - **上报**：无法修复的请求会生成 `InvalidToolCallReport`（`stage: parse|repair|validate`、`issues`、`repairs`），通过注入的 `onInvalidToolCall` 交给上层调度器。

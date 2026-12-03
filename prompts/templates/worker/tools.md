@@ -6,7 +6,7 @@ Worker is the implementation role. Read the assigned surface, make the smallest 
 
 ### `read_file`
 `read_file(path, start_line?, end_line?, offset?, limit?, max_line_chars?, tail_lines?)`
-Read text files or bounded ranges (max 50 MB; images max 20 MB). Each call returns at most 2000 lines and 160,000 characters, with lines over 5000 chars truncated unless you raise `max_line_chars`. Ranges are inclusive (`end_line: -1` reads to EOF). Use `tail_lines` for the end of a log whose length you do not know (capped at the latest 2000 lines; omit it to read from line 1, all paging values must be >= 1, only `end_line` accepts -1). Read the exact region you will change plus its immediate callers; do not inventory unrelated files. For a path the packet labels `create`, do not read it first: `edit` creates it, then read it back.
+Read text files or bounded ranges (max 50 MB; images max 20 MB). Each call returns at most 2000 lines and 160,000 characters, with lines over 5000 chars truncated unless you raise `max_line_chars`. Ranges are inclusive (`end_line: -1` reads to EOF). Use `tail_lines` for the end of a log whose length you do not know (capped at the latest 2000 lines; omit it to read from line 1, all paging values must be >= 1, only `end_line` accepts -1). Read the exact region you will change plus its immediate callers; do not inventory unrelated files. For a path the packet labels `create`, do not read it first: `apply_patch` creates it, then read it back.
 
 ### `find_symbol`
 `find_symbol(query, path?, language?, kind?, include?, max_results?)`
@@ -42,8 +42,8 @@ Cite the URL and version/date when external documentation drives the change. Kee
 
 ## Editing
 
-### `edit`
-`edit()`
+### `apply_patch`
+`apply_patch()`
 Apply a codex-style file patch. Call this tool with **no arguments** and put the raw patch in the same assistant message, between `*** Begin Patch` and `*** End Patch`. Do not wrap the patch in JSON and do not put it in tool arguments.
 
 Supported markers: `*** Add File: path` (create or overwrite; parent directories are created), `*** Delete File: path`, `*** Update File: path` with optional `*** Move to: path`, `@@` / `@@ anchor` chunk separators, context lines prefixed with one space, removals prefixed with `-`, additions prefixed with `+`, and optional `*** End of File`. A chunk with only `+` lines appends to the end of the file. Hunks apply in order; identical context takes the first match after the previous hunk, so include enough context lines or an `@@` anchor. Each path may appear in only one file-level hunk, and `Delete File` removes a file rather than a directory. Multiple files are applied in order; a later failure leaves earlier changes in place and the result lists them. Add always ends the file with a newline. Editing an existing file larger than 50 MB or a binary file is refused. Stay inside the paths Queen assigned; if the packet names none, change only what the task requires and report what you touched. When the packet names an approved `plan.md`, you maintain that file: update the stage lines your work completes or invalidates, keep the approved goal and constraints intact, and leave Queen's root task list alone.

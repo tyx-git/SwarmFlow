@@ -26,7 +26,7 @@ export interface ToolContext {
   workspaceRoot: string;
   // 当前模型是否支持图片输入；默认 true。
   supportsMultimodal?: boolean;
-  // 零参数工具的外部输入：edit 的补丁正文（运行时从 assistant 消息的
+  // 零参数工具的外部输入：apply_patch 的补丁正文（运行时从 assistant 消息的
   // "*** Begin Patch" … "*** End Patch" 之间抽取，不经过 JSON 参数）。
   patchText?: string;
   // 压缩历史的检索入口；上下文存储落地后由 session 注入，未注入时

@@ -3,7 +3,7 @@
 
 import { PermissionMode, READ_MAX_LINES } from "../env.js";
 import { BASH_TOOL } from "./bash.js";
-import { executeEdit, type EditInput } from "./edit.js";
+import { executeApplyPatch, type ApplyPatchInput } from "./apply_patch.js";
 import { executeReadFile, type ReadFileInput } from "./read_file.js";
 import {
   executeSearchContext,
@@ -58,8 +58,8 @@ export const READ_FILE_TOOL: ToolDefinition<ReadFileInput> = {
   execute: executeReadFile,
 };
 
-export const EDIT_TOOL: ToolDefinition<EditInput> = {
-  name: "edit",
+export const APPLY_PATCH_TOOL: ToolDefinition<ApplyPatchInput> = {
+  name: "apply_patch",
   permission: PermissionMode.Reversible,
   description:
     "Apply a file patch. Call this tool with no arguments and put the raw patch text in the same " +
@@ -82,7 +82,7 @@ export const EDIT_TOOL: ToolDefinition<EditInput> = {
     required: [],
     additionalProperties: false,
   },
-  execute: executeEdit,
+  execute: executeApplyPatch,
 };
 
 export const SEARCH_CONTEXT_TOOL: ToolDefinition<SearchContextInput> = {
@@ -115,7 +115,7 @@ export const SEARCH_CONTEXT_TOOL: ToolDefinition<SearchContextInput> = {
 
 export const TOOL_DEFINITIONS = [
   READ_FILE_TOOL,
-  EDIT_TOOL,
+  APPLY_PATCH_TOOL,
   BASH_TOOL,
   SEARCH_CONTEXT_TOOL,
 ] as const;

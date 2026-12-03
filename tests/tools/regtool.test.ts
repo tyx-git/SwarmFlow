@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PermissionMode } from "../../src/env.js";
 import { BASH_TOOL } from "../../src/tools/bash.js";
 import {
-  EDIT_TOOL,
+  APPLY_PATCH_TOOL,
   READ_FILE_TOOL,
   SEARCH_CONTEXT_TOOL,
   TOOL_DEFINITIONS,
@@ -13,7 +13,7 @@ describe("tool registry", () => {
   it("registers every tool in a stable order", () => {
     expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual([
       "read_file",
-      "edit",
+      "apply_patch",
       "bash",
       "search_context",
     ]);
@@ -22,7 +22,7 @@ describe("tool registry", () => {
   it("declares the minimum permission for each tool", () => {
     expect(READ_FILE_TOOL.permission).toBe(PermissionMode.ReadOnly);
     expect(SEARCH_CONTEXT_TOOL.permission).toBe(PermissionMode.ReadOnly);
-    expect(EDIT_TOOL.permission).toBe(PermissionMode.Reversible);
+    expect(APPLY_PATCH_TOOL.permission).toBe(PermissionMode.Reversible);
     expect(BASH_TOOL.permission).toBe(PermissionMode.Reversible);
   });
 
@@ -34,10 +34,10 @@ describe("tool registry", () => {
     }
   });
 
-  it("describes edit by usage, not by provenance", () => {
-    expect(EDIT_TOOL.description.toLowerCase()).not.toContain("codex");
-    expect(EDIT_TOOL.description).toContain("*** Add File: path");
-    expect(EDIT_TOOL.description).toContain("*** End Patch");
+  it("describes apply_patch by usage, not by provenance", () => {
+    expect(APPLY_PATCH_TOOL.description.toLowerCase()).not.toContain("codex");
+    expect(APPLY_PATCH_TOOL.description).toContain("*** Add File: path");
+    expect(APPLY_PATCH_TOOL.description).toContain("*** End Patch");
   });
 
   it("keeps tool names unique", () => {
@@ -45,8 +45,8 @@ describe("tool registry", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("keeps the zero-argument edit schema", () => {
-    expect(EDIT_TOOL.inputSchema).toMatchObject({
+  it("keeps the zero-argument apply_patch schema", () => {
+    expect(APPLY_PATCH_TOOL.inputSchema).toMatchObject({
       type: "object",
       properties: {},
       required: [],

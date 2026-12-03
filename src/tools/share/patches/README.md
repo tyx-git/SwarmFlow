@@ -3,7 +3,7 @@
 Codex 风格文件补丁的纯引擎：解析补丁文本、容错定位、逐行保留 EOL、顺序应用。
 逻辑移植自 [OpenAI Codex](https://github.com/openai/codex) 的 `codex-rs/apply-patch`
 （Apache-2.0，归属见 `NOTICE`），只做 TypeScript 化与无关逻辑清理；文件读写由
-`src/tools/edit.ts` 注入。
+`src/tools/apply_patch.ts` 注入。
 
 ## 管线
 

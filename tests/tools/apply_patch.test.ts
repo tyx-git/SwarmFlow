@@ -1,4 +1,4 @@
-// edit 工具测试：零参数补丁、路径解析、预检、顺序应用、原子写与错误文案。
+// apply_patch 工具测试：零参数补丁、路径解析、预检、顺序应用、原子写与错误文案。
 
 import {
   closeSync,
@@ -20,13 +20,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FILE_CONTENT_MAX_BYTES } from "../../src/env.js";
 import { isToolsSuccess, type ToolsResult } from "../../src/error/base.js";
 import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
-import { executeEdit } from "../../src/tools/edit.js";
-import { EDIT_TOOL } from "../../src/tools/regtools.js";
+import { executeApplyPatch } from "../../src/tools/apply_patch.js";
+import { APPLY_PATCH_TOOL } from "../../src/tools/regtools.js";
 
 const roots: string[] = [];
 
 function createWorkspace(): string {
-  const root = join(".tmp", "tests", "edit", randomUUID());
+  const root = join(".tmp", "tests", "apply_patch", randomUUID());
   mkdirSync(root, { recursive: true });
   roots.push(root);
   return root;
@@ -68,10 +68,10 @@ function tempLeftovers(root: string): string[] {
   return readdirSync(root).filter((name) => name.includes(".tmp-"));
 }
 
-describe("edit tool definition", () => {
-  it("declares a zero-argument edit tool", () => {
-    expect(EDIT_TOOL.name).toBe("edit");
-    expect(EDIT_TOOL.inputSchema).toMatchObject({
+describe("apply_patch tool definition", () => {
+  it("declares a zero-argument apply_patch tool", () => {
+    expect(APPLY_PATCH_TOOL.name).toBe("apply_patch");
+    expect(APPLY_PATCH_TOOL.inputSchema).toMatchObject({
       type: "object",
       properties: {},
       required: [],
@@ -80,11 +80,11 @@ describe("edit tool definition", () => {
   });
 });
 
-describe("executeEdit", () => {
+describe("executeApplyPatch", () => {
   it("adds a file from a patch in the message body", async () => {
     const root = createWorkspace();
     const result = expectOk(
-      await executeEdit({}, withPatch(root, patch("*** Add File: a.txt", "+hello", "+world"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Add File: a.txt", "+hello", "+world"))),
     );
 
     expect(textOf(result)).toBe("Success. Updated the following files:\nA a.txt");
@@ -96,7 +96,7 @@ describe("executeEdit", () => {
   it("creates missing parent directories", async () => {
     const root = createWorkspace();
     expectOk(
-      await executeEdit({}, withPatch(root, patch("*** Add File: sub/dir/b.txt", "+x"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Add File: sub/dir/b.txt", "+x"))),
     );
 
     expect(readFileSync(join(root, "sub", "dir", "b.txt"), "utf8")).toBe("x\n");
@@ -105,7 +105,7 @@ describe("executeEdit", () => {
   it("overwrites an existing file with Add", async () => {
     const root = createWorkspace();
     writeFileSync(join(root, "a.txt"), "old\n");
-    expectOk(await executeEdit({}, withPatch(root, patch("*** Add File: a.txt", "+new"))));
+    expectOk(await executeApplyPatch({}, withPatch(root, patch("*** Add File: a.txt", "+new"))));
 
     expect(readFileSync(join(root, "a.txt"), "utf8")).toBe("new\n");
   });
@@ -114,7 +114,7 @@ describe("executeEdit", () => {
     const root = createWorkspace();
     writeFileSync(join(root, "a.txt"), "bye\n");
     const result = expectOk(
-      await executeEdit({}, withPatch(root, patch("*** Delete File: a.txt"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Delete File: a.txt"))),
     );
 
     expect(existsSync(join(root, "a.txt"))).toBe(false);
@@ -125,7 +125,7 @@ describe("executeEdit", () => {
     const root = createWorkspace();
     writeFileSync(join(root, "a.txt"), "a\r\nb\r\n");
     const result = expectOk(
-      await executeEdit({}, withPatch(root, patch("*** Update File: a.txt", "@@", "-b", "+c"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Update File: a.txt", "@@", "-b", "+c"))),
     );
 
     expect(readFileSync(join(root, "a.txt"), "utf8")).toBe("a\r\nc\r\n");
@@ -136,7 +136,7 @@ describe("executeEdit", () => {
     const root = createWorkspace();
     writeFileSync(join(root, "a.txt"), "old\n");
     const result = expectOk(
-      await executeEdit(
+      await executeApplyPatch(
         {},
         withPatch(
           root,
@@ -154,7 +154,7 @@ describe("executeEdit", () => {
   it("returns EDIT_PARSE_ERROR and writes nothing for an invalid patch", async () => {
     const root = createWorkspace();
     const invalid = ["*** Begin Patch", "*** Add File: a.txt", "+x"].join("\n");
-    const error = expectErr(await executeEdit({}, withPatch(root, invalid)));
+    const error = expectErr(await executeApplyPatch({}, withPatch(root, invalid)));
 
     expect(error.code).toBe("EDIT_PARSE_ERROR");
     expect(readdirSync(root)).toEqual([]);
@@ -164,7 +164,7 @@ describe("executeEdit", () => {
     const root = createWorkspace();
     writeFileSync(join(root, "a.txt"), "x\n");
     const error = expectErr(
-      await executeEdit(
+      await executeApplyPatch(
         {},
         withPatch(
           root,
@@ -190,7 +190,7 @@ describe("executeEdit", () => {
     const root = createWorkspace();
     writeFileSync(join(root, "a.txt"), "x\n");
     const error = expectErr(
-      await executeEdit(
+      await executeApplyPatch(
         {},
         withPatch(root, patch("*** Update File: a.txt", "*** Move to: a.txt", "@@", "-x", "+y")),
       ),
@@ -201,14 +201,14 @@ describe("executeEdit", () => {
 
   it("rejects a missing patch body", async () => {
     const root = createWorkspace();
-    const error = expectErr(await executeEdit({}, withPatch(root, "   ")));
+    const error = expectErr(await executeApplyPatch({}, withPatch(root, "   ")));
 
     expect(error.code).toBe("EDIT_MISSING_PATCH");
   });
 
   it("rejects JSON arguments instead of a patch", async () => {
     const root = createWorkspace();
-    const error = expectErr(await executeEdit({ path: "a.txt" } as never, withPatch(root, undefined)));
+    const error = expectErr(await executeApplyPatch({ path: "a.txt" } as never, withPatch(root, undefined)));
 
     expect(error.code).toBe("EDIT_INVALID_ARGUMENT");
   });
@@ -216,7 +216,7 @@ describe("executeEdit", () => {
   it("fails preflight for a missing file to update", async () => {
     const root = createWorkspace();
     const error = expectErr(
-      await executeEdit({}, withPatch(root, patch("*** Update File: missing.txt", "@@", "-x", "+y"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Update File: missing.txt", "@@", "-x", "+y"))),
     );
 
     expect(error.code).toBe("EDIT_PATH_INVALID");
@@ -226,7 +226,7 @@ describe("executeEdit", () => {
   it("fails preflight before writing when a later hunk is invalid", async () => {
     const root = createWorkspace();
     const error = expectErr(
-      await executeEdit(
+      await executeApplyPatch(
         {},
         withPatch(
           root,
@@ -243,7 +243,7 @@ describe("executeEdit", () => {
     const root = createWorkspace();
     mkdirSync(join(root, "dir"));
     const error = expectErr(
-      await executeEdit({}, withPatch(root, patch("*** Update File: dir", "@@", "-x", "+y"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Update File: dir", "@@", "-x", "+y"))),
     );
 
     expect(error.code).toBe("EDIT_NOT_A_FILE");
@@ -252,7 +252,7 @@ describe("executeEdit", () => {
   it("rejects deleting a directory", async () => {
     const root = createWorkspace();
     mkdirSync(join(root, "dir"));
-    const error = expectErr(await executeEdit({}, withPatch(root, patch("*** Delete File: dir"))));
+    const error = expectErr(await executeApplyPatch({}, withPatch(root, patch("*** Delete File: dir"))));
 
     expect(error.code).toBe("EDIT_NOT_A_FILE");
   });
@@ -261,7 +261,7 @@ describe("executeEdit", () => {
     const root = createWorkspace();
     writeFileSync(join(root, "bin.dat"), Buffer.from([0x41, 0x00, 0x42]));
     const error = expectErr(
-      await executeEdit({}, withPatch(root, patch("*** Update File: bin.dat", "@@", "-A", "+B"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Update File: bin.dat", "@@", "-A", "+B"))),
     );
 
     expect(error.code).toBe("EDIT_BINARY_FILE");
@@ -274,7 +274,7 @@ describe("executeEdit", () => {
     truncateSync(big, FILE_CONTENT_MAX_BYTES + 1);
 
     const error = expectErr(
-      await executeEdit({}, withPatch(root, patch("*** Update File: big.txt", "@@", "-x", "+y"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Update File: big.txt", "@@", "-x", "+y"))),
     );
 
     expect(error.code).toBe("EDIT_FILE_TOO_LARGE");
@@ -285,7 +285,7 @@ describe("executeEdit", () => {
     const root = createWorkspace();
     const absolute = resolve(root, "abs.txt");
     const result = expectOk(
-      await executeEdit({}, withPatch(root, patch(`*** Add File: ${absolute}`, "+x"))),
+      await executeApplyPatch({}, withPatch(root, patch(`*** Add File: ${absolute}`, "+x"))),
     );
 
     expect(readFileSync(absolute, "utf8")).toBe("x\n");
@@ -294,13 +294,13 @@ describe("executeEdit", () => {
 
   it("accepts an absolute path outside the workspace and shows it absolute", async () => {
     const root = createWorkspace();
-    const outside = resolve(".tmp", "tests", "edit", `${randomUUID()}-outside`);
+    const outside = resolve(".tmp", "tests", "apply_patch", `${randomUUID()}-outside`);
     roots.push(outside);
     mkdirSync(outside, { recursive: true });
     const absolute = join(outside, "out.txt");
 
     const result = expectOk(
-      await executeEdit({}, withPatch(root, patch(`*** Add File: ${absolute}`, "+x"))),
+      await executeApplyPatch({}, withPatch(root, patch(`*** Add File: ${absolute}`, "+x"))),
     );
 
     expect(readFileSync(absolute, "utf8")).toBe("x\n");
@@ -310,7 +310,7 @@ describe("executeEdit", () => {
   it("treats / and \\ path separators alike", async () => {
     const root = createWorkspace();
     const result = expectOk(
-      await executeEdit({}, withPatch(root, patch("*** Add File: sub\\dir\\c.txt", "+x"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Add File: sub\\dir\\c.txt", "+x"))),
     );
 
     expect(readFileSync(join(root, "sub", "dir", "c.txt"), "utf8")).toBe("x\n");
@@ -322,7 +322,7 @@ describe("edit: patch format variants", () => {
   it("rejects a patch missing the end marker", async () => {
     const root = createWorkspace();
     const error = expectErr(
-      await executeEdit({}, withPatch(root, "*** Begin Patch\n*** Add File: a.txt\n+x")),
+      await executeApplyPatch({}, withPatch(root, "*** Begin Patch\n*** Add File: a.txt\n+x")),
     );
     expect(error.code).toBe("EDIT_PARSE_ERROR");
     expect(error.message).toContain("last line");
@@ -332,7 +332,7 @@ describe("edit: patch format variants", () => {
   it("rejects a patch missing the begin marker", async () => {
     const root = createWorkspace();
     const error = expectErr(
-      await executeEdit({}, withPatch(root, "*** Add File: a.txt\n+x\n*** End Patch")),
+      await executeApplyPatch({}, withPatch(root, "*** Add File: a.txt\n+x\n*** End Patch")),
     );
     expect(error.code).toBe("EDIT_PARSE_ERROR");
     expect(error.message).toContain("first line");
@@ -341,13 +341,13 @@ describe("edit: patch format variants", () => {
   it("rejects text outside the patch markers", async () => {
     const root = createWorkspace();
     const before = expectErr(
-      await executeEdit({}, withPatch(root, `junk\n${patch("*** Add File: a.txt", "+x")}`)),
+      await executeApplyPatch({}, withPatch(root, `junk\n${patch("*** Add File: a.txt", "+x")}`)),
     );
     expect(before.code).toBe("EDIT_PARSE_ERROR");
     expect(before.message).toContain("first line");
 
     const after = expectErr(
-      await executeEdit({}, withPatch(root, `${patch("*** Add File: b.txt", "+x")}\njunk`)),
+      await executeApplyPatch({}, withPatch(root, `${patch("*** Add File: b.txt", "+x")}\njunk`)),
     );
     expect(after.code).toBe("EDIT_PARSE_ERROR");
     expect(after.message).toContain("last line");
@@ -356,7 +356,7 @@ describe("edit: patch format variants", () => {
   it("rejects an unknown hunk marker with its line number", async () => {
     const root = createWorkspace();
     const error = expectErr(
-      await executeEdit({}, withPatch(root, patch("*** Rename File: a.txt"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Rename File: a.txt"))),
     );
     expect(error.code).toBe("EDIT_PARSE_ERROR");
     expect(error.message).toContain("not a valid hunk header");
@@ -365,14 +365,14 @@ describe("edit: patch format variants", () => {
 
   it("rejects an Add header without a path", async () => {
     const root = createWorkspace();
-    const error = expectErr(await executeEdit({}, withPatch(root, patch("*** Add File:", "+x"))));
+    const error = expectErr(await executeApplyPatch({}, withPatch(root, patch("*** Add File:", "+x"))));
     expect(error.code).toBe("EDIT_PARSE_ERROR");
     expect(error.message).toContain("not a valid hunk header");
   });
 
   it("reports a patch that contains no file operations", async () => {
     const root = createWorkspace();
-    const error = expectErr(await executeEdit({}, withPatch(root, patch())));
+    const error = expectErr(await executeApplyPatch({}, withPatch(root, patch())));
     expect(error.code).toBe("EDIT_APPLY_FAILED");
     expect(error.message).toContain("No files were modified.");
     expect(readdirSync(root)).toEqual([]);
@@ -381,7 +381,7 @@ describe("edit: patch format variants", () => {
   it("rejects JSON text in the patch body", async () => {
     const root = createWorkspace();
     const error = expectErr(
-      await executeEdit({}, withPatch(root, '{"patch":"*** Begin Patch\\n*** End Patch"}')),
+      await executeApplyPatch({}, withPatch(root, '{"patch":"*** Begin Patch\\n*** End Patch"}')),
     );
     expect(error.code).toBe("EDIT_PARSE_ERROR");
     expect(error.message).toContain("first line");
@@ -390,7 +390,7 @@ describe("edit: patch format variants", () => {
   it("accepts CRLF patch text and writes LF content", async () => {
     const root = createWorkspace();
     const crlf = patch("*** Add File: crlf.txt", "+x").replace(/\n/g, "\r\n");
-    const result = expectOk(await executeEdit({}, withPatch(root, crlf)));
+    const result = expectOk(await executeApplyPatch({}, withPatch(root, crlf)));
 
     expect(readFileSync(join(root, "crlf.txt"), "utf8")).toBe("x\n");
     expect(textOf(result)).toBe("Success. Updated the following files:\nA crlf.txt");
@@ -401,7 +401,7 @@ describe("edit: path and apply variants", () => {
   it("fails preflight when deleting a missing file", async () => {
     const root = createWorkspace();
     const error = expectErr(
-      await executeEdit({}, withPatch(root, patch("*** Delete File: nope.txt"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Delete File: nope.txt"))),
     );
     expect(error.code).toBe("EDIT_PATH_INVALID");
     expect(readdirSync(root)).toEqual([]);
@@ -411,7 +411,7 @@ describe("edit: path and apply variants", () => {
     const root = createWorkspace();
     writeFileSync(join(root, "bin.dat"), Buffer.from([0, 1, 2, 3]));
     const error = expectErr(
-      await executeEdit({}, withPatch(root, patch("*** Add File: bin.dat", "+x"))),
+      await executeApplyPatch({}, withPatch(root, patch("*** Add File: bin.dat", "+x"))),
     );
     expect(error.code).toBe("EDIT_BINARY_FILE");
     expect(readFileSync(join(root, "bin.dat"))).toEqual(Buffer.from([0, 1, 2, 3]));
@@ -423,7 +423,7 @@ describe("edit: path and apply variants", () => {
     writeFileSync(join(root, "c.txt"), "x\n");
 
     const error = expectErr(
-      await executeEdit(
+      await executeApplyPatch(
         {},
         withPatch(
           root,
@@ -445,7 +445,7 @@ describe("edit: path and apply variants", () => {
     writeFileSync(join(root, "b.txt"), "existing\n");
 
     const result = expectOk(
-      await executeEdit(
+      await executeApplyPatch(
         {},
         withPatch(root, patch("*** Update File: a.txt", "*** Move to: b.txt", "@@", "-old", "+new")),
       ),
@@ -460,7 +460,7 @@ describe("edit: path and apply variants", () => {
   it("detects duplicate paths after lexical normalization", async () => {
     const root = createWorkspace();
     const error = expectErr(
-      await executeEdit(
+      await executeApplyPatch(
         {},
         withPatch(root, patch("*** Add File: a.txt", "+x", "*** Update File: sub/../a.txt", "@@", "-x", "+y")),
       ),

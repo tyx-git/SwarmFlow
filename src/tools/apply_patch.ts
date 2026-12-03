@@ -1,4 +1,4 @@
-// Codex 风格补丁工具：模型调用 edit 时零参数，补丁正文由运行时抽取到 ctx.patchText。
+// Codex 风格补丁工具：模型调用 apply_patch 时零参数，补丁正文由运行时抽取到 ctx.patchText。
 // 解析与应用交给 share/patches 引擎；本文件只负责路径解析、预检、IO 与结果文本。
 
 import { randomUUID } from "node:crypto";
@@ -35,7 +35,7 @@ import {
 // 只嗅探开头 4 KB 判断二进制，避免把 50 MB 文件整块读进内存。
 const BINARY_SNIFF_BYTES = 4096;
 
-export type EditInput = Record<string, never>;
+export type ApplyPatchInput = Record<string, never>;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -118,7 +118,7 @@ function atomicWriteTextFile(filePath: string, content: string): void {
   }
 }
 
-function createEditIo(): PatchIo {
+function createPatchIo(): PatchIo {
   return {
     async readText(filePath: string): Promise<string | null> {
       try {
@@ -156,15 +156,15 @@ function formatChanges(
   return changes.map((change) => `${changeLabel(change)} ${displayOf(change.path)}`);
 }
 
-export async function executeEdit(
-  input: EditInput,
+export async function executeApplyPatch(
+  input: ApplyPatchInput,
   ctx: ToolContext,
 ): Promise<ToolOutcome> {
   if (Object.keys(input).length > 0) {
     return err(
       appError(
         "EDIT_INVALID_ARGUMENT",
-        "edit takes no JSON arguments. Put the raw patch in the message body between " +
+        "apply_patch takes no JSON arguments. Put the raw patch in the message body between " +
           "'*** Begin Patch' and '*** End Patch'.",
       ),
     );
@@ -253,7 +253,7 @@ export async function executeEdit(
   }
 
   try {
-    const { changes } = await applyHunks(resolved, createEditIo());
+    const { changes } = await applyHunks(resolved, createPatchIo());
     const lines = formatChanges(changes, displayOf);
     const text = `Success. Updated the following files:\n${lines.join("\n")}`;
     return ok<ToolResult>({
