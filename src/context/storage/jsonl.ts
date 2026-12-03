@@ -1,14 +1,32 @@
 // JSONL 存储实现：单目录下 log.jsonl + meta.json + archive/。
 // 单进程单写者，写入串行；崩溃时容忍最后一行不完整。
+//
+// 写入分两层（参照 billion-context 的 kernel/persist 分工，去掉本场景不需要
+// 的部分）：
+//   机制层 —— 原子写、fsync、瞬态错误重试，本文件私有；
+//   策略层 —— 目录、记录形状、校验、加载顺序，由调用方决定。
+// log.jsonl 是唯一真源；meta.json 只是诊断缓存，不参与恢复。
 import { createReadStream } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { open, readFile, rename, rm, mkdir } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
 import { contextError } from "../error.js";
 import type { LogEntry } from "../entry/types.js";
 import type { ContextStore } from "./store.js";
-import type { CheckpointRecord, JsonlRecord, MetaCounters } from "./types.js";
+import type {
+  CheckpointRecord,
+  ContextSnapshot,
+  JsonlRecord,
+  MetaCounters,
+} from "./types.js";
+
+// 瞬态文件系统错误：Windows 上 AV/索引器/SMB 会短暂锁住刚写的文件，
+// POSIX 上目录竞争也会退化成 ENOENT/ENOTDIR。只有这些值得重试。
+const TRANSIENT_FS_CODES = new Set(["EPERM", "EBUSY", "EACCES", "ENOENT", "ENOTDIR"]);
+const WRITE_RETRY_ATTEMPTS = 6;
+const WRITE_RETRY_BASE_MS = 50;
+const WRITE_RETRY_MAX_MS = 1_600;
 
 function isRecord(value: unknown): value is JsonlRecord {
   if (!value || typeof value !== "object") return false;
@@ -16,12 +34,88 @@ function isRecord(value: unknown): value is JsonlRecord {
   return record["v"] === 1 && typeof record["op"] === "string";
 }
 
+function isTransientFsError(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  return typeof code === "string" && TRANSIENT_FS_CODES.has(code);
+}
+
+function backoffMs(attempt: number): number {
+  return Math.min(WRITE_RETRY_BASE_MS * 2 ** attempt, WRITE_RETRY_MAX_MS);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+// 数据先落盘再发布：不 fsync 的 rename 在掉电后可能留下「大小正确但内容全零」
+// 的文件。临时文件每次尝试都用新名字，失败的清理在 Windows 上会留下
+// delete-pending 的名字，复用会让剩余重试全部失败。
+async function writeAtomicDurable(filePath: string, payload: string): Promise<void> {
+  const base = basename(filePath);
+  let lastError: unknown;
+  for (let attempt = 0; attempt < WRITE_RETRY_ATTEMPTS; attempt += 1) {
+    const tempPath = join(
+      dirname(filePath),
+      `.tmp-${base}-${process.pid}-${Date.now().toString(36)}-${attempt}`,
+    );
+    try {
+      await mkdir(dirname(filePath), { recursive: true });
+      const handle = await open(tempPath, "w");
+      try {
+        await handle.writeFile(payload, "utf8");
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await rename(tempPath, filePath);
+      return;
+    } catch (error) {
+      lastError = error;
+      await rm(tempPath, { force: true }).catch(() => {
+        // 清理失败不能掩盖原始错误。
+      });
+      if (!isTransientFsError(error) || attempt === WRITE_RETRY_ATTEMPTS - 1) break;
+      await sleep(backoffMs(attempt));
+    }
+  }
+  throw lastError;
+}
+
+// 追加日志：一次 append 一批记录写成连续的一段字节，fsync 后才返回。
+// 不用 tmp+rename，因为日志只追加、不替换。
+async function appendDurable(filePath: string, payload: string): Promise<void> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < WRITE_RETRY_ATTEMPTS; attempt += 1) {
+    try {
+      await mkdir(dirname(filePath), { recursive: true });
+      const handle = await open(filePath, "a");
+      try {
+        await handle.writeFile(payload, "utf8");
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      return;
+    } catch (error) {
+      lastError = error;
+      if (!isTransientFsError(error) || attempt === WRITE_RETRY_ATTEMPTS - 1) break;
+      await sleep(backoffMs(attempt));
+    }
+  }
+  throw lastError;
+}
+
 export class JsonlContextStore implements ContextStore {
   readonly directory: string;
   readonly logPath: string;
   readonly metaPath: string;
   readonly archiveDir: string;
+  // 写链串行化。失败不毒化：链上挂的是吞掉错误的影子 promise，调用方拿到的
+  // 仍是真实结果（见 append/writeArchive/writeMeta）。
   private queue: Promise<void> = Promise.resolve();
+  private checkpointCache: CheckpointRecord[] | null = null;
 
   constructor(directory: string) {
     this.directory = directory;
@@ -30,8 +124,13 @@ export class JsonlContextStore implements ContextStore {
     this.archiveDir = join(directory, "archive");
   }
 
-  private async ensureDirectory(): Promise<void> {
-    await mkdir(this.archiveDir, { recursive: true });
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.catch(() => {}).then(task);
+    this.queue = run.then(
+      () => {},
+      () => {},
+    );
+    return run;
   }
 
   async append(records: readonly JsonlRecord[]): Promise<void> {
@@ -48,11 +147,10 @@ export class JsonlContextStore implements ContextStore {
     }
 
     const payload = records.map((record) => JSON.stringify(record)).join("\n") + "\n";
-    this.queue = this.queue.then(async () => {
-      await this.ensureDirectory();
-      await writeFile(this.logPath, payload, { encoding: "utf8", flag: "a" });
+    await this.enqueue(async () => {
+      await appendDurable(this.logPath, payload);
+      if (checkpointIndexes.length === 1) this.checkpointCache = null;
     });
-    await this.queue;
   }
 
   private async readRecords(): Promise<{ records: JsonlRecord[]; warnings: string[] }> {
@@ -97,12 +195,15 @@ export class JsonlContextStore implements ContextStore {
     return { records, warnings };
   }
 
-  async *readAll(): AsyncIterable<LogEntry> {
-    const { records } = await this.readRecords();
+  async readSnapshot(): Promise<ContextSnapshot> {
+    const { records, warnings } = await this.readRecords();
     const entries: LogEntry[] = [];
     const indexById = new Map<string, number>();
+    const checkpoints: CheckpointRecord[] = [];
+    let lastSeq = 0;
 
     for (const record of records) {
+      if (record.seq > lastSeq) lastSeq = record.seq;
       if (record.op === "upsert") {
         const existing = indexById.get(record.entry.id);
         if (existing === undefined) {
@@ -131,49 +232,48 @@ export class JsonlContextStore implements ContextStore {
         entries.push(...kept);
         indexById.clear();
         entries.forEach((entry, entryIndex) => indexById.set(entry.id, entryIndex));
+        continue;
       }
+      checkpoints.push(record.checkpoint);
     }
 
-    for (const entry of entries) yield entry;
+    this.checkpointCache = checkpoints;
+    return { entries, lastSeq, checkpoints, warnings };
+  }
+
+  async *readAll(): AsyncIterable<LogEntry> {
+    const snapshot = await this.readSnapshot();
+    for (const entry of snapshot.entries) yield entry;
   }
 
   async readCheckpoints(): Promise<readonly CheckpointRecord[]> {
-    const { records } = await this.readRecords();
-    return records
-      .filter((record): record is Extract<JsonlRecord, { op: "checkpoint" }> => record.op === "checkpoint")
-      .map((record) => record.checkpoint);
+    if (this.checkpointCache !== null) return this.checkpointCache;
+    const snapshot = await this.readSnapshot();
+    return snapshot.checkpoints;
   }
 
   async writeArchive(
     checkpointId: string,
     entries: readonly LogEntry[],
   ): Promise<{ recordCount: number }> {
+    const archivePath = join(this.archiveDir, `${checkpointId}.jsonl`);
+    const indexPath = join(this.archiveDir, `${checkpointId}.meta.json`);
+    const payload = entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n";
+    const indexPayload = JSON.stringify(
+      {
+        checkpointId,
+        recordCount: entries.length,
+        ids: entries.map((entry) => entry.id),
+        createdAt: Date.now(),
+      },
+      null,
+      2,
+    );
     try {
-      await this.ensureDirectory();
-      const archivePath = join(this.archiveDir, `${checkpointId}.jsonl`);
-      const indexPath = join(this.archiveDir, `${checkpointId}.meta.json`);
-      const payload = entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n";
-
-      const archiveTmp = `${archivePath}.tmp`;
-      await writeFile(archiveTmp, payload, "utf8");
-      await rename(archiveTmp, archivePath);
-
-      const indexTmp = `${indexPath}.tmp`;
-      await writeFile(
-        indexTmp,
-        JSON.stringify(
-          {
-            checkpointId,
-            recordCount: entries.length,
-            ids: entries.map((entry) => entry.id),
-            createdAt: Date.now(),
-          },
-          null,
-          2,
-        ),
-        "utf8",
-      );
-      await rename(indexTmp, indexPath);
+      await this.enqueue(async () => {
+        await writeAtomicDurable(archivePath, payload);
+        await writeAtomicDurable(indexPath, indexPayload);
+      });
       return { recordCount: entries.length };
     } catch (error) {
       throw contextError(
@@ -184,20 +284,19 @@ export class JsonlContextStore implements ContextStore {
     }
   }
 
+  // meta 是诊断缓存：损坏或缺失都不影响恢复（seq / 计数器从 log.jsonl 重放）。
   async readMeta(): Promise<MetaCounters | null> {
     try {
       return JSON.parse(await readFile(this.metaPath, "utf8")) as MetaCounters;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    } catch {
       return null;
     }
   }
 
   async writeMeta(meta: MetaCounters): Promise<void> {
-    await mkdir(dirname(this.metaPath), { recursive: true });
-    const tempPath = `${this.metaPath}.tmp`;
-    await writeFile(tempPath, JSON.stringify(meta, null, 2), "utf8");
-    await rename(tempPath, this.metaPath);
+    await this.enqueue(async () => {
+      await writeAtomicDurable(this.metaPath, JSON.stringify(meta, null, 2));
+    });
   }
 }
 

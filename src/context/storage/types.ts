@@ -22,6 +22,15 @@ export interface CheckpointRecord {
   contextId: string;
 }
 
+// 一次加载得到的完整快照：日志的唯一真源重放结果。seq 域来自记录本身
+// （不是条目数量），checkpoint 按 seq 顺序。warnings 是加载期可容忍的问题。
+export interface ContextSnapshot {
+  entries: readonly LogEntry[];
+  lastSeq: number;
+  checkpoints: readonly CheckpointRecord[];
+  warnings: readonly string[];
+}
+
 export interface MetaCounters {
   version: 1;
   sessionId: string;

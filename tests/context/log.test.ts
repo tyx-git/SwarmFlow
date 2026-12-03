@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createAssistantText, createTurnStart, createUserMessage } from "../../src/context/entry/factories.js";
 import { JsonlContextLog } from "../../src/context/log.js";
+import type { JsonlRecord } from "../../src/context/storage/types.js";
 import { MemoryStore } from "./helpers.js";
 
 function createLog(store = new MemoryStore()): { store: MemoryStore; log: JsonlContextLog } {
@@ -105,5 +106,97 @@ describe("JsonlContextLog", () => {
       "user-001",
       "user-002",
     ]);
+  });
+
+  it("持久化钩子抛错时内存与待写队列都不留下半截记录", async () => {
+    const store = new MemoryStore();
+    let calls = 0;
+    const log = new JsonlContextLog(store, {
+      prepareForPersistence: (entry) => {
+        calls += 1;
+        if (calls === 2) throw new Error("hook boom");
+        return entry;
+      },
+    });
+
+    expect(() =>
+      log.appendMany([
+        createUserMessage("user-001", 1, "a"),
+        createAssistantText("asst-001", 1, 1, "b"),
+      ]),
+    ).toThrow(/hook boom/);
+
+    expect(log.entries).toEqual([]);
+    expect(log.get("user-001")).toBeUndefined();
+    await log.flush();
+    expect(store.records).toEqual([]);
+    // 未消费的 id 序号不回退，但也不会留下幽灵条目。
+    expect(log.append(createUserMessage("user-002", 2, "c")).id).toBe("user-002");
+  });
+
+  it("一次 flush 失败后，后续 flush 仍能把新记录落盘", async () => {
+    let failNext = true;
+    class FlakyStore extends MemoryStore {
+      override async append(records: readonly JsonlRecord[]): Promise<void> {
+        if (failNext) {
+          failNext = false;
+          throw new Error("disk full");
+        }
+        await super.append(records);
+      }
+    }
+    const store = new FlakyStore();
+    const log = new JsonlContextLog(store);
+
+    log.append(createUserMessage("user-001", 1, "a"));
+    await expect(log.flush()).rejects.toThrow(/disk full/);
+
+    log.append(createUserMessage("user-002", 2, "b"));
+    await log.flush();
+    expect(store.records.map((record) => (record.op === "upsert" ? record.entry.id : record.op))).toEqual([
+      "user-002",
+    ]);
+  });
+
+  it("replace 用记录层 lastSeq 续号，新记录 seq 不与旧文件重复", async () => {
+    const store = new MemoryStore();
+    const log = new JsonlContextLog(store);
+    log.append(createUserMessage("user-001", 1, "a"));
+    log.append(createAssistantText("asst-001", 1, 1, "b"));
+    await log.flush();
+
+    const reloaded = new JsonlContextLog(store);
+    // 3 条记录重放后只剩 2 个条目：seq 必须来自记录，而不是条目数量。
+    reloaded.replace({
+      entries: [...log.entries],
+      lastSeq: 5,
+    });
+    reloaded.append(createUserMessage("user-002", 2, "c"));
+    await reloaded.flush();
+
+    const seqs = store.records.map((record) => record.seq);
+    expect(seqs.at(-1)).toBe(6);
+    expect(new Set(seqs).size).toBe(seqs.length);
+  });
+
+  it("replace 在有待写记录时拒绝执行，不静默丢弃", async () => {
+    const store = new MemoryStore();
+    const log = new JsonlContextLog(store);
+    log.append(createUserMessage("user-001", 1, "a"));
+
+    expect(() => log.replace({ entries: [] })).toThrow(/unflushed/i);
+  });
+
+  it("patchFlags 替换条目对象，已取出的快照保持稳定", async () => {
+    const { log } = createLog();
+    log.append(createUserMessage("user-001", 1, "a"));
+    const snapshot = log.get("user-001");
+    if (!snapshot) throw new Error("missing entry");
+
+    log.patchFlags(["user-001"], { archived: true });
+
+    expect(snapshot.archived).toBeUndefined();
+    expect(log.get("user-001")).not.toBe(snapshot);
+    expect(log.get("user-001")?.archived).toBe(true);
   });
 });

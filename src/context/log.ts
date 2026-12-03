@@ -12,12 +12,19 @@ export interface ContextLogOptions {
   prepareForPersistence?: (entry: LogEntry) => LogEntry | null;
 }
 
+// 加载入口的输入：条目、记录层最后 seq（不是条目数量）、可选计数器快照。
+export interface ContextReplaceSource {
+  entries: readonly LogEntry[];
+  lastSeq?: number;
+  counters?: { entry?: Record<string, number>; ref?: number };
+}
+
 export interface ContextLog {
   append(entry: NewLogEntry): LogEntry;
   appendMany(entries: readonly NewLogEntry[]): readonly LogEntry[];
   patchFlags(ids: readonly string[], flags: EntryFlags): void;
   allocateSeq(): number;
-  replace(entries: readonly LogEntry[]): void;
+  replace(source: ContextReplaceSource): void;
   rewind(fromEntryId: string): void;
   get(id: string): LogEntry | undefined;
   readonly entries: readonly LogEntry[];
@@ -70,23 +77,28 @@ export class JsonlContextLog implements ContextLog {
       throw contextError("E_CONTEXT_LOG_CORRUPT", "ContextLog cannot be modified while notifying listeners");
     }
 
-    // 先完整准备（分配 id/ref），任一条失败都不产生部分写入。
+    // 两阶段：先完整准备（分配 id/ref、跑持久化钩子），全部成功后才动内存与
+    // 待写队列。任一条失败都不留下「已入内存、未入 pending」的半截状态。
     const prepared = entries.map((input) => this.prepare(input));
+    const persistable = prepared.map((entry) => this.prepareForPersistence(entry));
+    const records: JsonlRecord[] = [];
+    for (let index = 0; index < prepared.length; index += 1) {
+      const entry = persistable[index];
+      if (!entry) continue;
+      records.push({
+        v: 1,
+        seq: this.nextSeq(),
+        op: "upsert",
+        ts: entry.timestamp,
+        entry,
+      });
+    }
 
-    for (const entry of prepared) {
+    prepared.forEach((entry) => {
       this.idIndex.set(entry.id, this.entriesList.length);
       this.entriesList.push(entry);
-      const persistable = this.prepareForPersistence(entry);
-      if (persistable) {
-        this.pending.push({
-          v: 1,
-          seq: this.nextSeq(),
-          op: "upsert",
-          ts: persistable.timestamp,
-          entry: persistable,
-        });
-      }
-    }
+    });
+    this.pending.push(...records);
 
     this.bump();
     return prepared;
@@ -97,12 +109,17 @@ export class JsonlContextLog implements ContextLog {
       throw contextError("E_CONTEXT_LOG_CORRUPT", "ContextLog cannot be modified while notifying listeners");
     }
 
+    // 替换对象而不是原地改：已取出的投影快照必须保持稳定，否则在飞的请求会
+    // 看到折叠中途的状态。
     const changed: string[] = [];
     for (const id of ids) {
-      const entry = this.get(id);
-      if (!entry) continue;
-      if (flags.archived !== undefined) entry.archived = flags.archived;
-      if (flags.discarded !== undefined) entry.discarded = flags.discarded;
+      const index = this.idIndex.get(id);
+      if (index === undefined) continue;
+      const entry = this.entriesList[index];
+      const next: LogEntry = { ...entry };
+      if (flags.archived !== undefined) next.archived = flags.archived;
+      if (flags.discarded !== undefined) next.discarded = flags.discarded;
+      this.entriesList[index] = next;
       changed.push(id);
     }
     if (changed.length === 0) return;
@@ -115,14 +132,29 @@ export class JsonlContextLog implements ContextLog {
     return this.nextSeq();
   }
 
-  replace(entries: readonly LogEntry[]): void {
+  replace(source: ContextReplaceSource): void {
+    if (this.notifying) {
+      throw contextError("E_CONTEXT_LOG_CORRUPT", "ContextLog cannot be modified while notifying listeners");
+    }
+    if (this.pending.length > 0) {
+      throw contextError(
+        "E_CONTEXT_LOG_CORRUPT",
+        "ContextLog.replace would drop unflushed records; flush before replacing",
+      );
+    }
+
+    const entries = source.entries;
     this.entriesList = [...entries];
-    this.pending = [];
-    this.seq = entries.length;
+    // seq 是记录层的序号，含 patch/truncate/checkpoint；不能用条目数量代替，
+    // 否则重启后新记录会与旧文件里的 seq 重复。
+    this.seq = source.lastSeq ?? this.seq;
     this.idIndex.clear();
     entries.forEach((entry, index) => this.idIndex.set(entry.id, index));
     this.ids.restoreFrom(entries);
     this.refs.restoreFrom(entries);
+    // 计数器快照只是「可能落后于日志」的补充：只向上合并。
+    this.ids.restoreCounters(source.counters?.entry);
+    this.refs.restoreCounters(source.counters?.ref);
     this.bump();
   }
 
@@ -155,10 +187,18 @@ export class JsonlContextLog implements ContextLog {
   async flush(): Promise<void> {
     const records = this.pending;
     this.pending = [];
-    if (records.length > 0) {
-      this.flushChain = this.flushChain.then(() => this.store.append(records));
+    if (records.length === 0) {
+      await this.flushChain;
+      return;
     }
-    await this.flushChain;
+    // 调用方拿到真实结果；链本身挂吞错的影子 promise，一次失败不会让后续
+    // flush 全部连带失败。
+    const run = this.flushChain.then(() => this.store.append(records));
+    this.flushChain = run.then(
+      () => {},
+      () => {},
+    );
+    await run;
   }
 
   private prepare(input: NewLogEntry): LogEntry {

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -145,5 +145,93 @@ describe("JsonlContextStore", () => {
     };
     await store.writeMeta(meta);
     expect(await store.readMeta()).toEqual(meta);
+  });
+
+  it("耐久追加后没有临时文件残留，内容可完整重放", async () => {
+    const dir = tempDir();
+    const store = new JsonlContextStore(dir);
+    const user = createUserMessage("user-001", 1, "hello");
+    await store.append([upsert(1, user)]);
+
+    expect((await readdir(dir)).filter((name) => name.startsWith(".tmp-"))).toEqual([]);
+    const snapshot = await store.readSnapshot();
+    expect(snapshot.entries.map((entry) => entry.id)).toEqual(["user-001"]);
+    expect(snapshot.lastSeq).toBe(1);
+    expect(snapshot.warnings).toEqual([]);
+  });
+
+  it("一次追加失败不毒化写链，同一实例后续追加仍然成功", async () => {
+    const dir = tempDir();
+    await mkdir(dir, { recursive: true });
+    // 用同名目录占住 log.jsonl，制造不可重试的写失败。
+    await mkdir(join(dir, "log.jsonl"));
+    const store = new JsonlContextStore(dir);
+    const user = createUserMessage("user-001", 1, "hello");
+    const assistant = createAssistantText("asst-001", 1, 1, "hi");
+
+    await expect(store.append([upsert(1, user)])).rejects.toThrow();
+
+    await rm(join(dir, "log.jsonl"), { recursive: true, force: true });
+    await store.append([upsert(1, user)]);
+    await store.append([upsert(2, assistant)]);
+    const snapshot = await store.readSnapshot();
+    expect(snapshot.entries.map((entry) => entry.id)).toEqual(["user-001", "asst-001"]);
+  });
+
+  it("readSnapshot 的 lastSeq 取自记录而不是条目数量", async () => {
+    const store = new JsonlContextStore(tempDir());
+    const user = createUserMessage("user-001", 1, "hello");
+    const assistant = createAssistantText("asst-001", 1, 1, "hi");
+    await store.append([upsert(1, user), upsert(2, assistant)]);
+    await store.append([{ v: 1, seq: 3, op: "patch", ids: ["asst-001"], flags: { archived: true } }]);
+    await store.append([
+      { v: 1, seq: 4, op: "truncate", fromEntryId: "user-001" },
+      { v: 1, seq: 5, op: "checkpoint", checkpoint },
+    ]);
+
+    const snapshot = await store.readSnapshot();
+    expect(snapshot.entries.map((entry) => entry.id)).toEqual(["user-001"]);
+    expect(snapshot.lastSeq).toBe(5);
+    expect(snapshot.checkpoints.map((record) => record.checkpointId)).toEqual(["cp-001"]);
+  });
+
+  it("checkpoint 列表缓存失效后重新读取", async () => {
+    let reads = 0;
+    class CountingStore extends JsonlContextStore {
+      override async readSnapshot(): Promise<Awaited<ReturnType<JsonlContextStore["readSnapshot"]>>> {
+        reads += 1;
+        return super.readSnapshot();
+      }
+    }
+    const dir = tempDir();
+    const store = new CountingStore(dir);
+    const user = createUserMessage("user-001", 1, "hello");
+    await store.append([upsert(1, user), { v: 1, seq: 2, op: "checkpoint", checkpoint }]);
+
+    expect(await store.readCheckpoints()).toEqual([checkpoint]);
+    await store.readCheckpoints();
+    // 第一次读文件，之后命中缓存。
+    expect(reads).toBe(1);
+
+    const second: CheckpointRecord = { ...checkpoint, checkpointId: "cp-002", compactIndex: 2 };
+    await store.append([{ v: 1, seq: 3, op: "checkpoint", checkpoint: second }]);
+    expect((await store.readCheckpoints()).map((record) => record.checkpointId)).toEqual([
+      "cp-001",
+      "cp-002",
+    ]);
+    expect(reads).toBe(2);
+  });
+
+  it("writeArchive 失败抛 E_COMPACT_ARCHIVE_REQUIRED 且不留临时文件", async () => {
+    const dir = tempDir();
+    await mkdir(dir, { recursive: true });
+    // archive 目录位置被文件占住，写归档必然失败。
+    await writeFile(join(dir, "archive"), "x", "utf8");
+    const store = new JsonlContextStore(dir);
+
+    await expect(store.writeArchive("cp-001", [])).rejects.toMatchObject({
+      code: "E_COMPACT_ARCHIVE_REQUIRED",
+    });
+    expect((await readdir(dir)).filter((name) => name.startsWith(".tmp-"))).toEqual([]);
   });
 });

@@ -1,5 +1,10 @@
 import type { LogEntry } from "../../src/context/entry/types.js";
-import type { CheckpointRecord, JsonlRecord, MetaCounters } from "../../src/context/storage/types.js";
+import type {
+  CheckpointRecord,
+  ContextSnapshot,
+  JsonlRecord,
+  MetaCounters,
+} from "../../src/context/storage/types.js";
 import type { ContextStore } from "../../src/context/storage/store.js";
 
 // 内存版 ContextStore：测试 log 与 compact flow，不触碰文件系统。
@@ -12,6 +17,15 @@ export class MemoryStore implements ContextStore {
   async append(records: readonly JsonlRecord[]): Promise<void> {
     this.appends += 1;
     this.records.push(...records);
+  }
+
+  async readSnapshot(): Promise<ContextSnapshot> {
+    return {
+      entries: this.materialize(),
+      lastSeq: this.records.reduce((max, record) => Math.max(max, record.seq), 0),
+      checkpoints: await this.readCheckpoints(),
+      warnings: [],
+    };
   }
 
   async *readAll(): AsyncIterable<LogEntry> {
