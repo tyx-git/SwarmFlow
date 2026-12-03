@@ -49,6 +49,11 @@ export class MemoryStore implements ContextStore {
     return { recordCount: entries.length };
   }
 
+  async readArchive(checkpointId: string): Promise<readonly LogEntry[] | null> {
+    const archive = this.archives.find((candidate) => candidate.checkpointId === checkpointId);
+    return archive ? archive.entries : null;
+  }
+
   async readMeta(): Promise<MetaCounters | null> {
     return this.meta;
   }

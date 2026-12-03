@@ -13,6 +13,8 @@ export interface ContextStore {
   readAll(): AsyncIterable<LogEntry>;
   readCheckpoints(): Promise<readonly CheckpointRecord[]>;
   writeArchive(checkpointId: string, entries: readonly LogEntry[]): Promise<{ recordCount: number }>;
+  // 读回归档条目；归档不存在返回 null（索引文件是诊断数据，缺失不影响读取）。
+  readArchive(checkpointId: string): Promise<readonly LogEntry[] | null>;
   readMeta(): Promise<MetaCounters | null>;
   writeMeta(meta: MetaCounters): Promise<void>;
 }
