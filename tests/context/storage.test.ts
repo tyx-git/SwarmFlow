@@ -52,6 +52,18 @@ describe("JsonlContextStore", () => {
     expect(ids).toEqual(["user-001", "asst-001"]);
   });
 
+  it("并发 append 保持调用顺序", async () => {
+    const store = new JsonlContextStore(tempDir());
+    const first = createUserMessage("user-001", 1, "a");
+    const second = createUserMessage("user-002", 2, "b");
+
+    // 同一实例上的并发写共用一条队列：文件里的顺序必须等于调用顺序。
+    await Promise.all([store.append([upsert(1, first)]), store.append([upsert(2, second)])]);
+
+    const snapshot = await store.readSnapshot();
+    expect(snapshot.entries.map((entry) => entry.id)).toEqual(["user-001", "user-002"]);
+  });
+
   it("重放 patch 与 truncate", async () => {
     const store = new JsonlContextStore(tempDir());
     const user = createUserMessage("user-001", 1, "hello");

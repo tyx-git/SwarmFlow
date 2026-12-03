@@ -13,6 +13,7 @@ import { createInterface } from "node:readline";
 
 import { contextError } from "../error.js";
 import type { LogEntry } from "../entry/types.js";
+import { SerialRunner } from "./serial.js";
 import type { ContextStore } from "./store.js";
 import type {
   CheckpointRecord,
@@ -126,9 +127,10 @@ export class JsonlContextStore implements ContextStore {
   readonly logPath: string;
   readonly metaPath: string;
   readonly archiveDir: string;
-  // 写链串行化。失败不毒化：链上挂的是吞掉错误的影子 promise，调用方拿到的
-  // 仍是真实结果（见 append/writeArchive/writeMeta）。
-  private queue: Promise<void> = Promise.resolve();
+  // 写队列的唯一所有者：append / writeArchive / writeMeta 共用这一条实例，
+  // 因此同一 log 文件内的追加顺序与调用顺序一致。跨文件（log / archive / meta）
+  // 的先后不构成不变量——任一侧先落盘，加载期都能恢复（见 data-model I-16）。
+  private readonly queue = new SerialRunner();
   private checkpointCache: CheckpointRecord[] | null = null;
 
   constructor(directory: string) {
@@ -139,12 +141,7 @@ export class JsonlContextStore implements ContextStore {
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.queue.catch(() => {}).then(task);
-    this.queue = run.then(
-      () => {},
-      () => {},
-    );
-    return run;
+    return this.queue.run(task);
   }
 
   async append(records: readonly JsonlRecord[]): Promise<void> {
