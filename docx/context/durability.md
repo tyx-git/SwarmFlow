@@ -110,6 +110,12 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 > GC 后可完全回收，是**瞬时**而非泄漏。因此 OOM 风险不来自压缩/检索，而来自「日志本身无上界」：本项目不做物理删除
 > （归档只打 `archived`），超长会话最终受限于运行时长而非结构；`readRecords` 已改为**流式逐行**解析（整文件 `readFile`
 > + `split` 会在内存里同时驻留两份全文）。若将来需要真正有界，方向是「关闭的 checkpoint 落盘后释放正文」而不是加 GC。
+>
+> **检索索引复用后复测**（60000 条 / 114MB 文本）：`SearchDocument` 数组一次性常驻 **+11.1MB**（约正文的 10%，
+> 是文档对象本身，之后按 `revision` 复用）；同 revision 的第二次检索 **+0.0MB / 24ms**（旧实现每次都全量重组）；
+> 纯 CJK 查询 **+0.0MB**（不做大小写折叠）；含大写语料的 ASCII 查询 **+0.0MB / 108ms**（语料远超折叠缓存预算，
+> 缓存填满即整体停用，不留半份垃圾）；小会话（2000 条 / 3.8MB）整份装得下缓存时 `fold cold 6ms → warm 2ms`，
+> 常驻 **+7.8MB**（小写副本约正文 2×）。
 
 ### 3.1 bili 的做法
 
@@ -136,6 +142,7 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 | M-5 无 gc | 本项目的「失活」只有 `archived`/`discarded` 两个布尔位，都由压缩提交或加载期修复写入，没有按龄失效 | `src/context/storage/types.ts` |
 | M-7 时间戳只读存储值 | `appendMany` 的 `prepare` 只对缺 `timestamp` 的条目取一次 `Date.now()`；重放只读日志值 | `src/context/log.ts` |
 | M-8 合成身份不占号 | 检索命中回传的是历史 id，不新造 entry；`search_context` 只读 | `src/context/search.ts` |
+| — 检索复用 | 文档对象按 `revision` + 条目对象身份复用（原地改内容不算变化），checkpoint 集合变则全量作废；折叠文本走有界 LRU，整份语料装不下时直接停用 | `src/context/search.ts` |
 
 ## 4. 不采用项与理由
 
@@ -160,3 +167,5 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 - 内存：`tests/context/log.test.ts` 覆盖「appendMany 失败零副作用」「**flush 失败后失败的记录不丢、下次一并落盘**」「patchFlags 不改旧快照」；`tests/context/compact.test.ts` 覆盖「换 turn 后自动压缩重新可用」。
 - 加载与修复：`tests/context/session.test.ts` 覆盖「完整装载」「归档缺失丢弃并让回原文」「compact_context 缺失丢弃」「修复只追加、重载幂等」「同一 checkpointId 重复时抛 `E_CONTEXT_CHECKPOINT_MISMATCH`」「多次压缩后 report 报最后一次提交」「writeMeta 落盘且缺失不影响装载」。
 - 阈值分带：`tests/context/compact.test.ts` 的「分带阈值」5 例覆盖低压不压、高压收益不足零副作用、高压收益达标提交、紧急带跳过门槛、两带同受 turn 上限。
+- 最小压缩量：同文件「最小压缩量门槛」3 例覆盖「manual 正文不足零副作用」「manual 正文够时提交」「紧急带不受门槛约束」；评测集 `manual-refuses-tiny-range` 断言零记录零归档。
+- 检索复用：`tests/context/search.test.ts` 的「检索索引复用」4 例覆盖「同 revision 复用文档对象且原地改内容不被看到」「revision 变化只新增变化文档」「`maxFoldedChars: 0` 仍保持大小写不敏感」「无 ASCII 查询跳过折叠仍能命中」。

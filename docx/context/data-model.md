@@ -339,4 +339,6 @@ for summary in 追加顺序:
 - `archiveFile` 不来自条目本身（原始条目没有 checkpointId）：用 summary 的 `coveredEntryIds` 反推「条目 → checkpointId」，再经 checkpoint 记录的 `archiveFile` 解析；给出 `archiveDir` 时拼成绝对路径。
 - 投影时不改写正文；摘录生成见 `buildExcerpt`（折叠空白、以首个命中为中点取窗口）。
 - Phase 1 不写索引文件；provider 按需读取归档，文档数由调用方 `limit` 约束。
+- 文档对象按「条目对象身份 + 活跃性 + checkpoint 集合」复用（`SearchDocumentCache`）：同一 `revision` 下第二次检索不重组；原地修改条目内容不算变化，`revision` 变一次才重读。
+- 大小写折叠按需发生：查询里没有 ASCII 字母时整轮跳过（CJK 无大小写），文档里没有大写字母时直接用原文——省掉的是整份语料的小写副本，这是 6 万条规模下检索峰值的主因。
 - provider 未注入时工具返回 `SEARCH_CONTEXT_UNAVAILABLE`，而不是空结果。

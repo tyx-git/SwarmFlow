@@ -453,24 +453,42 @@ export interface SearchHit {
   score: number;
 }
 
+export interface RankSearchOptions {
+  foldedText?: (document: SearchDocument) => string;
+}
+
 export function rankSearchDocuments(
   documents: readonly SearchDocument[],
   query: string,
   limit: number,
+  options?: RankSearchOptions,
 ): SearchHit[];
 
 export function buildExcerpt(text: string, query: string, maxChars?: number): string;
+
+export interface CachedSearchDocument {
+  entry: LogEntry;
+  document: SearchDocument | null;
+  active: boolean;
+  signature: string;
+}
+
+export interface SearchDocumentCache {
+  byId: Map<string, CachedSearchDocument>;
+}
 
 export function buildSearchDocuments(
   entries: readonly LogEntry[],
   checkpoints?: readonly CheckpointRecord[],
   archiveDir?: string,
+  cache?: SearchDocumentCache,
 ): SearchDocument[];
 
 export function createContextSearchProvider(deps: {
-  log: { entries: readonly LogEntry[] };
+  log: { entries: readonly LogEntry[]; readonly revision?: number };
   store?: { readCheckpoints(): Promise<readonly CheckpointRecord[]> };
   archiveDir?: string;
+  maxFoldedChars?: number;
 }): SearchProvider;
 ```
 
@@ -480,7 +498,9 @@ export function createContextSearchProvider(deps: {
 - 分数降序 → `timestamp` 降序 → `id` 升序；过滤 score=0；`limit` 由调用方夹取到 [1,50]。
 - `buildExcerpt` 折叠空白；原文不超过 `maxChars` 时原样返回；否则以首个命中为中点取 120 字符窗口，越界补 `…` 并为省略号预留预算，最终长度 ≤ `maxChars`（默认 300）。
 - `buildSearchDocuments` 是「哪些内容可检索」的唯一定义（I-13）：summary 只收活跃的，entry 收全部有正文的（含已归档）；`archiveFile` 由摘要的覆盖范围反推（见 data-model §12）。
-- `createContextSearchProvider` 每次 `search` 重新组装文档，压缩提交后无需重建索引；纯函数排序、只读入参，不引入持久索引。
+- 大小写折叠按需发生：查询里没有 ASCII 字母（纯 CJK）时整轮跳过；文档里没有大写字母时直接用原文。因此 `RankSearchOptions.foldedText` 只在小写副本真正能省下来时才被调用。
+- `buildSearchDocuments` 的 `cache` 按「条目对象身份 + 活跃性 + `signature`」复用文档对象；`signature` 是 `archiveDir` 与 checkpoint 集合的拼接（归档文件名解析依赖它），集合一变全量作废；循环结束时清掉不再出现的 id。原地修改条目内容**不算**变化。
+- `createContextSearchProvider` 在 `deps.log.revision` 可用时按 revision 复用文档（同 revision 的第二次检索不重组）；`revision` 缺省则每次重算，等价于无缓存。折叠副本走有界 LRU（`maxFoldedChars` 默认 2_000_000 字符），一旦有文档放不下就整份停用并清空——检索会遍历全部文档，半份缓存每次都得重算没命中的那些。
 
 工具契约（定义在 `src/tools/regtools.ts` 的 `SearchContext`，执行器在 `src/tools/search_context.ts`）：
 

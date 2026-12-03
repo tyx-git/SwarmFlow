@@ -232,3 +232,96 @@ describe("buildSearchDocuments", () => {
     expect(after.map((document) => document.id)).toEqual(["user-001"]);
   });
 });
+
+describe("检索索引复用", () => {
+  function checkpointOf(checkpointId: string, compactIndex: number): CheckpointRecord {
+    return {
+      checkpointId,
+      archiveFile: `${checkpointId}.jsonl`,
+      archiveIndexFile: `${checkpointId}.meta.json`,
+      compactIndex,
+      scenario: "manual",
+      markerId: `cm-${String(compactIndex).padStart(3, "0")}`,
+      contextId: "§0001§",
+    };
+  }
+
+  function makeLog(): { entries: LogEntry[]; revision: number } {
+    const user = createUserMessage("user-001", 1, "把命令转入后台");
+    user.archived = true;
+    return {
+      entries: [
+        createSystemPrompt("sys-001", "system"),
+        user,
+        createCompactMarker("cm-001", 1, "auto_compact"),
+        createSummary("sum-001", 1, "cp-001", "压缩摘要：把命令转入后台", ["user-001"], ["m00001"], 1),
+      ],
+      revision: 1,
+    };
+  }
+
+  it("revision 不变时复用文档对象，原地改内容不会被看到", async () => {
+    const log = makeLog();
+    const provider = createContextSearchProvider({
+      log,
+      store: { readCheckpoints: async () => [checkpointOf("cp-001", 1)] },
+    });
+
+    const before = await provider.search("转入后台", 5);
+    expect(before.map((document) => document.id)).toEqual(["sum-001", "user-001"]);
+
+    // 缓存按条目对象身份判定：原地改不算变化（这正是 appendMany/patchFlags 的替换语义）。
+    (log.entries[3] as LogEntry<"summary">).content.text = "无关内容";
+    const after = await provider.search("转入后台", 5);
+    expect(after.map((document) => document.id)).toEqual(["sum-001", "user-001"]);
+    expect(after[0]).toBe(before[0]);
+  });
+
+  it("revision 变化时只重算变化的文档，未变条目仍是同一个文档对象", async () => {
+    const log = makeLog();
+    const provider = createContextSearchProvider({
+      log,
+      store: { readCheckpoints: async () => [checkpointOf("cp-001", 1)] },
+    });
+
+    const before = await provider.search("转入后台", 5);
+    log.entries.push(createUserMessage("user-002", 2, "部署脚本"));
+    log.revision += 1;
+    const after = await provider.search("部署脚本", 5);
+
+    expect(after.map((document) => document.id)).toEqual(["user-002"]);
+    const reused = after.find((document) => document.id === "user-002");
+    expect(reused).toBeDefined();
+    expect(before.find((document) => document.id === "user-002")).toBeUndefined();
+
+    const afterAgain = await provider.search("转入后台", 5);
+    expect(afterAgain[0]).toBe(before[0]);
+  });
+
+  it("折叠缓存预算为 0 时结果不变（缓存只是加速）", async () => {
+    const log = makeLog();
+    const provider = createContextSearchProvider({
+      log,
+      store: { readCheckpoints: async () => [checkpointOf("cp-001", 1)] },
+      maxFoldedChars: 0,
+    });
+
+    // ASCII 查询走折叠路径：大小写不敏感仍然成立。
+    log.entries.push(createUserMessage("user-009", 2, "Sleep 3 seconds"));
+    log.revision += 1;
+    expect((await provider.search("sleep", 5)).map((document) => document.id)).toEqual(["user-009"]);
+    expect((await provider.search("SLEEP", 5)).map((document) => document.id)).toEqual(["user-009"]);
+  });
+
+  it("查询不含 ASCII 字母时跳过折叠，仍能命中带大写英文的文档", async () => {
+    const log = makeLog();
+    const provider = createContextSearchProvider({
+      log,
+      store: { readCheckpoints: async () => [checkpointOf("cp-001", 1)] },
+    });
+    log.entries.push(createUserMessage("user-009", 2, "HELLO 世界"));
+    log.revision += 1;
+
+    expect((await provider.search("世界", 5)).map((document) => document.id)).toEqual(["user-009"]);
+  });
+});
