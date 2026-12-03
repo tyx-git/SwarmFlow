@@ -179,6 +179,14 @@ export class CompactFlow {
       });
     }
 
+    // manual 的最小压缩量门槛（对齐 billion-context 的 compress.minCompressRange）：
+    // 正文太小时折叠掉的那点内容还不够抵消一条摘要，压了等于白烧一次模型请求。
+    // 只对 manual 生效：高压带已有更强的收益门槛，紧急带必须能就地压缩。
+    const rangeChars = ranges.reduce((sum, range) => sum + range.text.length, 0);
+    if (!automatic && thresholds.minRangeChars > 0 && rangeChars < thresholds.minRangeChars) {
+      return this.skip(origin, "range_too_small");
+    }
+
     // 高压带的收益上限预判：候选总量本身就不足门槛时，调用摘要是纯浪费一次模型请求。
     // 这是「连上限都够不上」的判断，不会误杀（回收量只会更小）；调用之后仍要做一次
     // 真实收益检查，因为实际摘要可能写得很长。

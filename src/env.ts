@@ -84,6 +84,11 @@ export const COMPACT_MIN_PRESSURE_BENEFIT_CAP_TOKENS = 5_000;
 // 压缩后至少保留预算的 40% 给后续工作，否则拒绝提交。
 export const COMPACT_WORKSPACE_FLOOR_PCT = 0.4;
 
+// 一批候选正文的字符下限，低于它不值得为压缩调一次摘要。
+// 对齐 billion-context 的 compress.minCompressRange，但只作用于 manual：
+// 高压带已有更强的收益门槛（5000 token 量级，约 20000 字符），紧急带必须能就地压缩。
+export const COMPACT_MIN_RANGE_CHARS = 5_000;
+
 // 单个 turn 自动压缩次数上限，防止压缩死循环。
 export const COMPACT_MAX_AUTO_PER_TURN = 3;
 

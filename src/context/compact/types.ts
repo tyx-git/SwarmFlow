@@ -63,6 +63,7 @@ export type CompactSkipReason =
   | "below_threshold"
   | "low_benefit"
   | "no_candidates"
+  | "range_too_small"
   | "turn_limit";
 
 export interface CompactSkipped {

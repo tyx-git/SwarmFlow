@@ -69,7 +69,9 @@ function makeFlow(options: {
     manager,
     summarize: options.summarize ?? summarize,
     preserveRecentMessages: options.preserveRecentMessages ?? 2,
-    thresholds: options.thresholds,
+    // 夹具正文远小于 manual 的最小压缩量门槛（5000 字符），默认关掉；
+    // 门槛本身由「最小压缩量门槛」一组用例覆盖。
+    thresholds: { minRangeChars: 0, ...options.thresholds },
   });
   return { store, log, flow };
 }
@@ -257,6 +259,41 @@ describe("CompactFlow", () => {
       });
       expect((await flow.run("auto")).status).toBe("committed");
       expect(await flow.run("auto")).toEqual({ status: "skipped", reason: "turn_limit" });
+    });
+  });
+
+  // 对齐 billion-context 的 compress.minCompressRange：manual 压太小的正文没有意义。
+  describe("最小压缩量门槛", () => {
+    it("manual 正文不足门槛时跳过，且不产生归档与 checkpoint", async () => {
+      const { store, flow } = makeFlow({ thresholds: { minRangeChars: 5_000 } });
+      // 夹具正文只有几十字符，远低于 5000
+      expect(await flow.run("manual")).toEqual({ status: "skipped", reason: "range_too_small" });
+      expect(store.archives).toHaveLength(0);
+      expect(store.records.some((record) => record.op === "checkpoint")).toBe(false);
+    });
+
+    it("manual 正文够门槛时照常提交", async () => {
+      const { flow } = makeFlow({
+        seedLog: (log) => {
+          for (let turn = 1; turn <= 3; turn += 1) {
+            log.append(createUserMessage(`user-00${turn}`, turn, "x".repeat(2_000)));
+            log.append(createAssistantText(`asst-00${turn}`, turn, 1, "y".repeat(2_000)));
+          }
+          log.append(createTokenUpdate("tok-001", 3, {
+            inputTokens: 900,
+            outputTokens: 120,
+            source: "usage",
+          }));
+        },
+        thresholds: { minRangeChars: 5_000 },
+      });
+      expect((await flow.run("manual")).status).toBe("committed");
+    });
+
+    it("自动压缩不受门槛约束：紧急带正文再小也要压", async () => {
+      const { flow } = makeFlow({ thresholds: { minRangeChars: 5_000 } });
+      // 1020/800 = 127.5%，落在紧急带；夹具正文只有几十字符
+      expect((await flow.run("auto")).status).toBe("committed");
     });
   });
 });

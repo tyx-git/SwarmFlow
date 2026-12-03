@@ -14,6 +14,7 @@ import {
   COMPACT_MIN_CONTINUATION_CHARS,
   COMPACT_MIN_PRESSURE_BENEFIT_CAP_TOKENS,
   COMPACT_MIN_PRESSURE_BENEFIT_RATIO,
+  COMPACT_MIN_RANGE_CHARS,
   COMPACT_MIN_SUMMARY_CHARS,
   COMPACT_PRESSURE_PCT,
   COMPACT_WORKSPACE_FLOOR_PCT,
@@ -30,6 +31,8 @@ export interface CompactThresholds {
   minPressureBenefitCap: number;
   workspaceFloorPct: number;
   maxAutoPerTurn: number;
+  // 一批候选正文的字符下限：低于它不值得为压缩调一次摘要（只对 manual 生效）。
+  minRangeChars: number;
   // 单条摘要的字符下限：低于它视为没有真正压缩。
   minSummaryChars: number;
   maxSummaryChars: number;
@@ -44,6 +47,7 @@ export const DEFAULT_THRESHOLDS: CompactThresholds = {
   minPressureBenefitCap: COMPACT_MIN_PRESSURE_BENEFIT_CAP_TOKENS,
   workspaceFloorPct: COMPACT_WORKSPACE_FLOOR_PCT,
   maxAutoPerTurn: COMPACT_MAX_AUTO_PER_TURN,
+  minRangeChars: COMPACT_MIN_RANGE_CHARS,
   minSummaryChars: COMPACT_MIN_SUMMARY_CHARS,
   maxSummaryChars: COMPACT_MAX_SUMMARY_CHARS,
   minContinuationChars: COMPACT_MIN_CONTINUATION_CHARS,
@@ -110,6 +114,10 @@ export function resolveThresholds(overrides?: Partial<CompactThresholds>): Compa
   }
   if (!Number.isInteger(merged.maxAutoPerTurn) || merged.maxAutoPerTurn < 1) {
     invalid("maxAutoPerTurn", merged.maxAutoPerTurn, "expected positive integer");
+  }
+  // 0 表示关闭门槛；负数没有意义。
+  if (!Number.isInteger(merged.minRangeChars) || merged.minRangeChars < 0) {
+    invalid("minRangeChars", merged.minRangeChars, "expected non-negative integer");
   }
   if (!Number.isInteger(merged.minSummaryChars) || merged.minSummaryChars < 1) {
     invalid("minSummaryChars", merged.minSummaryChars, "expected positive integer");

@@ -49,6 +49,8 @@ async function seedCompacted(): Promise<MemoryStore> {
     manager: new ContextManager(budget),
     summarize,
     preserveRecentMessages: 2,
+    // 夹具正文远小于 manual 的最小压缩量门槛，这里显式关掉；门槛本身由 compact.test.ts 覆盖。
+    thresholds: { minRangeChars: 0 },
   });
   const result = await flow.run("manual");
   expect(result.status).toBe("committed");
@@ -209,6 +211,8 @@ describe("ContextSession 检索与报告", () => {
       manager: new ContextManager(budget),
       summarize,
       preserveRecentMessages: 1,
+      // 同上：夹具正文远小于 manual 门槛。
+      thresholds: { minRangeChars: 0 },
     });
     log.append(createUserMessage("user-004", 4, "another question"));
     log.append(createAssistantText("asst-004", 4, 1, "another answer"));

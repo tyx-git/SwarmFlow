@@ -187,6 +187,8 @@ export async function runRecallCase(case_: RecallCase, mode: SummarizerMode): Pr
     }),
     summarize: makeSummarize(mode, case_.requirements),
     preserveRecentMessages: case_.compactions[0]?.preserveRecentMessages,
+    // 召回用例逐轮小步压缩，单次正文远小于 manual 的最小压缩量门槛。
+    thresholds: { minRangeChars: 0 },
   });
 
   log.appendMany([createSystemPrompt(log.ids.next("system_prompt"), RECALL_SYSTEM_PROMPT)]);

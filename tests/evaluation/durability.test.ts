@@ -144,6 +144,8 @@ describe("持久化与可重放", () => {
         store,
         manager: makeManager(),
         preserveRecentMessages: 2,
+        // 本用例关心的是物证与可重放，夹具正文远小于 manual 的最小压缩量门槛。
+        thresholds: { minRangeChars: 0 },
         summarize: async (request) => ({
           summaries: request.ranges.map((range, index) => ({
             rangeIndex: index,
@@ -262,6 +264,8 @@ describe("压缩与并发追加共存", () => {
         store,
         manager: makeManager(),
         preserveRecentMessages: 1,
+        // 同上：夹具正文远小于 manual 的最小压缩量门槛。
+        thresholds: { minRangeChars: 0 },
         summarize: async (request) => {
           await gate;
           return {
