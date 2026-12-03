@@ -78,13 +78,17 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 1. 取活动窗口内可压缩范围：`selectFoldableEntries`（唯一判定，见 api.md §5）排除 protected 条目、最近 N 条/最近 X token，
    最后把切点对齐到 **turn 组边界**（见 §3.2 的最后两条）。
 2. 按 `RANGE_MAX_ENTRIES = 40` 把候选切成多个 range，每个 range 带 `text`（`renderEntry` 拼接）与 `tokenEstimate`。
-3. 一次 `summarize({ ranges, turnIndex, maxSummaryChars })` 调用拿回全部摘要与 continuation；单组摘要上限 `MAX_SUMMARY_CHARS = 20000`（字符，不是 token）。
-4. 校验每个 range 都有摘要且长度 ≤ 上限，否则 `E_COMPACT_NO_REDUCTION`；全部通过才继续。
-5. 高压带的收益门槛：`候选 token 合计 − 摘要 token 合计 < max(5000, 1% × budget)` → `skipped(low_benefit)`，
-   不写归档、不写 checkpoint，状态完全不变。紧急带跳过此步。
+3. 一次 `summarize({ ranges, turnIndex, maxSummaryChars })` 调用拿回全部摘要与 continuation；单组摘要长度必须落在 `MIN_SUMMARY_CHARS = 50` … `MAX_SUMMARY_CHARS = 20000`（字符，按词切会是 token；下限对齐 billion-context 的 `compress.minSummaryLength`）。
+4. 校验每个 range 都有摘要且长度在上下限之内，否则 `E_COMPACT_NO_REDUCTION`；全部通过才继续。
+   没有下限时「一个字符的摘要」也算压缩完成，折叠掉几千 token 只换回一行字，等于静默丢内容。
+5. 高压带的收益门槛：`候选 token 合计 − 摘要与 compact_context token 合计 < max(5000, 1% × budget)` → `skipped(low_benefit)`，
+   不写归档、不写 checkpoint，状态完全不变。紧急带跳过此步。调用摘要之前还有一次上限预判：
+   候选总量本身就不足门槛时直接跳过，不浪费一次模型请求。
 6. 汇总摘要 token 超过 `budget × (1 − workspaceFloorPct)` 时 `E_COMPACT_WORKSPACE_LOW`。
 
-> 现状与设计差异（必须知道）：`maxPhaseRounds`（默认 10）只在校验层存在，`CompactFlow` **一次性提交全部 range**，没有多轮 phase。`COMPACT_VERBATIM_*` 三个上限同样只在 `src/env.ts` 定义、未实现——摘要正文完全由模型决定。continuation 会被校验（长度/控制标记），但**只用于计算摘要 token 数，不写入日志**，模型看不到它。这三项是 Phase 2 的待补工作，不要按本文档的旧描述去理解运行时行为。
+> 提交时的三个产物：`compact_marker`（划窗口）、`compact_context`（固定引言 + continuation）、N 条 `summary`。
+> continuation 会与引言一起写进 `compact_context`，因此真实占用活动窗口、也真实出现在模型可见的历史里；
+> 摘要的 `topic`（模型给的一句话标签）写进 summary 的 `meta.topic`，只服务检索排序，不进正文（正文须逐字节稳定）。
 
 ### 3.2 保护规则
 
@@ -100,7 +104,9 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 - 反向切分同样被禁止：调用折叠、结果留下会让 OpenAI wire 收到「call 已消失的 result」直接 400。
   `projectToApiMessages({ enforceToolCallProtocol: true })` 对孤儿 `tool_result` **双向**报 `E_CONTEXT_PROJECTION_INVALID`
   （既检查「call 缺 result」，也检查「result 缺 call」），这是切点安全的最后一道断言。
-- 摘要中保留 verbatim 片段的三个上限（`VERBATIM_USER_CAP`/`ASSISTANT_CAP`/`TOOL_CAP`）**尚未实现**（见 §3.1 的差异说明）。
+- 摘要正文完全由模型决定，代码只校验长度区间（`MIN_SUMMARY_CHARS`…`MAX_SUMMARY_CHARS`）；
+  没有 verbatim 片段配额的强制约束——按 billion-context 的经验，硬性截断摘要里的原话
+  会让模型为了「凑长度」写空话，收益是负的。
 
 ### 3.3 continuation 校验
 
@@ -125,6 +131,10 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 规则：
 
 - `topic` 可选，20 字以内；`N` 为覆盖条目数。
+- 运行时**不要求**摘要正文包含上述头部/脚注结构（模型自由写），代码只校验长度区间；
+  模型返回的 `topic` 落到 summary 的 `meta.topic`，检索时前置为关键词，不进正文。
+- 摘要正文必须逐字节稳定（C-2）：同一段历史重复出现在不同请求里必须产生同一份文本，
+  因此 topic 之类的元数据一律放 `meta`，不拼进 `text`。
 - `coveredEntryIds` 去重、按日志顺序；`coveredRefs` 记录首尾 `m` 编号。
 - 单条摘要超过 `MAX_SUMMARY_CHARS`：拆成多个摘要条目（同一 `compactIndex`），不允许截断正文。
 - 摘要不得包含未转义的 `§xxxx§` 标记；写入前剥离。
@@ -157,9 +167,9 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 | --- | --- | --- |
 | E_CONTEXT_BUDGET_INVALID | 预算 ≤ 0 或窗口缺失 | 修正 settings/model 配置 |
 | E_COMPACT_CONTINUATION_INVALID | continuation 长度/内容不合法 | 重试压缩或降低贪心范围 |
-| E_COMPACT_NO_REDUCTION | 压缩没有产生摘要 | 跳过本次；记录告警 |
-| E_COMPACT_TURN_LIMIT | —（不抛出） | 单 turn 自动压缩超限改为返回 `skipped(turn_limit)`，换 turn 自动恢复 |
-| E_COMPACT_WORKSPACE_LOW | 压缩后剩余预算 < 40% | 拆分更大范围或减少 verbatim |
+| E_COMPACT_NO_REDUCTION | 压缩没有产生摘要，或摘要长度越界 | 跳过本次；记录告警 |
+| E_COMPACT_UNKNOWN | 摘要阶段抛出了非 `ToolsResult` 的异常 | 包成失败结果返回，本次不提交 |
+| E_COMPACT_WORKSPACE_LOW | 压缩后剩余预算 < 40% | 拆分更大范围或减少摘要篇幅 |
 | E_COMPACT_ARCHIVE_REQUIRED | archive 写失败/不可写 | 中止提交，保留原日志 |
 
 ## 7. 加载与恢复

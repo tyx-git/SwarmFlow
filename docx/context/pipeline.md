@@ -79,7 +79,6 @@ export type InternalMessage = Record<string, unknown>;
 export interface ApiProjectionOptions {
   systemPrompt?: string;               // 快照；缺省回退到日志里最后一条 system_prompt
   resolveImageRef?: (refPath: string) => { data: string; media_type: string } | null;
-  resolveReasoningState?: (value: unknown) => unknown | null;  // Phase 1 未接线，仅保留签名
   requiresAlternatingRoles?: boolean;
   enforceToolCallProtocol?: boolean;
   ephemeralTail?: string;              // 不写日志，标记 _ephemeral_tail
@@ -131,7 +130,7 @@ export interface ApiProjectionOptions {
 
 - 投影层只输出 `InternalMessage`，**不**包含 wire 专有字段（如 `cache_control`、`encrypted_content` 的位置）；由 adapter 决定放置。
 - 工具结果中的图片通过 `_contentBlocks` 携带，adapter 负责转 base64/data URL；`resolveImageRef` 失败时丢弃该块并在 `tool_result.content` 末尾追加 `[image omitted]`。
-- reasoning 目前只取 `content.text`（多段以空行拼接进 assistant 的 `thinking`）；密封 reasoning 的 `content.encrypted` 原样透传。`resolveReasoningState` 已在签名中预留，Phase 1 **未接线**——投影不做 `ThinkingArtifact` 解析，adapter 拿到的是字符串。
+- reasoning 目前只取 `content.text`（多段以空行拼接进 assistant 的 `thinking`）；密封 reasoning 的 `content.encrypted` 原样透传。投影不做 `ThinkingArtifact` 解析，adapter 拿到的是字符串；真要把密封状态完整还原给 provider，需要先定义 artifact 的投影契约（列入 Phase 2）。
 - `ephemeralTail` 必须在角色归一化之后追加，且 adapter 不得在它之后放置缓存断点。
 
 ## 6. 缓存稳定性

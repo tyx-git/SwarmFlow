@@ -325,12 +325,16 @@ for summary in 追加顺序:
 
 | 来源 | id | kind | text | 附加字段 |
 | --- | --- | --- | --- | --- |
-| 压缩块 summary | summary 的 entry id | `summary` | summary 正文 | `blockId`（= 所属 checkpointId）、`turnIndex`、`timestamp` |
+| 压缩块 summary | summary 的 entry id | `summary` | `meta.topic`（有则前置）+ summary 正文 | `blockId`（= 所属 checkpointId）、`turnIndex`、`timestamp` |
 | 会话条目（含已归档） | entry id | `entry` | 条目正文 `content.text` | `turnIndex`、`timestamp`、`archiveFile`（仅归档条目） |
 
 约束：
 
 - summary 只收**活跃**的：已被更晚 summary 覆盖的旧摘要不进索引，否则同一条需求会重复占满 topK，把承载它的原始条目挤下去。
+- `compact_context` **不进索引**：它是每次提交都写一条的固定引言（外加 continuation），本身不承载独有信息；
+  进索引后每次压缩都会多出几份几乎相同的文档，靠新鲜度挤占 topK。折叠过的正文由 summary 与归档条目代表。
+- summary 的 `meta.topic` 是模型给的一句话标签，只在检索里当关键词前置，不改动正文（正文必须逐字节稳定）；
+  同一摘要被多次检索会得到同样的文本，因此不影响缓存稳定性。
 - entry 收全部有正文的条目（`apiRole !== null` 且 `content.text` 非空），包括仍在活动窗口里的——检索是只读的补充手段，重复命中不会污染上下文，漏召回才会。
 - `archiveFile` 不来自条目本身（原始条目没有 checkpointId）：用 summary 的 `coveredEntryIds` 反推「条目 → checkpointId」，再经 checkpoint 记录的 `archiveFile` 解析；给出 `archiveDir` 时拼成绝对路径。
 - 投影时不改写正文；摘录生成见 `buildExcerpt`（折叠空白、以首个命中为中点取窗口）。

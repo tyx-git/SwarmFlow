@@ -40,7 +40,7 @@ export type ContextErrorCode =
   | "E_CONTEXT_CHECKPOINT_MISMATCH"
   | "E_COMPACT_CONTINUATION_INVALID"
   | "E_COMPACT_NO_REDUCTION"
-  | "E_COMPACT_TURN_LIMIT"
+  | "E_COMPACT_UNKNOWN"
   | "E_COMPACT_WORKSPACE_LOW"
   | "E_COMPACT_ARCHIVE_REQUIRED";
 ```
@@ -94,6 +94,7 @@ export function createCompactContext(
 export function createSummary(
   id: string, turnIndex: number, checkpointId: string, text: string,
   coveredEntryIds: readonly string[], coveredRefs: readonly string[], summaryDepth: number,
+  topic?: string,   // → meta.topic，只服务检索；不进 content（正文须逐字节稳定）
 ): LogEntry<"summary">;
 export function createTokenUpdate(
   id: string, turnIndex: number, usage: {
@@ -238,7 +239,6 @@ export type InternalMessage = Record<string, unknown>;
 export interface ApiProjectionOptions {
   systemPrompt?: string;
   resolveImageRef?: (refPath: string) => { data: string; mediaType: string } | null;
-  resolveReasoningState?: (value: unknown) => unknown | null;
   requiresAlternatingRoles?: boolean;
   enforceToolCallProtocol?: boolean;
   ephemeralTail?: string;
@@ -335,12 +335,11 @@ export interface CompactDeps {
   preserveRecentMessages?: number;
   preserveRecentTokens?: number;
   protectedTools?: readonly string[];
-  now?: () => number;
 }
 
 export type CompactResult =
   | { status: "committed"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number; postTokens: number }
-  | { status: "skipped"; reason: "already_running" | "below_threshold" | "no_candidates" | "turn_limit" | "low_benefit" | "no_reduction" }
+  | { status: "skipped"; reason: "already_running" | "below_threshold" | "no_candidates" | "turn_limit" | "low_benefit" }
   | { status: "failed"; error: DataError };
 
 export class CompactFlow {
@@ -609,7 +608,7 @@ export function openContextSession(options: ContextSessionOptions): ContextSessi
 | E_CONTEXT_CHECKPOINT_MISMATCH | storage/load | checkpoint 与 marker/summary/archive 不一致且**无法修复**（修复只追求丢弃坏 checkpoint） | 丢弃 checkpoint 并从日志重建；仅在日志自相矛盾时抛出 |
 | E_COMPACT_CONTINUATION_INVALID | compact/flow | continuation 不合法 | 重试压缩 |
 | E_COMPACT_NO_REDUCTION | compact/flow | 无摘要产出 | 跳过并告警 |
-| E_COMPACT_TURN_LIMIT | — | **不再抛出**（单 turn 自动压缩超限返回 `skipped(turn_limit)`） | 换 turn 后自动恢复 |
+| E_COMPACT_UNKNOWN | compact/flow | 摘要阶段抛出非 `ToolsResult` 的异常 | 包成失败结果，本次不提交 |
 | E_COMPACT_WORKSPACE_LOW | compact/flow | 剩余预算 <40% | 调整范围/重试 |
 | E_COMPACT_ARCHIVE_REQUIRED | compact/flow | archive 写失败 | 中止提交（零副作用） |
 | SEARCH_CONTEXT_UNAVAILABLE | search_context 工具 | `ToolContext.searchContext` 未注入 | session 启动时注入 provider |
