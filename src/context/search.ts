@@ -1,5 +1,9 @@
 // 压缩历史的检索：把 provider 返回的文档按相关度排序，并生成便于阅读的摘录。
-// 本模块是纯函数，不做 I/O；真实文档来源由上下文存储实现后注入。
+// 本模块的排序/摘录是纯函数；文档来源由 buildSearchDocuments 从日志与归档组装。
+import { join } from "node:path";
+import type { LogEntry } from "./entry/types.js";
+import type { CheckpointRecord } from "./storage/types.js";
+import { buildActiveContextView, isSummary } from "./window.js";
 
 export interface SearchDocument {
   // entry id 或 compression block id。
@@ -140,4 +144,79 @@ export function buildExcerpt(
   let excerpt = collapsed.slice(start, end);
   if (excerpt.length > budget) excerpt = excerpt.slice(0, budget);
   return `${prefix ? "…" : ""}${excerpt}${suffix ? "…" : ""}`;
+}
+
+function entryText(entry: LogEntry): string | null {
+  const content = entry.content as Record<string, unknown> | null;
+  if (content === null || typeof content !== "object") return null;
+  const text = content["text"];
+  return typeof text === "string" ? text : null;
+}
+
+/**
+ * 把日志组装成可检索文档。两类来源：
+ * - summary：只收活跃摘要。已被更晚摘要覆盖的旧摘要不进索引，否则同一条需求会重复占满
+ *   topK，把承载它的原始条目挤下去。
+ * - entry：所有带文本消息正文的条目，含已归档的原条目（这就是压缩后仍能召回需求的依据）。
+ */
+export function buildSearchDocuments(
+  entries: readonly LogEntry[],
+  checkpoints: readonly CheckpointRecord[] = [],
+  archiveDir?: string,
+): SearchDocument[] {
+  const activeSummaryIds = new Set(buildActiveContextView(entries).summaries.map((summary) => summary.id));
+
+  // 归档原条目不带 checkpointId，只有摘要/compact_context 带：用摘要的覆盖范围把
+  // 「条目 → 归档文件」反推出来；更深的摘要（后出现）覆盖更早的映射。
+  const checkpointByEntryId = new Map<string, string>();
+  for (const entry of entries) {
+    if (!isSummary(entry)) continue;
+    const checkpointId = entry.meta?.["checkpointId"];
+    if (typeof checkpointId !== "string") continue;
+    for (const coveredId of entry.content.coveredEntryIds) checkpointByEntryId.set(coveredId, checkpointId);
+  }
+  const archiveFileByCheckpoint = new Map<string, string>();
+  for (const checkpoint of checkpoints) archiveFileByCheckpoint.set(checkpoint.checkpointId, checkpoint.archiveFile);
+  const resolveArchiveFile = (entryId: string): string | undefined => {
+    const checkpointId = checkpointByEntryId.get(entryId);
+    if (!checkpointId) return undefined;
+    const archiveFile = archiveFileByCheckpoint.get(checkpointId) ?? `${checkpointId}.jsonl`;
+    return archiveDir ? join(archiveDir, archiveFile) : archiveFile;
+  };
+
+  const documents: SearchDocument[] = [];
+  for (const entry of entries) {
+    if (entry.type === "summary" && !activeSummaryIds.has(entry.id)) continue;
+    if (entry.apiRole === null) continue;
+    const text = entryText(entry);
+    if (text === null || text.length === 0) continue;
+    documents.push({
+      id: entry.id,
+      kind: entry.type === "summary" ? "summary" : "entry",
+      text,
+      turnIndex: entry.turnIndex,
+      timestamp: entry.timestamp,
+      ...(entry.type === "summary" ? { blockId: entry.meta?.["checkpointId"] as string | undefined } : {}),
+      ...(entry.archived ? { archiveFile: resolveArchiveFile(entry.id) } : {}),
+    });
+  }
+  return documents;
+}
+
+export interface ContextSearchProviderDeps {
+  // 只读视图：每次 search 都重新组装文档，压缩提交后无需重建索引。
+  log: { entries: readonly LogEntry[] };
+  store?: { readCheckpoints(): Promise<readonly CheckpointRecord[]> };
+  // 归档目录；给出时 archiveFile 为绝对路径，否则为归档文件名。
+  archiveDir?: string;
+}
+
+export function createContextSearchProvider(deps: ContextSearchProviderDeps): SearchProvider {
+  return {
+    async search(query: string, limit: number): Promise<readonly SearchDocument[]> {
+      const checkpoints = deps.store ? await deps.store.readCheckpoints() : [];
+      const documents = buildSearchDocuments(deps.log.entries, checkpoints, deps.archiveDir);
+      return rankSearchDocuments(documents, query, limit).map((hit) => hit.document);
+    },
+  };
 }

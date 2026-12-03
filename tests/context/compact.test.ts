@@ -49,6 +49,7 @@ function makeFlow(options: {
   thresholds?: Partial<CompactThresholds>;
   summarize?: SummarizeFn;
   usage?: { inputTokens?: number; outputTokens?: number };
+  seedLog?: (log: JsonlContextLog) => void;
 } = {}): {
   store: MemoryStore;
   log: JsonlContextLog;
@@ -56,7 +57,8 @@ function makeFlow(options: {
 } {
   const store = new MemoryStore();
   const log = new JsonlContextLog(store);
-  seed(log, options.usage);
+  if (options.seedLog) options.seedLog(log);
+  else seed(log, options.usage);
   const manager = new ContextManager({
     getModelConfig: () => ({ context_length: 1000, max_output_tokens: 200 }),
     getBudgetPercent: () => 100,
@@ -172,5 +174,71 @@ describe("CompactFlow", () => {
     expect(await flow.run("manual")).toEqual({ status: "skipped", reason: "already_running" });
     release();
     expect((await first).status).toBe("committed");
+  });
+
+  it("auto 次数只在当前 turn 计数：换 turn 后重新可用（不随会话增长）", async () => {
+    const { log, flow } = makeFlow({ thresholds: { maxAutoPerTurn: 1 } });
+    expect((await flow.run("auto")).status).toBe("committed");
+    expect(await flow.run("auto")).toEqual({ status: "skipped", reason: "turn_limit" });
+
+    log.append(createUserMessage("user-004", 4, "next turn"));
+    log.append(createTokenUpdate("tok-002", 4, { inputTokens: 900, outputTokens: 120, source: "usage" }));
+    expect((await flow.run("auto")).status).toBe("committed");
+  });
+
+  // 两极阈值：低压不压、高压看收益、紧急不看收益。budget=800。
+  describe("分带阈值", () => {
+    it("低压带（< 75%）不压缩", async () => {
+      const { flow } = makeFlow({ usage: { inputTokens: 400, outputTokens: 100 } });
+      // 500 / 800 = 62.5%
+      expect(await flow.run("auto")).toEqual({ status: "skipped", reason: "below_threshold" });
+    });
+
+    it("高压带（75%..95%）回收不足时跳过，不提交零收益的压缩", async () => {
+      const { store, flow } = makeFlow({
+        usage: { inputTokens: 600, outputTokens: 60 },
+        // 700/800 = 87.5%，落在高压带
+        thresholds: { minPressureBenefitCap: 10_000 },
+      });
+      // 候选内容极小，回收量远不及 10000 token 的门槛
+      expect(await flow.run("auto")).toEqual({ status: "skipped", reason: "low_benefit" });
+      expect(store.archives).toHaveLength(0);
+      expect(store.records.some((record) => record.op === "checkpoint")).toBe(false);
+    });
+
+    it("高压带收益达标时提交", async () => {
+      const { flow } = makeFlow({
+        // 大段正文，折叠能真正回收 token；门槛设为 0 只要求「不增反减」。
+        seedLog: (log) => {
+          for (let turn = 1; turn <= 3; turn += 1) {
+            log.append(createUserMessage(`user-00${turn}`, turn, "x".repeat(4_000)));
+            log.append(createAssistantText(`asst-00${turn}`, turn, 1, "y".repeat(4_000)));
+          }
+          log.append(createTokenUpdate("tok-001", 3, {
+            inputTokens: 600,
+            outputTokens: 60,
+            source: "usage",
+          }));
+        },
+        thresholds: { minPressureBenefitCap: 0, minPressureBenefitRatio: 0, maxAutoPerTurn: 5 },
+      });
+      expect((await flow.run("auto")).status).toBe("committed");
+    });
+
+    it("紧急带（>= 95%）跳过收益门槛直接压缩", async () => {
+      const { flow } = makeFlow({
+        // 1020/800 = 127.5%，落在紧急带；门槛设得很高也不拦
+        thresholds: { minPressureBenefitCap: 1_000_000 },
+      });
+      expect((await flow.run("auto")).status).toBe("committed");
+    });
+
+    it("紧急带仍受 turn 上限保护，避免救不回来时无限重试", async () => {
+      const { flow } = makeFlow({
+        thresholds: { minPressureBenefitCap: 1_000_000, maxAutoPerTurn: 1 },
+      });
+      expect((await flow.run("auto")).status).toBe("committed");
+      expect(await flow.run("auto")).toEqual({ status: "skipped", reason: "turn_limit" });
+    });
   });
 });

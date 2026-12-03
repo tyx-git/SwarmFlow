@@ -1,20 +1,19 @@
 // 长任务的需求召回：跑几十轮 → 中途压缩多次（每轮之间还在继续干活）→ 还能按需求把承载它的条目检索出来。
-// 关键取舍：召回（rankSearchDocuments + 含归档原条目的索引）是系统能力，必须 100%；
+// 关键取舍：召回（rankSearchDocuments + buildSearchDocuments 组装的含归档原条目索引）是系统能力，必须 100%；
 // 摘要保留率取决于摘要器质量，所以同一份日志用「忠实」和「有损」两个摘要器各跑一遍：
 // 忠实摘要器下保留率必须是 1.0（系统不能自己丢东西），有损摘要器下的损失只作指标上报，由检索兜底。
 import {
   CompactFlow,
   ContextManager,
   JsonlContextLog,
+  buildSearchDocuments,
   createAssistantText,
   createSystemPrompt,
   createTokenUpdate,
   createUserMessage,
-  buildActiveContextView,
   projectToApiMessages,
   rankSearchDocuments,
   type LogEntry,
-  type SearchDocument,
   type SummarizeRequest,
   type SummarizeResult,
 } from "../../../src/context/index.js";
@@ -146,13 +145,6 @@ export function makeSummarize(mode: SummarizerMode, requirements: readonly Recal
   };
 }
 
-function entryText(entry: LogEntry): string | null {
-  const content = entry.content as Record<string, unknown> | null;
-  if (content === null || typeof content !== "object") return null;
-  const text = content["text"];
-  return typeof text === "string" ? text : null;
-}
-
 function buildEntries(
   log: JsonlContextLog,
   items: readonly { turn: number; role: "user" | "assistant"; text: string }[],
@@ -180,27 +172,6 @@ function activeText(log: JsonlContextLog): string {
 function systemMessage(log: JsonlContextLog): string {
   const messages = projectToApiMessages(log.entries, { systemPrompt: RECALL_SYSTEM_PROMPT }).messages;
   return String(messages[0]?.["content"] ?? "");
-}
-
-function buildIndex(log: JsonlContextLog): SearchDocument[] {
-  // 已被更晚摘要覆盖的旧摘要不进索引：它们的正文已经被折叠进新摘要，
-  // 留在索引里只会让同一条需求重复占满 topK，把承载需求的原始条目挤下去。
-  const activeSummaryIds = new Set(buildActiveContextView(log.entries).summaries.map((summary) => summary.id));
-  const documents: SearchDocument[] = [];
-  for (const entry of log.entries) {
-    if (entry.type === "summary" && !activeSummaryIds.has(entry.id)) continue;
-    const text = entryText(entry);
-    if (text === null || entry.apiRole === null) continue;
-    documents.push({
-      id: entry.id,
-      kind: entry.type === "summary" ? "summary" : "entry",
-      text,
-      turnIndex: entry.turnIndex,
-      timestamp: entry.timestamp,
-      archiveFile: entry.archived ? (entry.meta["checkpointId"] as string | undefined) : undefined,
-    });
-  }
-  return documents;
 }
 
 export async function runRecallCase(case_: RecallCase, mode: SummarizerMode): Promise<RecallOutcome> {
@@ -268,7 +239,7 @@ export async function runRecallCase(case_: RecallCase, mode: SummarizerMode): Pr
   appendUntil(Number.POSITIVE_INFINITY);
   await log.flush();
 
-  const index_ = buildIndex(log);
+  const index_ = buildSearchDocuments(log.entries, await store.readCheckpoints());
   const queries: RecallQueryResult[] = case_.queries.map((query) => {
     const hits = rankSearchDocuments(index_, query.query, query.topK);
     const hitRank = hits.findIndex((hit) => hit.document.turnIndex === query.expectTurn);

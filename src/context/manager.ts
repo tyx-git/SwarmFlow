@@ -1,7 +1,7 @@
 // 预算计算：模型窗口 × settings 百分比，决定何时需要压缩。
 // 预算无效（缺 context_length、百分比越界、扣完输出为负）时抛 E_CONTEXT_BUDGET_INVALID。
 import { contextError } from "./error.js";
-import { DEFAULT_THRESHOLDS, type CompactThresholds } from "./compact/threshold.js";
+import { DEFAULT_THRESHOLDS, resolvePressureBand, type CompactThresholds } from "./compact/threshold.js";
 
 export interface ModelBudgetConfig {
   context_length?: number;
@@ -78,13 +78,13 @@ export class ContextManager {
   }
 
   // 返回闭包：调用方在每次 provider 响应后用它判断是否需要 mid_turn 压缩。
+  // 与 CompactFlow 共用同一套分带：低压不压、高压要看收益、紧急不看。
   buildCompactCheck(): (inputTokens: number, outputTokens: number, hasToolCalls: boolean) => CompactCheck {
     const { budget } = this.budgetInfo();
     return (inputTokens, outputTokens, hasToolCalls) => {
-      const total = inputTokens + outputTokens;
-      const over = total > budget * this.thresholds.triggerPct;
+      const band = resolvePressureBand(inputTokens + outputTokens, budget, this.thresholds);
       return {
-        compactNeeded: hasToolCalls && over,
+        compactNeeded: hasToolCalls && band !== "low",
         scenario: hasToolCalls ? "mid_turn" : "before_turn",
       };
     };

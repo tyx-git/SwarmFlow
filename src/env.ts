@@ -71,8 +71,15 @@ export const MAX_LIMIT = 50;
 // 单值来源：compact/threshold.ts 只负责组装成 CompactThresholds 对象。
 // ------------------------------------------------------------------
 
-// 上下文超过预算的 80% 时触发自动压缩（before_turn / mid_turn）。
-export const COMPACT_TRIGGER_PCT = 0.8;
+// 上下文压缩的两极阈值（对齐 billion-context 的 nudge 分带）。
+// 高压带起点：越过即进入压力带，可以开始自动压缩。
+export const COMPACT_PRESSURE_PCT = 0.75;
+// 紧急带起点：越过即无论能回收多少都必须压缩（跳过收益门槛与节拍）。
+export const COMPACT_EMERGENCY_PCT = 0.95;
+// 压力带的收益门槛：本次至少能回收「预算的 1%，且不超过 5000 token」才值得压缩。
+// 紧急带不受此限制；否则「重新摘要一个等大的 summary」会形成零收益循环。
+export const COMPACT_MIN_PRESSURE_BENEFIT_RATIO = 0.01;
+export const COMPACT_MIN_PRESSURE_BENEFIT_CAP_TOKENS = 5_000;
 
 // 压缩后至少保留预算的 40% 给后续工作，否则拒绝提交。
 export const COMPACT_WORKSPACE_FLOOR_PCT = 0.4;

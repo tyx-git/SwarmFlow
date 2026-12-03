@@ -34,12 +34,6 @@ function textOf(entry: LogEntry): string {
   return typeof content["text"] === "string" ? content["text"] : "";
 }
 
-function isDiscardable(entry: LogEntry): boolean {
-  if (entry.discarded) return true;
-  if (entry.archived && entry.content === null) return true;
-  return false;
-}
-
 interface RoundGroup {
   entries: LogEntry[];
 }
@@ -60,13 +54,14 @@ export function projectToApiMessages(
   const windowEntries = entries.slice(view.startIndex);
   const includedSummaryIds = new Set(view.summaries.map((summary) => summary.id));
 
-  // 保留日志顺序：summary 在原位置，被覆盖的条目不投影。
+  // 可见性只有 buildActiveContextView 一份定义（I-13）：投影不再自己重算
+  // 「归档但正文未清」是否可投影。summary 保留在原位置只是为了保持
+  // 轮次聚合的边界语义，内容仍由上面的 summaries 统一插入。
+  const visibleIds = new Set(view.visible.map((entry) => entry.id));
   const items = windowEntries.filter((entry) => {
     if (entry.type === "system_prompt") return false;
-    if (includedSummaryIds.has(entry.id)) return true;
-    if (entry.type === "summary") return false;
-    if (view.covered.has(entry.id)) return false;
-    return !isDiscardable(entry);
+    if (entry.type === "summary") return includedSummaryIds.has(entry.id);
+    return visibleIds.has(entry.id);
   });
 
   // compact_context 固定排在 summaries 之前（C-3）。
@@ -121,6 +116,15 @@ export function projectToApiMessages(
     return false;
   };
 
+  // 先在整条可见流里收集将被投影的 callId：轮次分组与单独条目共用这一份集合，
+  // 否则「结果单独出现」的路径会绕过工具协议校验。
+  const projectedCallIds = new Set<string>();
+  for (const entry of items) {
+    if (entry.type !== "tool_call") continue;
+    const content = entry.content as EntryContent<"tool_call">;
+    projectedCallIds.add(content.id);
+  }
+
   // 先按发生顺序输出独立条目（user/agent_result/tool_result 等），再按轮次插入 assistant 组。
   // 简化实现：两趟——先确定每组的锚点条目位置，按 items 顺序遍历时输出。
   const emittedGroups = new Set<string>();
@@ -157,7 +161,16 @@ export function projectToApiMessages(
       continue;
     }
     if (entry.type === "tool_result") {
-      messages.push(toolResultMessage(entry as LogEntry<"tool_result">));
+      const result = entry as LogEntry<"tool_result">;
+      // 结果单独出现（它的 assistant 轮次已被折叠）时也走同一套协议校验：
+      // 丢掉的 call 不会因为「不在同一个组里」而变得合法。
+      if (!projectedCallIds.has(result.content.toolCallId) && options.enforceToolCallProtocol) {
+        throw contextError(
+          "E_CONTEXT_PROJECTION_INVALID",
+          `tool_result ${result.content.toolCallId} (${result.content.toolName}) has no matching tool_call`,
+        );
+      }
+      messages.push(toolResultMessage(result));
       cursor += 1;
       continue;
     }
@@ -272,9 +285,17 @@ function emitRoundGroup(
   }
 
   // 没有对应 tool_call 的孤立 tool_result：按日志顺序补在末尾。
+  // 这类结果没有「结果还没到」的合法解释（call 早就发过），所以严格模式下必须报错而不是静默补齐：
+  // 折叠切点曾把 call 留在已折叠侧、result 留在窗口里，正是靠这条断言暴露的。
   const callIds = new Set(calls.map((call) => call.id));
   for (const result of results) {
     if (callIds.has(result.content.toolCallId)) continue;
+    if (options.enforceToolCallProtocol) {
+      throw contextError(
+        "E_CONTEXT_PROJECTION_INVALID",
+        `tool_result ${result.content.toolCallId} (${result.content.toolName}) has no matching tool_call`,
+      );
+    }
     messages.push(toolResultMessage(result));
   }
 }

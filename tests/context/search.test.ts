@@ -1,10 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  createUserMessage,
+  createCompactMarker,
+  createSummary,
+  createSystemPrompt,
+  createToolCall,
+  createAssistantText,
+} from "../../src/context/entry/factories.js";
+import type { LogEntry } from "../../src/context/entry/types.js";
+import {
   buildExcerpt,
+  buildSearchDocuments,
+  createContextSearchProvider,
   rankSearchDocuments,
   type SearchDocument,
 } from "../../src/context/search.js";
+import type { CheckpointRecord } from "../../src/context/storage/types.js";
 
 function makeDocument(
   overrides: Partial<SearchDocument> & { id: string; text: string },
@@ -107,5 +119,85 @@ describe("buildExcerpt", () => {
 
   it("returns an empty string for blank text", () => {
     expect(buildExcerpt("   \n\t", "needle", 100)).toBe("");
+  });
+});
+
+describe("buildSearchDocuments", () => {
+  function checkpoint(checkpointId: string, compactIndex: number): CheckpointRecord {
+    return {
+      checkpointId,
+      archiveFile: `${checkpointId}.jsonl`,
+      archiveIndexFile: `${checkpointId}.meta.json`,
+      compactIndex,
+      scenario: "manual",
+      markerId: `cm-${String(compactIndex).padStart(3, "0")}`,
+      contextId: "§abcd§",
+    };
+  }
+
+  function foldedEntries(): LogEntry[] {
+    const user = createUserMessage("user-001", 1, "把命令转入后台");
+    user.archived = true;
+    const assistant = createAssistantText("asst-001", 1, 1, "收到");
+    assistant.archived = true;
+    return [
+      createSystemPrompt("sys-001", "system"),
+      createUserMessage("user-002", 2, "current turn"),
+      user,
+      assistant,
+      createCompactMarker("cm-001", 2, "auto_compact"),
+      createSummary("sum-001", 2, "cp-001", "压缩摘要：把命令转入后台", ["user-001", "asst-001"], ["m00001"], 1),
+    ];
+  }
+
+  it("只索引活跃摘要与带文本的条目，归档条目带 archiveFile", () => {
+    const documents = buildSearchDocuments(foldedEntries(), [checkpoint("cp-001", 1)]);
+    expect(documents.map((document) => [document.id, document.kind, document.archiveFile])).toEqual([
+      ["sys-001", "entry", undefined],
+      ["user-002", "entry", undefined],
+      ["user-001", "entry", "cp-001.jsonl"],
+      ["asst-001", "entry", "cp-001.jsonl"],
+      ["sum-001", "summary", undefined],
+    ]);
+    expect(documents[4].blockId).toBe("cp-001");
+  });
+
+  it("给出归档目录时 archiveFile 是绝对路径，并跳过无文本条目", () => {
+    const entries = [...foldedEntries(), createToolCall("tc-001", 1, 1, { id: "call-1", name: "read_file", arguments: {} })];
+    const documents = buildSearchDocuments(entries, [checkpoint("cp-001", 1)], "C:\\sessions\\s1\\archive");
+    const archived = documents.find((document) => document.id === "user-001");
+    expect(archived?.archiveFile).toBe("C:\\sessions\\s1\\archive\\cp-001.jsonl");
+    expect(documents.some((document) => document.id === "tc-001")).toBe(false);
+  });
+
+  it("被更晚摘要覆盖的旧摘要不进索引（否则会挤掉承载需求的原始条目）", () => {
+    const entries: LogEntry[] = [
+      createSystemPrompt("sys-001", "system"),
+      createUserMessage("user-001", 1, "需求原文"),
+      createCompactMarker("cm-001", 1, "auto_compact"),
+      createSummary("sum-001", 1, "cp-001", "旧摘要", ["user-001"], [], 1),
+      createCompactMarker("cm-002", 2, "auto_compact"),
+      createSummary("sum-002", 2, "cp-002", "新摘要", ["sum-001"], [], 2),
+      createUserMessage("user-002", 2, "继续"),
+    ];
+    const documents = buildSearchDocuments(entries);
+    expect(documents.map((document) => document.id)).toEqual(["sys-001", "user-001", "sum-002", "user-002"]);
+  });
+
+  it("provider 每次按当前日志重算，压缩后新增的归档立刻可检索", async () => {
+    const entries = foldedEntries();
+    const provider = createContextSearchProvider({
+      log: { entries },
+      store: { readCheckpoints: async () => [checkpoint("cp-001", 1)] },
+      archiveDir: "/sessions/s1/archive",
+    });
+
+    const before = await provider.search("转入后台", 5);
+    expect(before.map((document) => document.id)).toEqual(["sum-001", "user-001"]);
+
+    const summary = entries[5] as LogEntry<"summary">;
+    (summary.content as { text: string }).text = "无关内容";
+    const after = await provider.search("转入后台", 5);
+    expect(after.map((document) => document.id)).toEqual(["user-001"]);
   });
 });

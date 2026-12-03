@@ -5,8 +5,8 @@ import { contextError } from "../error.js";
 import { createCompactContext, createCompactMarker, createSummary } from "../entry/factories.js";
 import type { LogEntry } from "../entry/types.js";
 import { defaultTokenEstimator } from "../token.js";
-import { buildActiveContextView } from "../window.js";
-import { resolveThresholds } from "./threshold.js";
+import { selectFoldableEntries } from "../window.js";
+import { resolveMinPressureBenefit, resolvePressureBand, resolveThresholds } from "./threshold.js";
 import type {
   CompactDeps,
   CompactOrigin,
@@ -18,7 +18,6 @@ import type {
 const RANGE_MAX_ENTRIES = 40;
 const NO_REPLY = "<NO_REPLY>";
 const CONTROL_MARKERS = ["[[", "]]", "<|", "§"];
-const DEFAULT_PRESERVE_RECENT_MESSAGES = 20;
 
 function toToolsFailure(error: unknown): ToolsResult<string> {
   if (isToolsFailure(error as ToolsResult<string>)) {
@@ -52,14 +51,17 @@ function looksLikeControlMarker(text: string): boolean {
   return CONTROL_MARKERS.some((marker) => text.includes(marker));
 }
 
-function allocateContextId(): string {
-  const hex = Math.floor(Math.random() * 0xffff).toString(16).padStart(4, "0");
-  return `§${hex}§`;
+// 压缩产生的 contextId 用 checkpoint 序号派生：单调、天然唯一，
+// 不依赖 16 位随机空间（旧实现 65536 个槽位，长会话里有生日碰撞风险）。
+function allocateContextId(compactIndex: number): string {
+  return `§${compactIndex.toString(16).padStart(4, "0")}§`;
 }
 
 export class CompactFlow {
   private running = false;
-  private autoCounts = new Map<number, number>();
+  // 只在当前 turn 内计数：换 turn 归零，构造上即有界（旧版 Map 会随会话线性增长）。
+  private autoTurn = -1;
+  private autoCount = 0;
 
   constructor(private readonly deps: CompactDeps) {}
 
@@ -103,67 +105,39 @@ export class CompactFlow {
       ? lastTokenUpdate.content.inputTokens + lastTokenUpdate.content.outputTokens
       : 0;
 
-    if (automatic && totalTokens <= budget * thresholds.triggerPct) {
+    // 分带判定：低压带不压缩；高压带要求收益门槛；紧急带跳过收益门槛。
+    // turn 上限两个带都保留——它是「压缩是否真的在起作用」的安全阀，
+    // 不是节拍：已达上限仍停在紧急带说明压缩救不回来，再试也不会更好。
+    const band = resolvePressureBand(totalTokens, budget, thresholds);
+    if (automatic && band === "low") {
       return this.skip(origin, "below_threshold");
     }
     if (automatic) {
-      const used = this.autoCounts.get(currentTurn) ?? 0;
+      const used = this.autoTurn === currentTurn ? this.autoCount : 0;
       if (used >= thresholds.maxAutoPerTurn) {
         return this.skip(origin, "turn_limit");
       }
     }
 
-    const view = buildActiveContextView(entries);
-    const protectedTools = new Set(this.deps.protectedTools ?? []);
-    const isProtected = (entry: LogEntry): boolean => {
-      if (entry.type === "tool_call") {
-        const content = entry.content as { name?: string };
-        return typeof content.name === "string" && protectedTools.has(content.name);
-      }
-      if (entry.type === "tool_result") {
-        const content = entry.content as { toolName?: string };
-        return typeof content.toolName === "string" && protectedTools.has(content.toolName);
-      }
-      return false;
-    };
-
-    // 上一轮的 summary 必须作为下一轮的输入：新 checkpoint 会把窗口起点推到新的
-    // compact_marker 之后，旧的 summary 一旦不被重新摘要，就会被静默挤出活动上下文。
-    const activeSummaryIds = new Set(view.summaries.map((summary) => summary.id));
-    const visibleIds = new Set(view.visible.map((entry) => entry.id));
-    let candidates = entries
-      .slice(view.startIndex)
-      .filter(
-        (entry) =>
-          entry.apiRole !== null &&
-          entry.type !== "system_prompt" &&
-          entry.type !== "compact_context" &&
-          (entry.type === "summary" ? activeSummaryIds.has(entry.id) : visibleIds.has(entry.id)),
-      );
-    candidates = candidates.filter((entry) => !isProtected(entry));
-
-    const preserveMessages = this.deps.preserveRecentMessages ?? DEFAULT_PRESERVE_RECENT_MESSAGES;
-    candidates = candidates.slice(0, Math.max(0, candidates.length - preserveMessages));
-
-    const preserveTokens = this.deps.preserveRecentTokens ?? 0;
-    if (preserveTokens > 0) {
-      let kept = 0;
-      while (candidates.length > 0 && kept < preserveTokens) {
-        const entry = candidates.pop();
-        if (!entry) break;
-        kept += estimator.estimateEntry(entry);
-      }
-    }
+    const candidates = selectFoldableEntries(entries, {
+      preserveRecentMessages: this.deps.preserveRecentMessages,
+      preserveRecentTokens: this.deps.preserveRecentTokens,
+      protectedTools: this.deps.protectedTools,
+      estimator,
+    });
 
     if (candidates.length === 0) {
       return this.skip(origin, "no_candidates");
     }
 
     const ranges: CompactRange[] = [];
+    // 折叠前这批候选占用的 token：收益门槛用它对比折叠后的摘要占用。
+    let pendingTokens = 0;
     for (let start = 0; start < candidates.length; start += RANGE_MAX_ENTRIES) {
       const chunk = candidates.slice(start, start + RANGE_MAX_ENTRIES);
       let tokenEstimate = 0;
       for (const entry of chunk) tokenEstimate += estimator.estimateEntry(entry);
+      pendingTokens += tokenEstimate;
       ranges.push({
         startEntryId: chunk[0].id,
         endEntryId: chunk[chunk.length - 1].id,
@@ -220,6 +194,19 @@ export class CompactFlow {
 
     let summaryTokens = estimator.countText(continuation);
     for (const text of summaryTexts) summaryTokens += estimator.countText(text);
+
+    // 高压带的收益门槛（bili 的 minPressureBenefit）：本次折叠至少能回收
+    // 「预算的 1%，至多 5000 token」才提交。否则「把等大的 summary 再摘要一次」
+    // 会成功提交却不减少占用，下一轮又因同样的用量触发，形成零收益循环（#198）。
+    // 紧急带不做这个判断：快爆了的时候，回收一点是一点。
+    if (automatic && band === "pressure") {
+      const minBenefit = resolveMinPressureBenefit(budget, thresholds);
+      const reclaimed = pendingTokens - summaryTokens;
+      if (reclaimed < minBenefit) {
+        return this.skip(origin, "low_benefit");
+      }
+    }
+
     const postLimit = budget * (1 - thresholds.workspaceFloorPct);
     if (summaryTokens > postLimit) {
       return this.fail(
@@ -244,7 +231,7 @@ export class CompactFlow {
 
     const markerId = this.deps.log.ids.next("compact_marker");
     const compactContextId = this.deps.log.ids.next("compact_context");
-    const contextId = allocateContextId();
+    const contextId = allocateContextId(compactIndex);
     const entriesById = new Map(candidates.map((entry) => [entry.id, entry]));
 
     const summaryEntries = ranges.map((range, index) => {
@@ -301,7 +288,8 @@ export class CompactFlow {
     }
 
     if (automatic) {
-      this.autoCounts.set(currentTurn, (this.autoCounts.get(currentTurn) ?? 0) + 1);
+      this.autoCount = (this.autoTurn === currentTurn ? this.autoCount : 0) + 1;
+      this.autoTurn = currentTurn;
     }
 
     this.deps.events?.emit({
