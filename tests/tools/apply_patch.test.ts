@@ -21,6 +21,7 @@ import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 import { executeApplyPatch } from "../../src/tools/apply_patch.js";
 import { ApplyPatch } from "../../src/tools/regtools.js";
 import { BEGIN_PATCH_MARKER, END_PATCH_MARKER } from "../../src/tools/share/patches/index.js";
+import { DataCode } from "../../src/error/base.js";
 
 const roots: string[] = [];
 
@@ -150,12 +151,12 @@ describe("executeApplyPatch", () => {
     expect(result.meta?.patchFiles).toEqual([{ kind: "M", path: "b.txt", from: "a.txt" }]);
   });
 
-  it("returns EDIT_PARSE_ERROR and writes nothing for an invalid patch", async () => {
+  it("returns EditParseError and writes nothing for an invalid patch", async () => {
     const root = createWorkspace();
     const invalid = ["*** Begin Patch", "*** Add File: a.txt", "+x"].join("\n");
     const error = expectErr(await executeApplyPatch({}, withPatch(root, invalid)));
 
-    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.code).toBe(DataCode.EditParseError);
     expect(readdirSync(root)).toEqual([]);
   });
 
@@ -181,7 +182,7 @@ describe("executeApplyPatch", () => {
       ),
     );
 
-    expect(error.code).toBe("EDIT_DUPLICATE_PATH");
+    expect(error.code).toBe(DataCode.EditDuplicatePath);
     expect(readFileSync(join(root, "a.txt"), "utf8")).toBe("x\n");
   });
 
@@ -195,14 +196,14 @@ describe("executeApplyPatch", () => {
       ),
     );
 
-    expect(error.code).toBe("EDIT_MOVE_SAME_PATH");
+    expect(error.code).toBe(DataCode.EditMoveSamePath);
   });
 
   it("rejects a missing patch body", async () => {
     const root = createWorkspace();
     const error = expectErr(await executeApplyPatch({}, withPatch(root, "   ")));
 
-    expect(error.code).toBe("EDIT_MISSING_PATCH");
+    expect(error.code).toBe(DataCode.EditMissingPatch);
     expect(error.message).toContain(BEGIN_PATCH_MARKER);
     expect(error.message).toContain(END_PATCH_MARKER);
   });
@@ -213,7 +214,7 @@ describe("executeApplyPatch", () => {
       await executeApplyPatch({}, withPatch(root, patch("*** Update File: missing.txt", "@@", "-x", "+y"))),
     );
 
-    expect(error.code).toBe("EDIT_PATH_INVALID");
+    expect(error.code).toBe(DataCode.EditPathInvalid);
     expect(existsSync(join(root, "missing.txt"))).toBe(false);
   });
 
@@ -229,7 +230,7 @@ describe("executeApplyPatch", () => {
       ),
     );
 
-    expect(error.code).toBe("EDIT_PATH_INVALID");
+    expect(error.code).toBe(DataCode.EditPathInvalid);
     expect(existsSync(join(root, "first.txt"))).toBe(false);
   });
 
@@ -240,7 +241,7 @@ describe("executeApplyPatch", () => {
       await executeApplyPatch({}, withPatch(root, patch("*** Update File: dir", "@@", "-x", "+y"))),
     );
 
-    expect(error.code).toBe("EDIT_NOT_A_FILE");
+    expect(error.code).toBe(DataCode.EditNotAFile);
   });
 
   it("rejects deleting a directory", async () => {
@@ -248,7 +249,7 @@ describe("executeApplyPatch", () => {
     mkdirSync(join(root, "dir"));
     const error = expectErr(await executeApplyPatch({}, withPatch(root, patch("*** Delete File: dir"))));
 
-    expect(error.code).toBe("EDIT_NOT_A_FILE");
+    expect(error.code).toBe(DataCode.EditNotAFile);
   });
 
   it("rejects binary files", async () => {
@@ -258,7 +259,7 @@ describe("executeApplyPatch", () => {
       await executeApplyPatch({}, withPatch(root, patch("*** Update File: bin.dat", "@@", "-A", "+B"))),
     );
 
-    expect(error.code).toBe("EDIT_BINARY_FILE");
+    expect(error.code).toBe(DataCode.EditBinaryFile);
   });
 
   it("rejects files above the 50 MB limit and leaves them untouched", async () => {
@@ -271,7 +272,7 @@ describe("executeApplyPatch", () => {
       await executeApplyPatch({}, withPatch(root, patch("*** Update File: big.txt", "@@", "-x", "+y"))),
     );
 
-    expect(error.code).toBe("EDIT_FILE_TOO_LARGE");
+    expect(error.code).toBe(DataCode.EditFileTooLarge);
     expect(statSync(big).size).toBe(FILE_CONTENT_MAX_BYTES + 1);
   });
 
@@ -318,7 +319,7 @@ describe("edit: patch format variants", () => {
     const error = expectErr(
       await executeApplyPatch({}, withPatch(root, "*** Begin Patch\n*** Add File: a.txt\n+x")),
     );
-    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.code).toBe(DataCode.EditParseError);
     expect(error.message).toContain("last line");
     expect(readdirSync(root)).toEqual([]);
   });
@@ -328,7 +329,7 @@ describe("edit: patch format variants", () => {
     const error = expectErr(
       await executeApplyPatch({}, withPatch(root, "*** Add File: a.txt\n+x\n*** End Patch")),
     );
-    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.code).toBe(DataCode.EditParseError);
     expect(error.message).toContain("first line");
   });
 
@@ -337,13 +338,13 @@ describe("edit: patch format variants", () => {
     const before = expectErr(
       await executeApplyPatch({}, withPatch(root, `junk\n${patch("*** Add File: a.txt", "+x")}`)),
     );
-    expect(before.code).toBe("EDIT_PARSE_ERROR");
+    expect(before.code).toBe(DataCode.EditParseError);
     expect(before.message).toContain("first line");
 
     const after = expectErr(
       await executeApplyPatch({}, withPatch(root, `${patch("*** Add File: b.txt", "+x")}\njunk`)),
     );
-    expect(after.code).toBe("EDIT_PARSE_ERROR");
+    expect(after.code).toBe(DataCode.EditParseError);
     expect(after.message).toContain("last line");
   });
 
@@ -352,7 +353,7 @@ describe("edit: patch format variants", () => {
     const error = expectErr(
       await executeApplyPatch({}, withPatch(root, patch("*** Rename File: a.txt"))),
     );
-    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.code).toBe(DataCode.EditParseError);
     expect(error.message).toContain("not a valid hunk header");
     expect(error.message).toContain("line 2");
   });
@@ -360,14 +361,14 @@ describe("edit: patch format variants", () => {
   it("rejects an Add header without a path", async () => {
     const root = createWorkspace();
     const error = expectErr(await executeApplyPatch({}, withPatch(root, patch("*** Add File:", "+x"))));
-    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.code).toBe(DataCode.EditParseError);
     expect(error.message).toContain("not a valid hunk header");
   });
 
   it("reports a patch that contains no file operations", async () => {
     const root = createWorkspace();
     const error = expectErr(await executeApplyPatch({}, withPatch(root, patch())));
-    expect(error.code).toBe("EDIT_APPLY_FAILED");
+    expect(error.code).toBe(DataCode.EditApplyFailed);
     expect(error.message).toContain("No files were modified.");
     expect(readdirSync(root)).toEqual([]);
   });
@@ -377,7 +378,7 @@ describe("edit: patch format variants", () => {
     const error = expectErr(
       await executeApplyPatch({}, withPatch(root, '{"patch":"*** Begin Patch\\n*** End Patch"}')),
     );
-    expect(error.code).toBe("EDIT_PARSE_ERROR");
+    expect(error.code).toBe(DataCode.EditParseError);
     expect(error.message).toContain("first line");
   });
 
@@ -397,7 +398,7 @@ describe("edit: path and apply variants", () => {
     const error = expectErr(
       await executeApplyPatch({}, withPatch(root, patch("*** Delete File: nope.txt"))),
     );
-    expect(error.code).toBe("EDIT_PATH_INVALID");
+    expect(error.code).toBe(DataCode.EditPathInvalid);
     expect(readdirSync(root)).toEqual([]);
   });
 
@@ -407,7 +408,7 @@ describe("edit: path and apply variants", () => {
     const error = expectErr(
       await executeApplyPatch({}, withPatch(root, patch("*** Add File: bin.dat", "+x"))),
     );
-    expect(error.code).toBe("EDIT_BINARY_FILE");
+    expect(error.code).toBe(DataCode.EditBinaryFile);
     expect(readFileSync(join(root, "bin.dat"))).toEqual(Buffer.from([0, 1, 2, 3]));
   });
 
@@ -426,7 +427,7 @@ describe("edit: path and apply variants", () => {
       ),
     );
 
-    expect(error.code).toBe("EDIT_APPLY_FAILED");
+    expect(error.code).toBe(DataCode.EditApplyFailed);
     expect(error.message).toContain("Applied before the failure:");
     expect(error.message).toContain("M a.txt");
     expect(readFileSync(join(root, "a.txt"), "utf8")).toBe("A\nb\n");
@@ -459,7 +460,7 @@ describe("edit: path and apply variants", () => {
         withPatch(root, patch("*** Add File: a.txt", "+x", "*** Update File: sub/../a.txt", "@@", "-x", "+y")),
       ),
     );
-    expect(error.code).toBe("EDIT_DUPLICATE_PATH");
+    expect(error.code).toBe(DataCode.EditDuplicatePath);
     expect(readdirSync(root)).toEqual([]);
   });
 });

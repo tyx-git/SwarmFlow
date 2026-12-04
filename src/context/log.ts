@@ -1,5 +1,6 @@
 // ContextLog：内存条目 + 索引 + 计数器 + 待写队列。
 // 日志只追加；entry id / msgRef 一旦分配不再改变（见 data-model I-1/I-2）。
+import { DataCode } from "../error/base.js";
 import { contextError } from "./error.js";
 import { LogIdAllocator } from "./entry/ids.js";
 import { RefAllocator } from "./entry/refs.js";
@@ -84,7 +85,7 @@ export class JsonlContextLog implements ContextLog {
   appendMany(entries: readonly NewLogEntry[]): readonly LogEntry[] {
     if (entries.length === 0) return [];
     if (this.notifying) {
-      throw contextError("E_CONTEXT_LOG_CORRUPT", "ContextLog cannot be modified while notifying listeners");
+      throw contextError(DataCode.ContextLogCorrupt, "ContextLog cannot be modified while notifying listeners");
     }
 
     // 两阶段：先完整准备（分配 id/ref、跑持久化钩子），全部成功后才动内存与
@@ -116,7 +117,7 @@ export class JsonlContextLog implements ContextLog {
 
   patchFlags(ids: readonly string[], flags: EntryFlags): void {
     if (this.notifying) {
-      throw contextError("E_CONTEXT_LOG_CORRUPT", "ContextLog cannot be modified while notifying listeners");
+      throw contextError(DataCode.ContextLogCorrupt, "ContextLog cannot be modified while notifying listeners");
     }
 
     // 替换对象而不是原地改：已取出的投影快照必须保持稳定，否则在飞的请求会
@@ -152,11 +153,11 @@ export class JsonlContextLog implements ContextLog {
 
   replace(source: ContextReplaceSource): void {
     if (this.notifying) {
-      throw contextError("E_CONTEXT_LOG_CORRUPT", "ContextLog cannot be modified while notifying listeners");
+      throw contextError(DataCode.ContextLogCorrupt, "ContextLog cannot be modified while notifying listeners");
     }
     if (this.pending.length > 0 || this.writer.busy) {
       throw contextError(
-        "E_CONTEXT_LOG_CORRUPT",
+        DataCode.ContextLogCorrupt,
         this.writer.busy
           ? "ContextLog.replace cannot run while a flush is in flight; await flush before replacing"
           : "ContextLog.replace would drop unflushed records; flush before replacing",
@@ -169,7 +170,7 @@ export class JsonlContextLog implements ContextLog {
     const seen = new Set<string>();
     for (const entry of entries) {
       if (seen.has(entry.id)) {
-        throw contextError("E_CONTEXT_LOG_CORRUPT", `ContextLog.replace received duplicate entry id ${entry.id}`);
+        throw contextError(DataCode.ContextLogCorrupt, `ContextLog.replace received duplicate entry id ${entry.id}`);
       }
       seen.add(entry.id);
     }
@@ -191,10 +192,10 @@ export class JsonlContextLog implements ContextLog {
   rewind(fromEntryId: string): void {
     const index = this.idIndex.get(fromEntryId);
     if (index === undefined) {
-      throw contextError("E_CONTEXT_LOG_CORRUPT", `Cannot rewind: entry ${fromEntryId} not found`);
+      throw contextError(DataCode.ContextLogCorrupt, `Cannot rewind: entry ${fromEntryId} not found`);
     }
     if (this.notifying) {
-      throw contextError("E_CONTEXT_LOG_CORRUPT", "ContextLog cannot be modified while notifying listeners");
+      throw contextError(DataCode.ContextLogCorrupt, "ContextLog cannot be modified while notifying listeners");
     }
 
     this.entriesList = this.entriesList.slice(0, index + 1);

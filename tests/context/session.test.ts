@@ -18,6 +18,7 @@ import { projectToApiMessages } from "../../src/context/projection/api.js";
 import { TRUNCATION_MARKER } from "../../src/context/projection/truncate.js";
 import { ContextSession, defaultContextDirectory } from "../../src/context/session.js";
 import { MemoryStore } from "./helpers.js";
+import { DataCode } from "../../src/error/base.js";
 
 const summarize: SummarizeFn = async (request: SummarizeRequest): Promise<SummarizeResult> => ({
   summaries: request.ranges.map((range, index) => ({
@@ -164,7 +165,7 @@ describe("ContextSession.load", () => {
 
     const session = open(store);
     await expect(session.load()).rejects.toMatchObject({
-      code: "E_CONTEXT_CHECKPOINT_MISMATCH",
+      code: DataCode.ContextCheckpointMismatch,
     });
   });
 });
@@ -320,7 +321,7 @@ describe("ContextSession.project", () => {
 
 describe("ContextSession 隔离与用量", () => {
   it("sessionId 不能穿出 sessions 目录", () => {
-    expect(() => defaultContextDirectory("../../evil")).toThrow(/E_CONTEXT_SESSION_INVALID|Invalid session id/i);
+    expect(() => defaultContextDirectory("../../evil")).toThrow(/ContextSessionInvalid|Invalid session id/i);
     expect(() => defaultContextDirectory("a/b")).toThrow(/Invalid session id/i);
     expect(() => defaultContextDirectory("")).toThrow(/Invalid session id/i);
     expect(() => defaultContextDirectory("C:\\abs")).toThrow(/Invalid session id/i);
@@ -339,7 +340,7 @@ describe("ContextSession 隔离与用量", () => {
     await expect(open(store, "sess-1").load()).resolves.toMatchObject({ discarded: [] });
 
     const other = open(store, "sess-2");
-    await expect(other.load()).rejects.toMatchObject({ code: "E_CONTEXT_SESSION_MISMATCH" });
+    await expect(other.load()).rejects.toMatchObject({ code: DataCode.ContextSessionMismatch });
   });
 
   it("recordUsage 写入 token_update，报告直接反映用量", async () => {

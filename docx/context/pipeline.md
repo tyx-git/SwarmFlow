@@ -61,8 +61,8 @@ export function findActiveWindowStart(entries: readonly LogEntry[]): number;
 
 - 每个 `tool_call` 必须在同一轮次内有一个 `tool_result`（按 `toolCallId` 匹配）；缺失时：
   - 若工具结果尚未到达（流式中途投影）→ 允许，尾部补空 `tool_result` 占位（仅投影层，不写日志）；
-  - 若轮次已结束仍缺失 → 抛 `E_CONTEXT_PROJECTION_INVALID`，由调用方决定重试/丢弃。
-- **反向同样非法**：`tool_result` 没有对应 `tool_call` 时也抛 `E_CONTEXT_PROJECTION_INVALID`。这条断言覆盖两条路径——轮次分组内发现的孤立结果，以及单独出现的 `tool_result` 条目（它的 assistant 轮次已被折叠）。缺少「call 早就发过」的合法性解释，静默补齐会让 OpenAI wire 直接 400。
+  - 若轮次已结束仍缺失 → 抛 `DataCode.ContextProjectionInvalid`，由调用方决定重试/丢弃。
+- **反向同样非法**：`tool_result` 没有对应 `tool_call` 时也抛 `DataCode.ContextProjectionInvalid`。这条断言覆盖两条路径——轮次分组内发现的孤立结果，以及单独出现的 `tool_result` 条目（它的 assistant 轮次已被折叠）。缺少「call 早就发过」的合法性解释，静默补齐会让 OpenAI wire 直接 400。
 - 同一 `toolCallId` 不允许重复结果（后到者丢弃并告警）。
 - 切点安全是这条断言的上游保证：`selectFoldableEntries` 的 turn 原子性（见 api.md §5.1）保证正常路径不会产出孤儿，断言只是最后一道网。
 
@@ -149,8 +149,8 @@ export interface ApiProjectionOptions {
 
 | 错误码 | 触发 | 处理 |
 | --- | --- | --- |
-| E_CONTEXT_PROJECTION_INVALID | 工具协议违规、角色无法归一化、未知 transport | 抛错并中止本次请求；记录 `error` 条目 |
-| E_CONTEXT_LOG_CORRUPT | 日志行不可解析且非最后一行的截断 | 尽力加载其余行并告警；由调用方决定是否中止 |
+| DataCode.ContextProjectionInvalid | 工具协议违规、角色无法归一化、未知 transport | 抛错并中止本次请求；记录 `error` 条目 |
+| DataCode.ContextLogCorrupt | 日志行不可解析且非最后一行的截断 | 尽力加载其余行并告警；由调用方决定是否中止 |
 | （告警） | 摘要引用缺失、图片解析失败、重复 tool_result | 记录 `status` 条目并继续 |
 
 ## 8. 与 provider adapter 的边界

@@ -1,5 +1,5 @@
 import { parse, printParseErrorCode, type ParseError } from "jsonc-parser";
-import { appError, err, ok, type ToolsResult } from "../error/base.js";
+import { appError, DataCode, err, ok, type ToolsResult } from "../error/base.js";
 
 const UTF8_BOM = "\uFEFF";
 
@@ -31,7 +31,7 @@ export function parseJsonc<T = unknown>(text: string): ToolsResult<T> | ToolsRes
     const { line, column } = toLineColumn(source, first.offset);
     return err(
       appError(
-        "JSONC_PARSE_ERROR",
+        DataCode.JsoncParseError,
         `JSONC 解析失败（第 ${line} 行第 ${column} 列）：${printParseErrorCode(first.error)}`,
         first,
       ),

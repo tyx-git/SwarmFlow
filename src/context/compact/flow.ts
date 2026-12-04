@@ -1,6 +1,6 @@
 // 压缩流程：候选范围 → 摘要阶段 → 校验 → archive → 追加条目 → checkpoint 提交。
 // 提交前失败不产生可见修改；checkpoint 写出后视为已提交（见 compaction.md §5/§6）。
-import { isToolsFailure, type ToolsResult } from "../../error/base.js";
+import { DataCode, isToolsFailure, type ToolsResult } from "../../error/base.js";
 import { contextError } from "../error.js";
 import { createCompactContext, createCompactMarker, createSummary } from "../entry/factories.js";
 import type { LogEntry } from "../entry/types.js";
@@ -24,7 +24,7 @@ function toToolsFailure(error: unknown): ToolsResult<string> {
   if (isToolsFailure(error as ToolsResult<string>)) {
     return error as ToolsResult<string>;
   }
-  return contextError("E_COMPACT_UNKNOWN", error instanceof Error ? error.message : String(error), error);
+  return contextError(DataCode.CompactUnknown, error instanceof Error ? error.message : String(error), error);
 }
 
 function renderEntry(entry: LogEntry): string {
@@ -254,7 +254,7 @@ export class CompactFlow {
     }
     const summaryTexts = folded.map((range) => summaryByRange.get(range.index)?.text.trim() ?? "");
     if (folded.length === 0) {
-      return this.fail(origin, contextError("E_COMPACT_NO_REDUCTION", `No usable summary among ${String(ranges.length)} range(s)`));
+      return this.fail(origin, contextError(DataCode.CompactNoReduction, `No usable summary among ${String(ranges.length)} range(s)`));
     }
     // 只有折叠掉的那部分参与收益计算：留下的 range 仍在窗口里占用预算。
     const foldedTokens = folded.reduce((sum, range) => sum + range.tokenEstimate, 0);
@@ -270,7 +270,7 @@ export class CompactFlow {
       return this.fail(
         origin,
         contextError(
-          "E_COMPACT_NO_REDUCTION",
+          DataCode.CompactNoReduction,
           tooShort > 0
             ? `${tooShort} of ${folded.length} summary(s) shorter than ${thresholds.minSummaryChars} chars`
             : `Summaries must cover all ${folded.length} range(s) and stay within ${thresholds.maxSummaryChars} chars`,
@@ -287,7 +287,7 @@ export class CompactFlow {
       return this.fail(
         origin,
         contextError(
-          "E_COMPACT_CONTINUATION_INVALID",
+          DataCode.CompactContinuationInvalid,
           `Continuation must be ${thresholds.minContinuationChars}..${thresholds.maxContinuationChars} chars without control markers`,
         ),
       );
@@ -316,7 +316,7 @@ export class CompactFlow {
       return this.fail(
         origin,
         contextError(
-          "E_COMPACT_WORKSPACE_LOW",
+          DataCode.CompactWorkspaceLow,
           `Compaction would keep only ${Math.round((postTokens / budget) * 100)}% of the budget used; ` +
             `at least ${Math.round(thresholds.workspaceFloorPct * 100)}% must stay free`,
         ),

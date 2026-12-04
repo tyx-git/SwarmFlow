@@ -1,5 +1,6 @@
 // log → InternalMessage[] 的语义投影。纯函数：同一份日志 + 同一份 options 必须得到相同结果（I-10）。
 // provider 专有字段（cache_control/encrypted_content 等）由 adapter 决定，不在本层出现。
+import { DataCode } from "../../error/base.js";
 import { contextError } from "../error.js";
 import type { EntryContent, LogEntry } from "../entry/types.js";
 import { defaultTokenEstimator, type TokenEstimator } from "../token.js";
@@ -164,7 +165,7 @@ export function projectToApiMessages(
       // 丢掉的 call 不会因为「不在同一个组里」而变得合法。
       if (!projectedCallIds.has(result.content.toolCallId) && options.enforceToolCallProtocol) {
         throw contextError(
-          "E_CONTEXT_PROJECTION_INVALID",
+          DataCode.ContextProjectionInvalid,
           `tool_result ${result.content.toolCallId} (${result.content.toolName}) has no matching tool_call`,
         );
       }
@@ -267,7 +268,7 @@ function emitRoundGroup(
     if (!result) {
       if (!allowIncompleteTail && options.enforceToolCallProtocol) {
         throw contextError(
-          "E_CONTEXT_PROJECTION_INVALID",
+          DataCode.ContextProjectionInvalid,
           `Tool call ${call.id} (${call.name}) has no matching tool_result`,
         );
       }
@@ -290,7 +291,7 @@ function emitRoundGroup(
     if (callIds.has(result.content.toolCallId)) continue;
     if (options.enforceToolCallProtocol) {
       throw contextError(
-        "E_CONTEXT_PROJECTION_INVALID",
+        DataCode.ContextProjectionInvalid,
         `tool_result ${result.content.toolCallId} (${result.content.toolName}) has no matching tool_call`,
       );
     }

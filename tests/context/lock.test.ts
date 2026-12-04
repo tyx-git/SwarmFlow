@@ -10,6 +10,7 @@ import { openContextSession } from "../../src/context/session.js";
 import { JsonlContextStore } from "../../src/context/storage/jsonl.js";
 import { DirectoryLock } from "../../src/context/storage/lock.js";
 import type { LockOwner } from "../../src/context/storage/lock.js";
+import { DataCode } from "../../src/error/base.js";
 
 const dirs: string[] = [];
 
@@ -26,11 +27,11 @@ afterEach(async () => {
 });
 
 describe("DirectoryLock", () => {
-  it("同一目录第二次获取超时报 E_CONTEXT_LOCK_HELD，释放后可再次获取", async () => {
+  it("同一目录第二次获取超时报 ContextLockHeld，释放后可再次获取", async () => {
     const dir = tempDir();
     const first = await DirectoryLock.acquire(dir, { acquireTimeoutMs: 100 });
     await expect(DirectoryLock.acquire(dir, { acquireTimeoutMs: 100 })).rejects.toMatchObject({
-      code: "E_CONTEXT_LOCK_HELD",
+      code: DataCode.ContextLockHeld,
     });
     await first.release();
     const second = await DirectoryLock.acquire(dir, { acquireTimeoutMs: 100 });
@@ -45,7 +46,7 @@ describe("DirectoryLock", () => {
     await mkdir(join(dir, ".lock"), { recursive: true });
     await expect(
       DirectoryLock.acquire(dir, { acquireTimeoutMs: 100, staleMs: 60_000 }),
-    ).rejects.toMatchObject({ code: "E_CONTEXT_LOCK_HELD" });
+    ).rejects.toMatchObject({ code: DataCode.ContextLockHeld });
     const lock = await DirectoryLock.acquire(dir, { acquireTimeoutMs: 100, staleMs: 0 });
     await lock.release();
   });
@@ -98,7 +99,7 @@ describe("ContextSession 目录锁", () => {
       budget,
       lockOptions: { acquireTimeoutMs: 100 },
     });
-    await expect(second.load()).rejects.toMatchObject({ code: "E_CONTEXT_LOCK_HELD" });
+    await expect(second.load()).rejects.toMatchObject({ code: DataCode.ContextLockHeld });
 
     await first.close();
     await expect(second.load()).resolves.toMatchObject({ entries: [] });

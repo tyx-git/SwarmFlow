@@ -1,7 +1,7 @@
 // search_context 工具：检索压缩历史（summary 与归档条目），
 // 把细节从被折叠的上下文中找回来。数据由 ctx.searchContext 注入。
 
-import { appError, err, ok } from "../error/base.js";
+import { appError, DataCode, err, ok } from "../error/base.js";
 import {
   buildExcerpt,
   rankSearchDocuments,
@@ -52,7 +52,7 @@ export async function executeSearchContext(
   if (!provider) {
     return err(
       appError(
-        "SEARCH_CONTEXT_UNAVAILABLE",
+        DataCode.SearchContextUnavailable,
         "Context search is not available in this session yet (the context store is not wired).",
       ),
     );
@@ -63,7 +63,7 @@ export async function executeSearchContext(
     documents = await provider.search(query, limit);
   } catch (cause) {
     return err(
-      appError("SEARCH_CONTEXT_FAILED", `Context search failed: ${errorText(cause)}`, cause),
+      appError(DataCode.SearchContextFailed, `Context search failed: ${errorText(cause)}`, cause),
     );
   }
 

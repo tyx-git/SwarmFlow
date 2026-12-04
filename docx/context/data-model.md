@@ -126,7 +126,7 @@ export interface EntryContentMap {
   sub_agent_tool_call: { agentId: string; toolCallId: string; toolName: string };
   sub_agent_end: { agentId: string; status: "completed" | "failed" | "killed" };
   status: { level: "info" | "warn" | "error"; message: string };
-  error: { code: string; message: string; cause?: unknown };
+  error: { code: DataCode; message: string; cause?: unknown };
   token_update: {
     inputTokens: number;
     outputTokens: number;
@@ -222,7 +222,7 @@ for summary in 追加顺序:
 
 - 前缀原则：一旦某个 range 没有摘要，它和它之后的 range 都不折叠，原样留在窗口里可见（下一轮再压）。
 - 归档、`archived` patch、summary、`coveredEntryIds`、checkpoint 的覆盖集合完全一致，都只含这段前缀。
-- 因此「部分摘要」不再是失败：失败只发生在连一条合格摘要都没有时（`E_COMPACT_NO_REDUCTION`）。
+- 因此「部分摘要」不再是失败：失败只发生在连一条合格摘要都没有时（`DataCode.CompactNoReduction`）。
 
 ## 8. JSONL 存储
 
@@ -312,10 +312,10 @@ for summary in 追加顺序:
 | I-12 | 一次写失败不毒化后续写 | 一次瞬时占用就让会话再也写不进日志 | 同一实例第一次 append 失败后第二次成功（`tests/context/storage.test.ts`） |
 | I-13 | 「可见/可折叠/可检索」各只有一个定义 | 三处判定漂移，压缩后投影与检索互相打脸 | 投影只消费 `buildActiveContextView().visible`；候选只来自 `selectFoldableEntries` |
 | I-14 | 修复只追加，且重载幂等 | 每次启动都重复打 patch，或把可用 checkpoint 误杀 | 坏 checkpoint 丢弃后立刻重载，`discarded` 为空且条目状态不变 |
-| I-15 | 折叠切点不切开一个 turn | 窗口里留下孤儿 `tool_result`，provider 直接 400 | `selectFoldableEntries` 对切分 turn 整组退回；严格投影对双向孤儿抛 `E_CONTEXT_PROJECTION_INVALID` |
-| I-16 | 写入顺序 == seq 顺序（含失败重试） | 文件里 seq 倒序或重复，`truncate`/`patch` 重放错位，重复 checkpoint 让装载报 `E_CONTEXT_CHECKPOINT_MISMATCH` | 同一 tick 的两次 flush 不重叠；失败批次回填后仍先于后续批次；并发 flush 落盘 seq 严格递增且无重复 |
-| I-17 | 一个目录只属于一个 session | 两个会话把历史混进同一份日志，摘要覆盖跨会话内容 | `session.json` 首装载写入；异 id 打开同一目录抛 `E_CONTEXT_SESSION_MISMATCH`（不做合并猜测） |
-| I-18 | 一个目录同一时刻只有一个装载进程 | 两个进程各自 flush，互相覆盖/交错写坏 `log.jsonl` | `DirectoryLock`：`mkdir(.lock)` 原子获取、心跳续租、同 host 死 pid 立即接管；超时抛 `E_CONTEXT_LOCK_HELD` |
+| I-15 | 折叠切点不切开一个 turn | 窗口里留下孤儿 `tool_result`，provider 直接 400 | `selectFoldableEntries` 对切分 turn 整组退回；严格投影对双向孤儿抛 `DataCode.ContextProjectionInvalid` |
+| I-16 | 写入顺序 == seq 顺序（含失败重试） | 文件里 seq 倒序或重复，`truncate`/`patch` 重放错位，重复 checkpoint 让装载报 `DataCode.ContextCheckpointMismatch` | 同一 tick 的两次 flush 不重叠；失败批次回填后仍先于后续批次；并发 flush 落盘 seq 严格递增且无重复 |
+| I-17 | 一个目录只属于一个 session | 两个会话把历史混进同一份日志，摘要覆盖跨会话内容 | `session.json` 首装载写入；异 id 打开同一目录抛 `DataCode.ContextSessionMismatch`（不做合并猜测） |
+| I-18 | 一个目录同一时刻只有一个装载进程 | 两个进程各自 flush，互相覆盖/交错写坏 `log.jsonl` | `DirectoryLock`：`mkdir(.lock)` 原子获取、心跳续租、同 host 死 pid 立即接管；超时抛 `DataCode.ContextLockHeld` |
 
 ## 10. 示例
 
@@ -354,7 +354,7 @@ for summary in 追加顺序:
 - Phase 1 不写索引文件；provider 按需读取归档，文档数由调用方 `limit` 约束。
 - 文档对象按「条目对象身份 + 活跃性 + checkpoint 集合」复用（`SearchDocumentCache`）：同一 `revision` 下第二次检索不重组；原地修改条目内容不算变化，`revision` 变一次才重读。
 - 大小写折叠按需发生：查询里没有 ASCII 字母时整轮跳过（CJK 无大小写），文档里没有大写字母时直接用原文——省掉的是整份语料的小写副本，这是 6 万条规模下检索峰值的主因。
-- provider 未注入时工具返回 `SEARCH_CONTEXT_UNAVAILABLE`，而不是空结果。
+- provider 未注入时工具返回 `DataCode.SearchContextUnavailable`，而不是空结果。
 - 投影层可以裁剪**出站**文本（紧急带截断超长 `tool_result`），但这不改变真源：
   `log.jsonl` 与 `archive/<cp>.jsonl` 里始终是原文，检索取回的也是原文。裁剪是每次投影
   重新计算的纯函数结果，不落盘、不累积（标记幂等）。

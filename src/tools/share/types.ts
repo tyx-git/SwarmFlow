@@ -1,6 +1,6 @@
 // 工具的公共契约：统一的成功结果、上下文与执行返回值。
 // data 层失败作为值返回（ToolsResult），不可恢复错误直接 throw SystemError。
-// 模型可见的 "ERROR: ..." 文本由 tooldispatch 统一渲染。
+// 模型可见的 "Error: ..." 文本由 tooldispatch 统一渲染。
 
 import type { ToolsResult } from "../../error/base.js";
 import type { SearchProvider } from "../../context/search.js";
@@ -30,7 +30,7 @@ export interface ToolContext {
   // "*** Begin Patch" … "*** End Patch" 之间抽取，不经过 JSON 参数）。
   patchText?: string;
   // 压缩历史的检索入口；上下文存储落地后由 session 注入，未注入时
-  // search_context 返回 SEARCH_CONTEXT_UNAVAILABLE。
+  // search_context 返回 DataCode.SearchContextUnavailable。
   searchContext?: SearchProvider;
 }
 

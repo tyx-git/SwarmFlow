@@ -9,6 +9,7 @@ import type { CompactResult, SummarizeFn } from "./compact/types.js";
 import { CompactFlow } from "./compact/flow.js";
 import { resolveThresholds, type CompactThresholds } from "./compact/threshold.js";
 import type { ContextEmitter } from "./events.js";
+import { DataCode } from "../error/base.js";
 import { contextError } from "./error.js";
 import { createTokenUpdate } from "./entry/factories.js";
 import type { LogEntry } from "./entry/types.js";
@@ -98,7 +99,7 @@ const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 export function defaultContextDirectory(sessionId: string): string {
   if (!SESSION_ID_PATTERN.test(sessionId)) {
     throw contextError(
-      "E_CONTEXT_SESSION_INVALID",
+      DataCode.ContextSessionInvalid,
       `Invalid session id "${sessionId}": expected ${SESSION_ID_PATTERN.source}`,
     );
   }
@@ -189,7 +190,7 @@ export class ContextSession {
     }
     if (existing.sessionId !== sessionId) {
       throw contextError(
-        "E_CONTEXT_SESSION_MISMATCH",
+        DataCode.ContextSessionMismatch,
         `Context directory ${this.options.directory} belongs to session ${existing.sessionId}, not ${sessionId}`,
       );
     }
@@ -271,7 +272,7 @@ export class ContextSession {
     for (const checkpoint of snapshot.checkpoints) {
       if (seen.has(checkpoint.checkpointId)) {
         throw contextError(
-          "E_CONTEXT_CHECKPOINT_MISMATCH",
+          DataCode.ContextCheckpointMismatch,
           `Checkpoint ${checkpoint.checkpointId} appears more than once in the log`,
         );
       }
@@ -481,7 +482,7 @@ export class ContextSession {
 
 export function openContextSession(options: ContextSessionOptions): ContextSession {
   if (options.directory.trim() === "") {
-    throw contextError("E_CONTEXT_LOG_CORRUPT", "ContextSession requires a non-empty directory");
+    throw contextError(DataCode.ContextLogCorrupt, "ContextSession requires a non-empty directory");
   }
   return new ContextSession(options);
 }

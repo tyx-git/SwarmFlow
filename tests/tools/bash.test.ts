@@ -66,7 +66,7 @@ describe("executeBash — foreground result", () => {
     if (!outcome.ok) throw new Error("unreachable");
     const text = textOf(outcome);
     expect(text.startsWith("STDOUT:\nhello from node")).toBe(true);
-    expect(text).toContain("EXIT CODE: 0");
+    expect(text).toContain("Exit Code: 0");
     expect(resultOf(outcome).meta).toMatchObject({ exitCode: 0 });
   });
 
@@ -77,7 +77,7 @@ describe("executeBash — foreground result", () => {
     const outcome = await executeBash({ command: "node err.cjs" }, { workspaceRoot });
     const text = textOf(outcome);
     expect(text).toContain("STDERR:\nboom-stderr");
-    expect(text).toContain("EXIT CODE: 0");
+    expect(text).toContain("Exit Code: 0");
   });
 
   it("reports a non-zero exit code without failing the tool outcome", async () => {
@@ -87,9 +87,9 @@ describe("executeBash — foreground result", () => {
     const outcome = await executeBash({ command: "node exit.cjs" }, { workspaceRoot });
     expect(outcome.ok).toBe(true);
     const text = textOf(outcome);
-    expect(text.startsWith("ERROR: Command exited with code 3")).toBe(true);
+    expect(text.startsWith("Error: Command exited with code 3")).toBe(true);
     expect(text).toContain("before-exit");
-    expect(text).toContain("EXIT CODE: 3");
+    expect(text).toContain("Exit Code: 3");
   });
 
   it("returns as soon as the command exits", async () => {
@@ -169,7 +169,7 @@ describe("executeBash — background hand-off", () => {
     expect(logPath as string).toContain(".swarmflow");
     expect(shellId).toMatch(/^shell-\d+$/);
 
-    const log = await waitForLog(logPath as string, "EXIT CODE: 0");
+    const log = await waitForLog(logPath as string, "Exit Code: 0");
     expect(log).toContain("finished-late");
     expect(log).toContain("command: node slow.cjs");
   });

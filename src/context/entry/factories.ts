@@ -1,6 +1,7 @@
 // 各类型日志条目的工厂：只负责形状与默认值，不写日志、不分配 id。
 import type { ThinkingArtifact } from "../../providers/thinking/types.js";
 import type { ToolContentBlock } from "../../tools/share/types.js";
+import type { DataCode } from "../../error/base.js";
 import type {
   ContextId,
   EntryContent,
@@ -216,7 +217,7 @@ export function createStatus(
 export function createError(
   id: string,
   turnIndex: number,
-  code: string,
+  code: DataCode,
   message: string,
   cause?: unknown,
 ): LogEntry<"error"> {

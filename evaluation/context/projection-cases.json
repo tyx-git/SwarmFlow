@@ -86,7 +86,7 @@
   },
   {
     "id": "tool-protocol-violation",
-    "notes": "tool_call 之后又出现 user 消息，说明协议断裂，必须抛 E_CONTEXT_PROJECTION_INVALID。",
+    "notes": "tool_call 之后又出现 user 消息，说明协议断裂，必须抛 ContextProjectionInvalid。",
     "options": {
       "enforceToolCallProtocol": true
     },
@@ -117,7 +117,7 @@
       }
     ],
     "expect": {
-      "errorCode": "E_CONTEXT_PROJECTION_INVALID"
+      "errorCode": "ContextProjectionInvalid"
     }
   },
   {
@@ -482,7 +482,7 @@
         "round": 1,
         "callId": "call-err",
         "name": "read_file",
-        "content": "ERROR: File not found: missing.txt.",
+        "content": "Error: File not found: missing.txt.",
         "isError": true
       }
     ],
@@ -499,7 +499,7 @@
         "call-err"
       ],
       "errorCount": 1,
-      "lastContent": "ERROR: File not found: missing.txt."
+      "lastContent": "Error: File not found: missing.txt."
     }
   },
   {

@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   appError,
+  DataCode,
   err,
   failure,
   isToolsFailure,
   isToolsSuccess,
   ok,
   SystemError,
+  SystemCode,
   ToolsResult,
 } from "../../src/error/base.js";
 
@@ -23,11 +25,11 @@ describe("ToolsResult", () => {
 
   it("models a failure as status/code/message/cause", () => {
     const cause = new Error("disk");
-    const result = ToolsResult.failure("write failed", "PATCH_PARSE", cause);
+    const result = ToolsResult.failure("write failed", DataCode.EditParseError, cause);
     expect(result.status).toBe("error");
     expect(result.ok).toBe(false);
     expect(result.message).toBe("write failed");
-    expect(result.code).toBe("PATCH_PARSE");
+    expect(result.code).toBe(DataCode.EditParseError);
     expect(result.cause).toBe(cause);
   });
 
@@ -37,16 +39,16 @@ describe("ToolsResult", () => {
     if (!isToolsSuccess<number>(success)) throw new Error("unreachable");
     expect(success.message).toBe(1);
 
-    const failureResult = err(failure("nope", "UNKNOWN"));
+    const failureResult = err(failure("nope", DataCode.CompactUnknown));
     expect(isToolsFailure(failureResult)).toBe(true);
     expect(failureResult.message).toBe("nope");
-    expect(failureResult.code).toBe("UNKNOWN");
+    expect(failureResult.code).toBe(DataCode.CompactUnknown);
 
     const cause = new Error("legacy");
-    const legacy = appError("LEGACY", "old", cause);
+    const legacy = appError(DataCode.EditIoError, "old", cause);
     expect(legacy.status).toBe("error");
     expect(legacy.message).toBe("old");
-    expect(legacy.code).toBe("LEGACY");
+    expect(legacy.code).toBe(DataCode.EditIoError);
     expect(legacy.cause).toBe(cause);
   });
 });
@@ -54,10 +56,10 @@ describe("ToolsResult", () => {
 describe("SystemError", () => {
   it("extends Error and carries code/cause without status", () => {
     const cause = new Error("missing key");
-    const error = new SystemError("CONFIG_MISSING", "api key missing", { cause });
+    const error = new SystemError(SystemCode.ToolConfigError, "api key missing", { cause });
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe("SystemError");
-    expect(error.code).toBe("CONFIG_MISSING");
+    expect(error.code).toBe(SystemCode.ToolConfigError);
     expect(error.message).toBe("api key missing");
     expect(error.cause).toBe(cause);
     expect("status" in error).toBe(false);

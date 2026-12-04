@@ -1,6 +1,7 @@
 // 日志条目的类型定义：日志是上下文子系统的唯一真源，条目一旦追加不再改写（补丁只改布尔位）。
 import type { ThinkingArtifact } from "../../providers/thinking/types.js";
 import type { ToolContentBlock } from "../../tools/share/types.js";
+import type { DataCode } from "../../error/base.js";
 
 export type EntryId = string; // "<prefix>-<NNN>"
 export type MsgRef = string; // "mNNNNN"
@@ -61,7 +62,7 @@ export interface EntryContentMap {
   sub_agent_tool_call: { agentId: string; toolCallId: string; toolName: string };
   sub_agent_end: { agentId: string; status: "completed" | "failed" | "killed" };
   status: { level: "info" | "warn" | "error"; message: string };
-  error: { code: string; message: string; cause?: unknown };
+  error: { code: DataCode; message: string; cause?: unknown };
   token_update: {
     inputTokens: number;
     outputTokens: number;

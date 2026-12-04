@@ -10,6 +10,7 @@ import { mkdir, readFile, rm, stat, utimes } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
 
+import { DataCode } from "../../error/base.js";
 import { contextError } from "../error.js";
 import { ignoreAsyncError, writeAtomicDurable } from "./atomic.js";
 import { retryTransient } from "./fsretry.js";
@@ -27,7 +28,7 @@ export interface DirectoryLockOptions {
   heartbeatMs?: number;
   // mtime 超过这个时长且无法确认持有者存活，就当作崩溃遗留。
   staleMs?: number;
-  // 等锁的上限；到点仍被活着的进程占着就报 E_CONTEXT_LOCK_HELD。
+  // 等锁的上限；到点仍被活着的进程占着就报 DataCode.ContextLockHeld。
   acquireTimeoutMs?: number;
 }
 
@@ -62,7 +63,7 @@ export class DirectoryLock {
 
   private constructor(
     lockPath: string,
-    private readonly options: Required<DirectoryLockOptions>,
+    options: Required<DirectoryLockOptions>,
   ) {
     this.path = lockPath;
     // 进程退出（含异常退出前能跑到的路径）兜底清锁：同步删除，异步的活不到这里。
@@ -114,7 +115,7 @@ export class DirectoryLock {
       }
       if (Date.now() >= deadline) {
         throw contextError(
-          "E_CONTEXT_LOCK_HELD",
+          DataCode.ContextLockHeld,
           `Context directory ${directory} is locked by pid ${holder?.pid ?? "unknown"} on ${
             holder?.host ?? "unknown"
           }${holder ? ` since ${new Date(holder.acquiredAt).toISOString()}` : ""}`,

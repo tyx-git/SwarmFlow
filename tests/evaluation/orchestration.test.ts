@@ -26,6 +26,7 @@ import { MemoryStore } from "../context/helpers.js";
 import { EVAL_TOOL_DEFINITIONS, isShellAvailable } from "./harness/tool-cases.js";
 import { createWorkspace, removeWorkspace, seedFixtureFiles } from "./harness/workspace.js";
 import { checkEqual, writeSuiteReport } from "./harness/report.js";
+import { DataCode } from "../../src/error/base.js";
 
 const VALID_CONTINUATION = "The user is verifying compaction behavior. ".repeat(10).slice(0, 250);
 
@@ -201,7 +202,7 @@ describe("并发工具调用", () => {
 
 class FaultyArchiveStore extends MemoryStore {
   override async writeArchive(): Promise<{ recordCount: number }> {
-    throw contextError("E_COMPACT_ARCHIVE_REQUIRED", "archive disk is full");
+    throw contextError(DataCode.CompactArchiveRequired, "archive disk is full");
   }
 }
 
@@ -229,7 +230,7 @@ describe("归档失败", () => {
     const result = await flow.run("auto");
     expect(result.status).toBe("failed");
     if (result.status !== "failed") throw new Error("expected failure");
-    expect(result.error.code).toBe("E_COMPACT_ARCHIVE_REQUIRED");
+    expect(result.error.code).toBe(DataCode.CompactArchiveRequired);
     expect(log.entries).toEqual(before);
     expect(store.records).toHaveLength(recordsBefore);
     observed.archiveFailureCode = String(result.error.code);
@@ -259,12 +260,12 @@ describe("长命令超时", () => {
 
       const deadline = Date.now() + 10_000;
       while (Date.now() < deadline) {
-        if (readFileSync(logPath, "utf8").includes("EXIT CODE:")) break;
+        if (readFileSync(logPath, "utf8").includes("Exit Code:")) break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      expect(readFileSync(logPath, "utf8")).toContain("EXIT CODE: 0");
+      expect(readFileSync(logPath, "utf8")).toContain("Exit Code: 0");
       observed.timedOutShells = 1;
-      observed.orphanShells = readFileSync(logPath, "utf8").includes("EXIT CODE:") ? 0 : 1;
+      observed.orphanShells = readFileSync(logPath, "utf8").includes("Exit Code:") ? 0 : 1;
       // 等 shell 进程彻底收尾，避免 Windows 上目录句柄尚未释放导致清理失败。
       await new Promise((resolve) => setTimeout(resolve, 200));
     } finally {

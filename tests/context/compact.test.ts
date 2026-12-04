@@ -17,6 +17,7 @@ import { JsonlContextLog } from "../../src/context/log.js";
 import { ContextManager } from "../../src/context/manager.js";
 import { projectToApiMessages } from "../../src/context/projection/api.js";
 import { MemoryStore } from "./helpers.js";
+import { DataCode } from "../../src/error/base.js";
 
 const summarize: SummarizeFn = async (request: SummarizeRequest): Promise<SummarizeResult> => ({
   summaries: request.ranges.map((range, index) => ({
@@ -156,7 +157,7 @@ describe("CompactFlow", () => {
     const result = await flow.run("manual");
     expect(result.status).toBe("failed");
     if (result.status === "failed") {
-      expect(result.error.code).toBe("E_COMPACT_CONTINUATION_INVALID");
+      expect(result.error.code).toBe(DataCode.CompactContinuationInvalid);
     }
     expect(store.archives).toHaveLength(0);
     expect(store.records.some((record) => record.op === "checkpoint")).toBe(false);

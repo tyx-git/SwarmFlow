@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SearchDocument, SearchProvider } from "../../src/context/search.js";
-import { isToolsSuccess, type ToolsResult } from "../../src/error/base.js";
+import { DataCode, isToolsSuccess, type ToolsResult } from "../../src/error/base.js";
 import type { ToolContext, ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 import { executeSearchContext } from "../../src/tools/search_context.js";
 
@@ -82,7 +82,7 @@ describe("executeSearchContext", () => {
 
   it("reports an unavailable provider instead of returning an empty result", async () => {
     const error = expectError(await executeSearchContext({ query: "anything" }, makeContext()));
-    expect(error.code).toBe("SEARCH_CONTEXT_UNAVAILABLE");
+    expect(error.code).toBe(DataCode.SearchContextUnavailable);
   });
 
   it("wraps provider failures", async () => {
@@ -92,7 +92,7 @@ describe("executeSearchContext", () => {
       },
     };
     const error = expectError(await executeSearchContext({ query: "x" }, makeContext(provider)));
-    expect(error.code).toBe("SEARCH_CONTEXT_FAILED");
+    expect(error.code).toBe(DataCode.SearchContextFailed);
     expect(error.message).toContain("boom");
   });
 

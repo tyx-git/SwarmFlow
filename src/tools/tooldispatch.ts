@@ -4,8 +4,13 @@
 // 错误分层：工具执行失败等以 JSON（data 层）返回，调用方可以继续；
 // 配置缺失/重复注册等直接 throw（throw 层），由上层中断本轮。
 
-import { DataCode, PERMISSION_MODE_ORDER, type PermissionMode } from "../env.js";
-import { SystemError, isToolsFailure, isToolsSuccess } from "../error/base.js";
+import { PERMISSION_MODE_ORDER, type PermissionMode } from "../env.js";
+import {
+  SystemCode,
+  SystemError,
+  isToolsFailure,
+  isToolsSuccess,
+} from "../error/base.js";
 import {
   repairAutolinkPath,
   repairToStringArray,
@@ -30,19 +35,7 @@ export interface ToolCallRequest {
 
 export type ToolStatus = "success" | "error";
 
-// data 层失败原因；命令分类器/MCP/hook 接入后复用对应成员。
-export enum ToolErrorReason {
-  UnknownTool = "TOOL_UNKNOWN",
-  InvalidArguments = "TOOL_INVALID_ARGUMENTS",
-  RepairFailed = "TOOL_REPAIR_FAILED",
-  PermissionDenied = "TOOL_PERMISSION_DENIED",
-  ExecutionFailed = "TOOL_EXECUTION_FAILED",
-  NonZeroExit = "TOOL_NONZERO_EXIT",
-  CommandRejected = "TOOL_COMMAND_REJECTED",
-  McpError = "TOOL_MCP_ERROR",
-  HookFailed = "TOOL_HOOK_FAILED",
-}
-
+// 失败原因取自 SystemCode：表示调度流水线在哪一关失败（未知工具/参数/修复/权限/执行/非零退出）。
 export interface ToolValidationIssue {
   path: string;
   expected: string;
@@ -56,13 +49,12 @@ export interface ToolRepairRecord {
 }
 
 export interface ToolDispatchError {
-  reason: ToolErrorReason;
+  reason: SystemCode;
   message: string;
   details?: Record<string, unknown>;
 }
 
 export interface ToolDispatchResult {
-  code: DataCode.Tools;
   status: ToolStatus;
   tool: string;
   toolCallId: string;
@@ -98,7 +90,7 @@ export interface ToolDispatcher {
 // throw 层配置错误：重复注册、上下文缺失等，不能降级成工具结果。
 export class ToolConfigError extends SystemError {
   constructor(message: string) {
-    super("TOOL_CONFIG_ERROR", message);
+    super(SystemCode.ToolConfigError, message);
     this.name = "ToolConfigError";
   }
 }
@@ -319,7 +311,6 @@ function successResult(
   repairs: readonly ToolRepairRecord[],
 ): ToolDispatchResult {
   const result: ToolDispatchResult = {
-    code: DataCode.Tools,
     status: "success",
     tool: call.tool,
     toolCallId: call.toolCallId,
@@ -338,7 +329,6 @@ function errorResult(
   meta?: Record<string, unknown>,
 ): ToolDispatchResult {
   const result: ToolDispatchResult = {
-    code: DataCode.Tools,
     status: "error",
     tool: call.tool,
     toolCallId: call.toolCallId,
@@ -379,9 +369,9 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
       if (definition === undefined) {
         return errorResult(
           call,
-          textContent(`ERROR: Unknown tool '${call.tool}'.`),
+          textContent(`Error: Unknown tool '${call.tool}'.`),
           {
-            reason: ToolErrorReason.UnknownTool,
+            reason: SystemCode.ToolUnknown,
             message: `Unknown tool '${call.tool}'.`,
           },
           [],
@@ -406,9 +396,9 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
           });
           return errorResult(
             call,
-            textContent(`ERROR: Invalid JSON arguments for '${call.tool}': ${message}`),
+            textContent(`Error: Invalid JSON arguments for '${call.tool}': ${message}`),
             {
-              reason: ToolErrorReason.InvalidArguments,
+              reason: SystemCode.ToolInvalidArguments,
               message: `Invalid JSON arguments for '${call.tool}': ${message}`,
               details: { stage: "parse" },
             },
@@ -436,9 +426,9 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
         });
         return errorResult(
           call,
-          textContent(`ERROR: Invalid arguments for '${call.tool}': ${issue.message}`),
+          textContent(`Error: Invalid arguments for '${call.tool}': ${issue.message}`),
           {
-            reason: ToolErrorReason.InvalidArguments,
+            reason: SystemCode.ToolInvalidArguments,
             message: issue.message,
             details: { issues: [issue] },
           },
@@ -461,8 +451,8 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
         if (secondIssues.length > 0) {
           const reason =
             repairs.length > 0
-              ? ToolErrorReason.RepairFailed
-              : ToolErrorReason.InvalidArguments;
+              ? SystemCode.ToolRepairFailed
+              : SystemCode.ToolInvalidArguments;
           const firstIssue = secondIssues[0];
           reportInvalid(options, {
             toolCallId: call.toolCallId,
@@ -474,7 +464,7 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
           });
           return errorResult(
             call,
-            textContent(`ERROR: Invalid arguments for '${call.tool}': ${firstIssue.message}`),
+            textContent(`Error: Invalid arguments for '${call.tool}': ${firstIssue.message}`),
             {
               reason,
               message: firstIssue.message,
@@ -493,9 +483,9 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
           `is in '${options.permissionMode}' mode.`;
         return errorResult(
           call,
-          textContent(`ERROR: ${message}`),
+          textContent(`Error: ${message}`),
           {
-            reason: ToolErrorReason.PermissionDenied,
+            reason: SystemCode.ToolPermissionDenied,
             message,
             details: {
               required: definition.permission,
@@ -526,7 +516,7 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
             call,
             result.content,
             {
-              reason: ToolErrorReason.NonZeroExit,
+              reason: SystemCode.ToolNonzeroExit,
               message: `Command exited with code ${exitCode}.`,
               details: { exitCode },
             },
@@ -540,15 +530,15 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
 
       if (!isToolsFailure(outcome)) {
         throw new SystemError(
-          "TOOL_DISPATCH_INVARIANT",
+          SystemCode.ToolDispatchInvariant,
           "Tool returned neither a value nor an error.",
         );
       }
       return errorResult(
         call,
-        textContent(`ERROR: ${outcome.message}`),
+        textContent(`Error: ${outcome.message}`),
         {
-          reason: ToolErrorReason.ExecutionFailed,
+          reason: SystemCode.ToolExecutionFailed,
           message: outcome.message,
           details: { upstreamCode: outcome.code },
         },

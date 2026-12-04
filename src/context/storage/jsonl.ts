@@ -7,12 +7,12 @@
 //   策略层 —— 目录、记录形状、校验、加载顺序，由调用方决定。
 // log.jsonl 是唯一真源；meta.json 只是诊断缓存，不参与恢复。
 import { createReadStream } from "node:fs";
-import { open, readFile, rm, mkdir } from "node:fs/promises";
+import { open, readFile, mkdir } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
-import { isToolsFailure } from "../../error/base.js";
+import { DataCode, isToolsFailure } from "../../error/base.js";
 import type { ToolsResult } from "../../error/base.js";
 import { contextError } from "../error.js";
 import type { LogEntry } from "../entry/types.js";
@@ -28,12 +28,7 @@ import type {
   SessionMarker,
 } from "./types.js";
 
-// 瞬态文件系统错误：Windows 上 AV/索引器/SMB 会短暂锁住刚写的文件，
-// POSIX 上目录竞争也会退化成 ENOENT/ENOTDIR。只有这些值得重试。
-const TRANSIENT_FS_CODES = new Set(["EPERM", "EBUSY", "EACCES", "ENOENT", "ENOTDIR"]);
-const WRITE_RETRY_ATTEMPTS = 6;
-const WRITE_RETRY_BASE_MS = 50;
-const WRITE_RETRY_MAX_MS = 1_600;
+// 瞬态文件系统错误的重试常量见 fsretry.ts（TRANSIENT_FS_CODES 等）。
 
 function isRecord(value: unknown): value is JsonlRecord {
   if (!value || typeof value !== "object") return false;
@@ -63,7 +58,7 @@ async function appendDurable(filePath: string, payload: string): Promise<void> {
         // ===== 危险：这段回滚不是防御性代码，删掉会让日志永久损坏 =====
         // 追加写不是原子动作。走到这里意味着本次尝试已经写了若干字节才失败（ENOSPC/EIO）。
         // 若不截回起点就直接进入下一次重试，残片会变成文件中间的半行，
-        // 而读取端只容忍「末行」截断（中间坏行直接判 E_CONTEXT_LOG_CORRUPT），
+        // 而读取端只容忍「末行」截断（中间坏行直接判 DataCode.ContextLogCorrupt），
         // 结果是整份会话日志从此不可装载。
         // 同理，「写成功但 sync() 失败」也必须回滚：否则重试会写出一模一样的第二批，
         // 重复的 checkpoint 记录让 validateCheckpoints 判定日志自相矛盾。
@@ -201,7 +196,7 @@ export class JsonlContextStore implements ContextStore {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
       // 行内错误已经带行号，别再包一层「Failed to read」把它埋掉。
       if (isToolsFailure(error as ToolsResult<unknown>)) throw error;
-      throw contextError("E_CONTEXT_LOG_CORRUPT", `Failed to read ${this.logPath}: ${String(error)}`, error);
+      throw contextError(DataCode.ContextLogCorrupt, `Failed to read ${this.logPath}: ${String(error)}`, error);
     } finally {
       // 显式关闭：Windows 上泄漏的读句柄会让目录无法删除或重命名。
       reader.close();
@@ -219,7 +214,7 @@ export class JsonlContextStore implements ContextStore {
           return null;
         }
         throw contextError(
-          "E_CONTEXT_LOG_CORRUPT",
+          DataCode.ContextLogCorrupt,
           `corrupt JSONL at line ${number}: ${String(error)}`,
           error,
         );
@@ -317,7 +312,7 @@ export class JsonlContextStore implements ContextStore {
       return { recordCount: entries.length };
     } catch (error) {
       throw contextError(
-        "E_COMPACT_ARCHIVE_REQUIRED",
+        DataCode.CompactArchiveRequired,
         `Failed to write archive for ${checkpointId}: ${String(error)}`,
         error,
       );
@@ -332,7 +327,7 @@ export class JsonlContextStore implements ContextStore {
       text = await readFile(archivePath, "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-      throw contextError("E_CONTEXT_LOG_CORRUPT", `Failed to read ${archivePath}: ${String(error)}`, error);
+      throw contextError(DataCode.ContextLogCorrupt, `Failed to read ${archivePath}: ${String(error)}`, error);
     }
 
     // 归档是一次性完整写入，与日志的行规则一致：非法行一律判损坏，
@@ -347,14 +342,14 @@ export class JsonlContextStore implements ContextStore {
         parsed = JSON.parse(line);
       } catch (error) {
         throw contextError(
-          "E_CONTEXT_LOG_CORRUPT",
+          DataCode.ContextLogCorrupt,
           `corrupt archive line ${lineNumber} of ${archivePath}: ${String(error)}`,
           error,
         );
       }
       if (!isLogEntry(parsed)) {
         throw contextError(
-          "E_CONTEXT_LOG_CORRUPT",
+          DataCode.ContextLogCorrupt,
           `invalid archive entry at line ${lineNumber} of ${archivePath}`,
         );
       }
@@ -387,7 +382,7 @@ export class JsonlContextStore implements ContextStore {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw contextError(
-        "E_CONTEXT_LOG_CORRUPT",
+        DataCode.ContextLogCorrupt,
         `Failed to read ${this.sessionPath}: ${String(error)}`,
         error,
       );
@@ -398,14 +393,14 @@ export class JsonlContextStore implements ContextStore {
       parsed = JSON.parse(text);
     } catch (error) {
       throw contextError(
-        "E_CONTEXT_LOG_CORRUPT",
+        DataCode.ContextLogCorrupt,
         `corrupt session marker ${this.sessionPath}: ${String(error)}`,
         error,
       );
     }
     const marker = parsed as Partial<SessionMarker> | null;
     if (!marker || marker.version !== 1 || typeof marker.sessionId !== "string") {
-      throw contextError("E_CONTEXT_LOG_CORRUPT", `invalid session marker ${this.sessionPath}`);
+      throw contextError(DataCode.ContextLogCorrupt, `invalid session marker ${this.sessionPath}`);
     }
     return marker as SessionMarker;
   }

@@ -48,5 +48,3 @@ export interface MetaCounters {
   createdAt: number;
   updatedAt: number;
 }
-
-export const LOG_JSONL_VERSION = 1;

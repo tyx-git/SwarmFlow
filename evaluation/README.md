@@ -94,7 +94,7 @@ pnpm test                     # 全量（含原有单测）
   "tool": "read_file",
   "arguments": { "path": "a.txt", "start_line": 0 },
   "permissionMode": "read_only",
-  "expect": { "status": "error", "reason": "TOOL_INVALID_ARGUMENTS", "issuePaths": ["start_line"], "issueExpected": [">= 1"] }
+  "expect": { "status": "error", "reason": "ToolInvalidArguments", "issuePaths": ["start_line"], "issueExpected": [">= 1"] }
 }
 ```
 

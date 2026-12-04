@@ -112,14 +112,8 @@ export const COMPACT_SUMMARY_CALL_CHARS = 60_000;
 export const COMPACT_MAX_PHASE_ROUNDS = 10;
 
 // ------------------------------------------------------------------
-// data 层结果与工具权限
+// 工具权限
 // ------------------------------------------------------------------
-
-// data 层结果的模块标签：JSON 结果里的 code 字段标识产出模块。
-// 目前只有工具模块；后续 storage/session/hook 等按模块追加。
-export enum DataCode {
-  Tools = "Tools",
-}
 
 // 工具权限模式：只读 / 自动审批可逆操作 / 完全权限。
 export enum PermissionMode {

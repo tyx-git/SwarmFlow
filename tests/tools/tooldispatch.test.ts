@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { DataCode, PermissionMode } from "../../src/env.js";
-import { appError, err, ok } from "../../src/error/base.js";
+import { PermissionMode } from "../../src/env.js";
+import { appError, err, ok, SystemCode } from "../../src/error/base.js";
 import { setArgRepairSink } from "../../src/tools/repair.js";
 import { ApplyPatch } from "../../src/tools/regtools.js";
 import type {
@@ -14,7 +14,6 @@ import type {
 } from "../../src/tools/share/types.js";
 import {
   ToolConfigError,
-  ToolErrorReason,
   createToolDispatcher,
   type InvalidToolCallReport,
   type ToolCallRequest,
@@ -95,7 +94,6 @@ describe("tooldispatch: 成功路径与结果形状", () => {
       call("read_file", { path: "a.txt" }),
     );
 
-    expect(result.code).toBe(DataCode.Tools);
     expect(result.status).toBe("success");
     expect(result.tool).toBe("read_file");
     expect(result.toolCallId).toBe("call_read_file");
@@ -149,7 +147,7 @@ describe("tooldispatch: 成功路径与结果形状", () => {
     );
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(ToolErrorReason.NonZeroExit);
+    expect(result.error?.reason).toBe(SystemCode.ToolNonzeroExit);
     expect(result.error?.details?.["exitCode"]).toBe(2);
     expect(firstText(result)).toBe("partial output");
     expect(result.meta?.["exitCode"]).toBe(2);
@@ -172,7 +170,7 @@ describe("tooldispatch: 非法请求与修复", () => {
     const result = await dispatcher.dispatch(call("does_not_exist", {}));
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(ToolErrorReason.UnknownTool);
+    expect(result.error?.reason).toBe(SystemCode.ToolUnknown);
     expect(firstText(result)).toContain("Unknown tool 'does_not_exist'");
     expect(contextCalls).toBe(0);
   });
@@ -186,7 +184,7 @@ describe("tooldispatch: 非法请求与修复", () => {
     }).dispatch(call("read_file", "{not json"));
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(ToolErrorReason.InvalidArguments);
+    expect(result.error?.reason).toBe(SystemCode.ToolInvalidArguments);
     expect(result.error?.details?.["stage"]).toBe("parse");
     expect(firstText(result)).toContain("Invalid JSON arguments for 'read_file'");
     expect(reports).toHaveLength(1);
@@ -202,7 +200,7 @@ describe("tooldispatch: 非法请求与修复", () => {
     );
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(ToolErrorReason.InvalidArguments);
+    expect(result.error?.reason).toBe(SystemCode.ToolInvalidArguments);
     const issues = result.error?.details?.["issues"] as ToolValidationIssue[] | undefined;
     expect(issues?.some((issue) => issue.path === "cwd")).toBe(true);
     expect(issues?.some((issue) => issue.expected === "(not allowed)")).toBe(true);
@@ -274,7 +272,7 @@ describe("tooldispatch: 非法请求与修复", () => {
     );
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(ToolErrorReason.RepairFailed);
+    expect(result.error?.reason).toBe(SystemCode.ToolRepairFailed);
     expect(result.repairs).toEqual([
       { key: "names", kind: "json_string_array" },
     ]);
@@ -292,7 +290,7 @@ describe("tooldispatch: 非法请求与修复", () => {
     }).dispatch(call("read_file", "{bad"));
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(ToolErrorReason.InvalidArguments);
+    expect(result.error?.reason).toBe(SystemCode.ToolInvalidArguments);
   });
 });
 
@@ -305,7 +303,7 @@ describe("tooldispatch: 权限与 throw 层", () => {
     }).dispatch(call("apply_patch", {}, { payload: "*** Begin Patch\n*** End Patch" }));
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(ToolErrorReason.PermissionDenied);
+    expect(result.error?.reason).toBe(SystemCode.ToolPermissionDenied);
     expect(result.error?.details?.["required"]).toBe(ApplyPatch.permission);
     expect(result.error?.details?.["session"]).toBe(PermissionMode.ReadOnly);
     expect(firstText(result)).toContain("requires permission 'reversible'");
@@ -345,9 +343,9 @@ describe("tooldispatch: 权限与 throw 层", () => {
     );
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(ToolErrorReason.ExecutionFailed);
+    expect(result.error?.reason).toBe(SystemCode.ToolExecutionFailed);
     expect(result.error?.details?.["upstreamCode"]).toBe("TEST_FAILURE");
-    expect(firstText(result)).toBe("ERROR: boom");
+    expect(firstText(result)).toBe("Error: boom");
   });
 
   it("getContext 抛错时直接向调用方 reject", async () => {

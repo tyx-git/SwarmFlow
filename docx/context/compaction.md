@@ -24,7 +24,7 @@ budget = full ? effectiveContextLength
               : effectiveContextLength - max_output_tokens
 ```
 
-- `budget <= 0` 或 `context_length` 缺失：抛 `E_CONTEXT_BUDGET_INVALID`，调用方不得发起请求。
+- `budget <= 0` 或 `context_length` 缺失：抛 `DataCode.ContextBudgetInvalid`，调用方不得发起请求。
 - 预算来源优先级：模型配置 > 全局 settings > 默认（100%）。
 - `full` 模式用于“窗口包含输出”的模型；默认 `effective` 预留输出空间。
 
@@ -89,12 +89,12 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
    一次请求塞进整个候选历史，既会被上游按输出上限截断，也会让模型在长输入里丢掉细节。
 4. **只折叠已摘要的前缀**：从第一个 range 起，连续拿到合格摘要的那段才折叠；一旦出现空洞就停在空洞之前，
    后面的 range 原样留在窗口里（下一轮再压）。某批摘要调用抛错时同理——已经拿到的摘要仍然可以折叠。
-   连一条合格摘要都没有（含摘要长度不在上下限之内）才 `E_COMPACT_NO_REDUCTION`。
+   连一条合格摘要都没有（含摘要长度不在上下限之内）才 `DataCode.CompactNoReduction`。
    没有下限时「一个字符的摘要」也算压缩完成，折叠掉几千 token 只换回一行字，等于静默丢内容。
 5. 高压带的收益门槛：`被折叠 range 的 token 合计 − 摘要与 compact_context token 合计 < max(5000, 1% × budget)` → `skipped(low_benefit)`，
    不写归档、不写 checkpoint，状态完全不变。紧急带跳过此步。调用摘要之前还有一次上限预判：
    候选总量本身就不足门槛时直接跳过，不浪费一次模型请求。
-6. 汇总摘要 token 超过 `budget × (1 − workspaceFloorPct)` 时 `E_COMPACT_WORKSPACE_LOW`。
+6. 汇总摘要 token 超过 `budget × (1 − workspaceFloorPct)` 时 `DataCode.CompactWorkspaceLow`。
 
 > 提交时的三个产物：`compact_marker`（划窗口）、`compact_context`（固定引言 + continuation）、N 条 `summary`。
 > 归档、`archived` patch、summary 的 `coveredEntryIds` 与 checkpoint 的覆盖集合都只含**被折叠的前缀**；
@@ -114,7 +114,7 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
   为什么不反向把另一半拉进来：拉进来会把最近保留区（甚至进行中的当前 turn）一并折进历史，而那是调用方明确要求保留的；
   两侧代价不对称，少压一点总是安全的。已被 block 覆盖的成员不参与裁决（它们本就不在窗口里）。
 - 反向切分同样被禁止：调用折叠、结果留下会让 OpenAI wire 收到「call 已消失的 result」直接 400。
-  `projectToApiMessages({ enforceToolCallProtocol: true })` 对孤儿 `tool_result` **双向**报 `E_CONTEXT_PROJECTION_INVALID`
+  `projectToApiMessages({ enforceToolCallProtocol: true })` 对孤儿 `tool_result` **双向**报 `DataCode.ContextProjectionInvalid`
   （既检查「call 缺 result」，也检查「result 缺 call」），这是切点安全的最后一道断言。
 - 摘要正文完全由模型决定，代码只校验长度区间（`MIN_SUMMARY_CHARS`…`MAX_SUMMARY_CHARS`）；
   没有 verbatim 片段配额的强制约束——按 billion-context 的经验，硬性截断摘要里的原话
@@ -127,7 +127,7 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 - 长度：`MIN_CONTINUATION_CHARS = 200` ≤ len ≤ `MAX_CONTINUATION_CHARS = 16000`；
 - 不得是空串 / `<NO_REPLY>` / 控制标记（`COMPACT_CONTROL_MARKERS`）；
 - 不含未闭合的代码围栏或工具调用语法（避免把 continuation 当工具调用执行）；
-- 失败：`E_COMPACT_CONTINUATION_INVALID`，不提交，保留原状态。
+- 失败：`DataCode.CompactContinuationInvalid`，不提交，保留原状态。
 
 ### 3.4 紧急带兜底（投影层截断）
 
@@ -188,7 +188,7 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 失败边界（按实现）：
 
 - 第 1–2 步失败：丢弃 stages，日志不变，返回 `failed`。
-- 第 3 步失败：`E_COMPACT_ARCHIVE_REQUIRED`，不追加任何日志记录。
+- 第 3 步失败：`DataCode.CompactArchiveRequired`，不追加任何日志记录。
 - 第 4–5 步失败：可能留下无 checkpoint 的 marker/compact_context/summary；加载时由 `ContextSession.load()` 清理（见 §7）。
 - 第 6 步失败：checkpoint 未落盘 = 未提交；同样由加载期清理孤儿 marker/summary。
 
@@ -200,12 +200,12 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 
 | 错误码 | 触发 | 恢复 |
 | --- | --- | --- |
-| E_CONTEXT_BUDGET_INVALID | 预算 ≤ 0 或窗口缺失 | 修正 settings/model 配置 |
-| E_COMPACT_CONTINUATION_INVALID | continuation 长度/内容不合法 | 重试压缩或降低贪心范围 |
-| E_COMPACT_NO_REDUCTION | 压缩没有产生摘要，或摘要长度越界 | 跳过本次；记录告警 |
-| E_COMPACT_UNKNOWN | 摘要阶段抛出了非 `ToolsResult` 的异常 | 包成失败结果返回，本次不提交 |
-| E_COMPACT_WORKSPACE_LOW | 压缩后剩余预算 < 40% | 拆分更大范围或减少摘要篇幅 |
-| E_COMPACT_ARCHIVE_REQUIRED | archive 写失败/不可写 | 中止提交，保留原日志 |
+| DataCode.ContextBudgetInvalid | 预算 ≤ 0 或窗口缺失 | 修正 settings/model 配置 |
+| DataCode.CompactContinuationInvalid | continuation 长度/内容不合法 | 重试压缩或降低贪心范围 |
+| DataCode.CompactNoReduction | 压缩没有产生摘要，或摘要长度越界 | 跳过本次；记录告警 |
+| DataCode.CompactUnknown | 摘要阶段抛出了非 `ToolsResult` 的异常 | 包成失败结果返回，本次不提交 |
+| DataCode.CompactWorkspaceLow | 压缩后剩余预算 < 40% | 拆分更大范围或减少摘要篇幅 |
+| DataCode.CompactArchiveRequired | archive 写失败/不可写 | 中止提交，保留原日志 |
 
 ## 7. 加载与恢复
 

@@ -21,6 +21,7 @@ import {
   COMPACT_SUMMARY_CALL_CHARS,
   COMPACT_WORKSPACE_FLOOR_PCT,
 } from "../../env.js";
+import { DataCode } from "../../error/base.js";
 import { contextError } from "../error.js";
 
 export interface CompactThresholds {
@@ -92,7 +93,7 @@ export function resolveThresholds(overrides?: Partial<CompactThresholds>): Compa
 
   const invalid = (field: string, value: number, rule: string): never => {
     throw contextError(
-      "E_CONTEXT_BUDGET_INVALID",
+      DataCode.ContextBudgetInvalid,
       `Invalid compact threshold ${field}=${String(value)}: ${rule}`,
     );
   };

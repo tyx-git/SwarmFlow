@@ -4,6 +4,7 @@ import { createAssistantText, createTurnStart, createUserMessage } from "../../s
 import { JsonlContextLog } from "../../src/context/log.js";
 import type { CheckpointRecord } from "../../src/context/storage/types.js";
 import { FailOnceMemoryStore, GatedMemoryStore, MemoryStore } from "./helpers.js";
+import { DataCode } from "../../src/error/base.js";
 
 const checkpoint: CheckpointRecord = {
   checkpointId: "cp-001",
@@ -59,7 +60,7 @@ describe("JsonlContextLog", () => {
     });
 
     log.append(createTurnStart("ts-001", 1));
-    expect(code).toBe("E_CONTEXT_LOG_CORRUPT");
+    expect(code).toBe(DataCode.ContextLogCorrupt);
   });
 
   it("patchFlags 入队 patch，flush 后按顺序落盘", async () => {

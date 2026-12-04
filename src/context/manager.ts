@@ -1,5 +1,6 @@
 // 预算计算：模型窗口 × settings 百分比，决定何时需要压缩。
-// 预算无效（缺 context_length、百分比越界、扣完输出为负）时抛 E_CONTEXT_BUDGET_INVALID。
+// 预算无效（缺 context_length、百分比越界、扣完输出为负）时抛 DataCode.ContextBudgetInvalid。
+import { DataCode } from "../error/base.js";
 import { contextError } from "./error.js";
 import { DEFAULT_THRESHOLDS, resolvePressureBand, type CompactThresholds } from "./compact/threshold.js";
 
@@ -36,7 +37,7 @@ export class ContextManager {
 
   setBudgetPercent(percent: number): void {
     if (!Number.isFinite(percent) || percent < 1 || percent > 100) {
-      throw contextError("E_CONTEXT_BUDGET_INVALID", `context_budget_percent must be 1..100, got ${String(percent)}`);
+      throw contextError(DataCode.ContextBudgetInvalid, `context_budget_percent must be 1..100, got ${String(percent)}`);
     }
     this.percentOverride = percent;
   }
@@ -52,11 +53,11 @@ export class ContextManager {
     const mode = this.modeOverride ?? this.deps.getBudgetMode?.() ?? "effective";
 
     if (!Number.isFinite(percent) || percent < 1 || percent > 100) {
-      throw contextError("E_CONTEXT_BUDGET_INVALID", `context_budget_percent must be 1..100, got ${String(percent)}`);
+      throw contextError(DataCode.ContextBudgetInvalid, `context_budget_percent must be 1..100, got ${String(percent)}`);
     }
     if (typeof contextLength !== "number" || !Number.isFinite(contextLength) || contextLength <= 0) {
       throw contextError(
-        "E_CONTEXT_BUDGET_INVALID",
+        DataCode.ContextBudgetInvalid,
         "Model context_length is missing or invalid; cannot compute a context budget",
       );
     }
@@ -69,7 +70,7 @@ export class ContextManager {
 
     if (!Number.isFinite(budget) || budget <= 0) {
       throw contextError(
-        "E_CONTEXT_BUDGET_INVALID",
+        DataCode.ContextBudgetInvalid,
         `Computed context budget is not positive (effective=${effectiveContextLength}, max_output=${String(model?.max_output_tokens ?? 0)})`,
       );
     }

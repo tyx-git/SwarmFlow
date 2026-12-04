@@ -18,7 +18,7 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { FILE_CONTENT_MAX_BYTES } from "../env.js";
-import { appError, err, ok, type ToolsResult } from "../error/base.js";
+import { appError, DataCode, err, ok, type ToolsResult } from "../error/base.js";
 import type { ToolContext, ToolOutcome, ToolResult } from "./share/types.js";
 import { resolveToolPath, toDisplayPath } from "./share/scoping.js";
 import {
@@ -70,25 +70,25 @@ function inspectFile(filePath: string, displayPath: string, required: boolean): 
     const found = statOrNull(filePath);
     if (found === null) {
       return required
-        ? appError("EDIT_PATH_INVALID", `File not found: ${displayPath}`)
+        ? appError(DataCode.EditPathInvalid, `File not found: ${displayPath}`)
         : null;
     }
     stats = found;
   } catch (error) {
-    return appError("EDIT_IO_ERROR", `Failed to inspect ${displayPath}: ${errorMessage(error)}`);
+    return appError(DataCode.EditIoError, `Failed to inspect ${displayPath}: ${errorMessage(error)}`);
   }
 
   if (stats.isDirectory()) {
-    return appError("EDIT_NOT_A_FILE", `Not a file: ${displayPath}`);
+    return appError(DataCode.EditNotAFile, `Not a file: ${displayPath}`);
   }
   if (stats.size > FILE_CONTENT_MAX_BYTES) {
     return appError(
-      "EDIT_FILE_TOO_LARGE",
+      DataCode.EditFileTooLarge,
       `${displayPath} is larger than 50 MB; refusing to edit.`,
     );
   }
   if (hasBinaryContent(filePath)) {
-    return appError("EDIT_BINARY_FILE", `${displayPath} looks like a binary file; refusing to edit.`);
+    return appError(DataCode.EditBinaryFile, `${displayPath} looks like a binary file; refusing to edit.`);
   }
   return null;
 }
@@ -166,7 +166,7 @@ export async function executeApplyPatch(
   if (typeof patchText !== "string" || patchText.trim() === "") {
     return err(
       appError(
-        "EDIT_MISSING_PATCH",
+        DataCode.EditMissingPatch,
         `No patch found. Put the raw patch in the message body between '${BEGIN_PATCH_MARKER}' and '${END_PATCH_MARKER}'.`,
       ),
     );
@@ -179,7 +179,7 @@ export async function executeApplyPatch(
     const message = error instanceof ParseError
       ? formatParseError(error)
       : errorMessage(error);
-    return err(appError("EDIT_PARSE_ERROR", message));
+    return err(appError(DataCode.EditParseError, message));
   }
 
   const displayOf = (absolutePath: string): string =>
@@ -196,7 +196,7 @@ export async function executeApplyPatch(
     if (seen.has(key)) {
       return err(
         appError(
-          "EDIT_DUPLICATE_PATH",
+          DataCode.EditDuplicatePath,
           `Invalid patch: multiple operations target ${displayOf(path)}`,
         ),
       );
@@ -209,7 +209,7 @@ export async function executeApplyPatch(
       if (destinationKey === key) {
         return err(
           appError(
-            "EDIT_MOVE_SAME_PATH",
+            DataCode.EditMoveSamePath,
             `Move destination is the same as the source: ${displayOf(path)}`,
           ),
         );
@@ -217,7 +217,7 @@ export async function executeApplyPatch(
       if (seen.has(destinationKey)) {
         return err(
           appError(
-            "EDIT_DUPLICATE_PATH",
+            DataCode.EditDuplicatePath,
             `Invalid patch: multiple operations target ${displayOf(destination)}`,
           ),
         );
@@ -266,9 +266,9 @@ export async function executeApplyPatch(
       const applied = error.changes.length > 0
         ? `\nApplied before the failure:\n${formatChanges(error.changes, displayOf).join("\n")}`
         : "";
-      return err(appError("EDIT_APPLY_FAILED", `${error.message}${applied}`));
+      return err(appError(DataCode.EditApplyFailed, `${error.message}${applied}`));
     }
-    return err(appError("EDIT_IO_ERROR", errorMessage(error)));
+    return err(appError(DataCode.EditIoError, errorMessage(error)));
   }
 }
 

@@ -68,7 +68,6 @@ function normalizeQuery(query: string): { phrase: string; tokens: string[] } {
 }
 
 function scoreDocument(
-  document: SearchDocument,
   phrase: string,
   tokens: readonly string[],
   haystack: string,
@@ -112,7 +111,7 @@ export function rankSearchDocuments(
 
   const hits: SearchHit[] = [];
   for (const document of documents) {
-    const score = scoreDocument(document, phrase, tokens, haystackOf(document));
+    const score = scoreDocument(phrase, tokens, haystackOf(document));
     if (score > 0) hits.push({ document, score });
   }
 

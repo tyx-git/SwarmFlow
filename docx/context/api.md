@@ -33,21 +33,15 @@ export type EntryId = string;   // "<prefix>-<NNN>"
 export type MsgRef = string;    // "mNNNNN"
 export type ContextId = string; // "§xxxx§"
 
-export type ContextErrorCode =
-  | "E_CONTEXT_BUDGET_INVALID"
-  | "E_CONTEXT_LOG_CORRUPT"
-  | "E_CONTEXT_PROJECTION_INVALID"
-  | "E_CONTEXT_CHECKPOINT_MISMATCH"
-  | "E_COMPACT_CONTINUATION_INVALID"
-  | "E_COMPACT_NO_REDUCTION"
-  | "E_COMPACT_UNKNOWN"
-  | "E_COMPACT_WORKSPACE_LOW"
-  | "E_COMPACT_ARCHIVE_REQUIRED";
+// 错误码的唯一来源：src/error/base.ts。
+//   DataCode   — 上下文子系统与工具执行器（ContextLogCorrupt、ReadFileNotFound、…）
+//   SystemCode — 调度器流水线（ToolUnknown、ToolExecutionFailed、…）
+// 成员名 == 字符串值；下文出现的 `DataCode.X` / `SystemCode.X` 均指该文件的枚举成员。
 ```
 
 约定：
 
-- 所有异步 API 返回 `Promise`；data 层失败以 `ToolsResult`（`status: "error"` + `code`）表达，错误码来自上表或调用方的模块码。
+- 所有异步 API 返回 `Promise`；data 层失败以 `ToolsResult`（`status: "error"` + `code`）表达，错误码来自 `src/error/base.ts` 的 `DataCode`。
 - 所有公开方法不得修改传入数组/对象（copy-on-write）。
 - 同步方法可以抛 `SystemError`（仅限参数校验）；data 层失败用 `return err(...)`。
 
@@ -107,7 +101,7 @@ export function createStatus(
   id: string, turnIndex: number, level: "info" | "warn" | "error", message: string,
 ): LogEntry<"status">;
 export function createError(
-  id: string, turnIndex: number, code: string, message: string, cause?: unknown,
+  id: string, turnIndex: number, code: DataCode, message: string, cause?: unknown,
 ): LogEntry<"error">;
 ```
 
@@ -177,7 +171,7 @@ export class JsonlContextLog implements ContextLog {
 - `revision` 每次变更 +1；`subscribe` 在变更提交后同步调用监听器（监听器内不得再 append，否则抛错）。
 - `flush` 等待待写队列落盘；session 结束前必须调用。
 
-错误：`E_CONTEXT_LOG_CORRUPT`（加载时无法解析）、`E_CONTEXT_PROJECTION_INVALID` 不在此层。
+错误：`DataCode.ContextLogCorrupt`（加载时无法解析）、`DataCode.ContextProjectionInvalid` 不在此层。
 
 ## 5. window 模块
 
@@ -257,9 +251,9 @@ export function projectToApiMessages(
 ): ProjectionResult;
 ```
 
-语义：见 pipeline.md；`enforceToolCallProtocol` 仅在显式 true 时抛 `E_CONTEXT_PROJECTION_INVALID`，且**两个方向都查**——「缺失 tool_result 的轮次不在尾部」与「孤立 tool_result 没有对应 tool_call」；`ephemeralTail` 追加为最后一条 user 并标记 `_ephemeral_tail`，不写入日志。
+语义：见 pipeline.md；`enforceToolCallProtocol` 仅在显式 true 时抛 `DataCode.ContextProjectionInvalid`，且**两个方向都查**——「缺失 tool_result 的轮次不在尾部」与「孤立 tool_result 没有对应 tool_call」；`ephemeralTail` 追加为最后一条 user 并标记 `_ephemeral_tail`，不写入日志。
 
-错误：`E_CONTEXT_PROJECTION_INVALID`（协议违规/未知 transport）。
+错误：`DataCode.ContextProjectionInvalid`（协议违规/未知 transport）。
 
 ## 7. token 模块
 
@@ -311,7 +305,7 @@ export class ContextManager {
   constructor(deps: ContextManagerDeps);
   setBudgetPercent(percent: number): void;
   setBudgetMode(mode: "effective" | "full"): void;
-  budgetInfo(): ContextBudgetInfo;                // 非法时抛 E_CONTEXT_BUDGET_INVALID
+  budgetInfo(): ContextBudgetInfo;                // 非法时抛 DataCode.ContextBudgetInvalid
   buildCompactCheck(): (inputTokens: number, outputTokens: number, hasToolCalls: boolean) => CompactCheck;
 }
 ```
@@ -340,7 +334,7 @@ export interface CompactDeps {
 export type CompactResult =
   | { status: "committed"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number; postTokens: number }
   | { status: "skipped"; reason: "already_running" | "below_threshold" | "no_candidates" | "turn_limit" | "low_benefit" | "range_too_small" }
-  | { status: "failed"; error: DataError };
+  | { status: "failed"; error: ToolsResult<string> };
 
 export class CompactFlow {
   constructor(deps: CompactDeps);
@@ -419,7 +413,7 @@ export interface ContextStore {
   readArchive(checkpointId: string): Promise<readonly LogEntry[] | null>;  // 缺失返回 null
   readMeta(): Promise<MetaCounters | null>;      // 诊断缓存，任何异常都返回 null
   writeMeta(meta: MetaCounters): Promise<void>;
-  readSession(): Promise<SessionMarker | null>;   // 缺失返回 null，内容非法抛 E_CONTEXT_LOG_CORRUPT
+  readSession(): Promise<SessionMarker | null>;   // 缺失返回 null，内容非法抛 DataCode.ContextLogCorrupt
   writeSession(marker: SessionMarker): Promise<void>;
 }
 
@@ -457,12 +451,12 @@ export function writeAtomicDurable(filePath: string, payload: string): Promise<v
 - 写入走 `writeAtomicDurable`（temp → fsync → rename）与 `appendDurable`（截掉崩溃残行 → 定长写 → fsync，失败先 `truncate` 回起点），瞬态错误按 `min(50ms·2^i, 1600ms)` 退避重试；两条路径共用 `retryTransient` 骨架（I-11/I-12）。
 - `SerialRunner` 是写入顺序的唯一实现：`log.ts` 的 `writer` 与 `jsonl.ts` 的 `queue` 各持一个实例（后者由 `append`/`writeArchive`/`writeMeta` 共用），`busy` 在返回给调用方的 promise 上递减，与 `await` 返回严格同步（I-16）。
 - `readSnapshot` 边读边重放 upsert/patch/truncate/checkpoint（不先攒 records 数组）；`lastSeq` 取自记录本身而非条目数量。
-- `readAll` 按 seq 顺序产出；遇到坏行抛 `E_CONTEXT_LOG_CORRUPT`（只容忍最后一行的截断，忽略并记 warning）。
-- `writeArchive` 写 `.jsonl` 与 `.meta.json` 两个文件，均 temp+fsync+rename；失败抛 `E_COMPACT_ARCHIVE_REQUIRED`。
+- `readAll` 按 seq 顺序产出；遇到坏行抛 `DataCode.ContextLogCorrupt`（只容忍最后一行的截断，忽略并记 warning）。
+- `writeArchive` 写 `.jsonl` 与 `.meta.json` 两个文件，均 temp+fsync+rename；失败抛 `DataCode.CompactArchiveRequired`。
 - `readArchive` 归档缺失返回 `null`（交给加载期按坏 checkpoint 处理，I-9）。
 - `readMeta`/`writeMeta` 只服务诊断；恢复不依赖 meta（seq 与计数器从日志重放）。
 - `readSession`/`writeSession` 记目录归属（I-17）：缺失即「首次装载」，内容非法（`version !== 1` 或 `sessionId` 非字符串）按损坏报错。
-- `DirectoryLock` 用 `mkdir(<dir>/.lock, { recursive: false })` 原子获取（`recursive: true` 会把 `EEXIST` 吞掉），`owner.json` 记 pid/host/sessionId，心跳 `utimes` 续租；同 host 的死 pid 立即接管，其余等 `staleMs`（I-18）。超时抛 `E_CONTEXT_LOCK_HELD`。
+- `DirectoryLock` 用 `mkdir(<dir>/.lock, { recursive: false })` 原子获取（`recursive: true` 会把 `EEXIST` 吞掉），`owner.json` 记 pid/host/sessionId，心跳 `utimes` 续租；同 host 的死 pid 立即接管，其余等 `staleMs`（I-18）。超时抛 `DataCode.ContextLockHeld`。
 - 读取是流式的：`readRecords()` 是 `AsyncGenerator<JsonlRecord>`，边读边解析并在 `finally` 关闭 reader/stream；中间坏行带行号抛错，只有末行允许截断。
 - 完整取舍见 [durability.md](./durability.md) §1。
 
@@ -474,7 +468,7 @@ export type ContextEvent =
   | { type: "log_changed"; revision: number }
   | { type: "compact_start"; origin: CompactOrigin }
   | { type: "compact_commit"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number; postTokens: number }
-  | { type: "compact_failed"; origin: CompactOrigin; error: DataError }
+  | { type: "compact_failed"; origin: CompactOrigin; error: ToolsResult<string> }
   | { type: "compact_skipped"; origin: CompactOrigin; reason: string };
 
 export class ContextEmitter {
@@ -560,7 +554,7 @@ export function createContextSearchProvider(deps: {
 工具契约（定义在 `src/tools/regtools.ts` 的 `SearchContext`，执行器在 `src/tools/search_context.ts`）：
 
 - name `search_context`；input `{ query: string; limit?: integer 1..50 }`，默认 10。
-- 数据来自 `ToolContext.searchContext?: SearchProvider`，由 session 在上下文存储落地后注入；未注入返回 `SEARCH_CONTEXT_UNAVAILABLE`。
+- 数据来自 `ToolContext.searchContext?: SearchProvider`，由 session 在上下文存储落地后注入；未注入返回 `DataCode.SearchContextUnavailable`。
 - 成功文本：`Found N matches in compressed context for "<query>".`，随后每条 `N. [summary|entry] <id> (turn T[, block B]) — <摘录>`，entry 另带 `source: <archiveFile>`；无命中为 `No matches in compressed context for "<query>".`（成功）。
 - meta：`{ query, limit, matches: [{ id, kind, score, turnIndex, blockId?, archiveFile? }] }`。
 - 只读、无写入副作用；错误码见 §14。
@@ -576,7 +570,7 @@ Compaction committed: cp-001 (3 ranges, 12,480 → 1,905 tokens)
 失败/跳过：
 
 ```text
-Compaction failed: E_COMPACT_CONTINUATION_INVALID: continuation is 120 chars (< 200).
+Compaction failed: CompactContinuationInvalid: continuation is 120 chars (< 200).
 Compaction skipped: already_running / below_threshold / no_candidates.
 ```
 
@@ -649,7 +643,7 @@ export interface ContextSessionOptions {
   lockDirectory?: string;                     // 缺省与 directory 相同
 }
 
-export function defaultContextDirectory(sessionId: string): string;   // 非法 id 抛 E_CONTEXT_SESSION_INVALID
+export function defaultContextDirectory(sessionId: string): string;   // 非法 id 抛 DataCode.ContextSessionInvalid
 
 export class ContextSession {
   readonly store: ContextStore;
@@ -745,22 +739,22 @@ export function truncateLargeToolOutputs(
 
 | 码 | 抛出方 | 触发 | 恢复 |
 | --- | --- | --- | --- |
-| E_CONTEXT_BUDGET_INVALID | manager | budget ≤ 0 / 缺 context_length | 修配置 |
-| E_CONTEXT_LOG_CORRUPT | storage/log | 坏行（非末尾截断） | 告警并继续；必要时备份后重建 |
-| E_CONTEXT_PROJECTION_INVALID | projection | 工具协议缺失/非法 | 中止请求，记录 error |
-| E_CONTEXT_CHECKPOINT_MISMATCH | storage/load | checkpoint 与 marker/summary/archive 不一致且**无法修复**（修复只追求丢弃坏 checkpoint） | 丢弃 checkpoint 并从日志重建；仅在日志自相矛盾时抛出 |
-| E_COMPACT_CONTINUATION_INVALID | compact/flow | continuation 不合法 | 重试压缩 |
-| E_COMPACT_NO_REDUCTION | compact/flow | 完全没有可提交的摘要（整批无产出，或摘要短于 `minSummaryChars` / 长于 `maxSummaryChars`） | 跳过并告警；部分批次缺摘要时按前缀折叠而不是报错 |
-| E_COMPACT_UNKNOWN | compact/flow | 摘要阶段抛出非 `ToolsResult` 的异常 | 包成失败结果，本次不提交 |
-| E_COMPACT_WORKSPACE_LOW | compact/flow | 剩余预算 <40% | 调整范围/重试 |
-| E_COMPACT_ARCHIVE_REQUIRED | compact/flow | archive 写失败 | 中止提交（零副作用） |
-| E_CONTEXT_SESSION_INVALID | session | `sessionId` 不匹配 `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`（会穿出 sessions 目录） | 修调用方 |
-| E_CONTEXT_SESSION_MISMATCH | session | 目录已属于另一个 session（`session.json` 不符） | 换目录；不做合并猜测 |
-| E_CONTEXT_LOCK_HELD | lock | 目录被另一个进程持有且未过期（同 host 死 pid 会立即接管） | 等待或确认旧进程已退出 |
-| SEARCH_CONTEXT_UNAVAILABLE | search_context 工具 | `ToolContext.searchContext` 未注入 | session 启动时注入 provider |
-| SEARCH_CONTEXT_FAILED | search_context 工具 | provider 抛错或归档不可读 | 告警并继续；不影响主流程 |
+| DataCode.ContextBudgetInvalid | manager | budget ≤ 0 / 缺 context_length | 修配置 |
+| DataCode.ContextLogCorrupt | storage/log | 坏行（非末尾截断） | 告警并继续；必要时备份后重建 |
+| DataCode.ContextProjectionInvalid | projection | 工具协议缺失/非法 | 中止请求，记录 error |
+| DataCode.ContextCheckpointMismatch | storage/load | checkpoint 与 marker/summary/archive 不一致且**无法修复**（修复只追求丢弃坏 checkpoint） | 丢弃 checkpoint 并从日志重建；仅在日志自相矛盾时抛出 |
+| DataCode.CompactContinuationInvalid | compact/flow | continuation 不合法 | 重试压缩 |
+| DataCode.CompactNoReduction | compact/flow | 完全没有可提交的摘要（整批无产出，或摘要短于 `minSummaryChars` / 长于 `maxSummaryChars`） | 跳过并告警；部分批次缺摘要时按前缀折叠而不是报错 |
+| DataCode.CompactUnknown | compact/flow | 摘要阶段抛出非 `ToolsResult` 的异常 | 包成失败结果，本次不提交 |
+| DataCode.CompactWorkspaceLow | compact/flow | 剩余预算 <40% | 调整范围/重试 |
+| DataCode.CompactArchiveRequired | compact/flow | archive 写失败 | 中止提交（零副作用） |
+| DataCode.ContextSessionInvalid | session | `sessionId` 不匹配 `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`（会穿出 sessions 目录） | 修调用方 |
+| DataCode.ContextSessionMismatch | session | 目录已属于另一个 session（`session.json` 不符） | 换目录；不做合并猜测 |
+| DataCode.ContextLockHeld | lock | 目录被另一个进程持有且未过期（同 host 死 pid 会立即接管） | 等待或确认旧进程已退出 |
+| DataCode.SearchContextUnavailable | search_context 工具 | `ToolContext.searchContext` 未注入 | session 启动时注入 provider |
+| DataCode.SearchContextFailed | search_context 工具 | provider 抛错或归档不可读 | 告警并继续；不影响主流程 |
 
-`SEARCH_CONTEXT_*` 是工具层错误码（`src/tools/search_context.ts`），不进 `ContextErrorCode`。
+`SearchContextUnavailable` / `SearchContextFailed` 同样定义在 `DataCode`（`src/error/base.ts`），不属于上下文专属码。
 
 ## 15. 并发与事务规则
 

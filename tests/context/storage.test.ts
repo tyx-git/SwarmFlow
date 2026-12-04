@@ -11,6 +11,7 @@ import type {
   JsonlRecord,
   MetaCounters,
 } from "../../src/context/storage/types.js";
+import { DataCode } from "../../src/error/base.js";
 
 const dirs: string[] = [];
 
@@ -121,7 +122,7 @@ describe("JsonlContextStore", () => {
     ).rejects.toThrow(/checkpoint/i);
   });
 
-  it("坏 JSON 在中间行抛 E_CONTEXT_LOG_CORRUPT，末尾截断行容忍", async () => {
+  it("坏 JSON 在中间行抛 ContextLogCorrupt，末尾截断行容忍", async () => {
     const dir = tempDir();
     await mkdir(dir, { recursive: true });
     const store = new JsonlContextStore(dir);
@@ -133,7 +134,7 @@ describe("JsonlContextStore", () => {
       for await (const _entry of store.readAll()) {
         // 消费完整个流
       }
-    })()).rejects.toMatchObject({ code: "E_CONTEXT_LOG_CORRUPT" });
+    })()).rejects.toMatchObject({ code: DataCode.ContextLogCorrupt });
 
     await writeFile(join(dir, "log.jsonl"), `${valid}\n{"v":1,`, "utf8");
     const ids: string[] = [];
@@ -259,7 +260,7 @@ describe("JsonlContextStore", () => {
     expect(reads).toBe(2);
   });
 
-  it("writeArchive 失败抛 E_COMPACT_ARCHIVE_REQUIRED 且不留临时文件", async () => {
+  it("writeArchive 失败抛 CompactArchiveRequired 且不留临时文件", async () => {
     const dir = tempDir();
     await mkdir(dir, { recursive: true });
     // archive 目录位置被文件占住，写归档必然失败。
@@ -267,7 +268,7 @@ describe("JsonlContextStore", () => {
     const store = new JsonlContextStore(dir);
 
     await expect(store.writeArchive("cp-001", [])).rejects.toMatchObject({
-      code: "E_COMPACT_ARCHIVE_REQUIRED",
+      code: DataCode.CompactArchiveRequired,
     });
     expect((await readdir(dir)).filter((name) => name.startsWith(".tmp-"))).toEqual([]);
   });
@@ -283,7 +284,7 @@ describe("JsonlContextStore", () => {
 
     // 坏行不在末位：整份日志不可信，必须报行号而不是笼统的读取失败。
     await expect(store.readSnapshot()).rejects.toMatchObject({
-      code: "E_CONTEXT_LOG_CORRUPT",
+      code: DataCode.ContextLogCorrupt,
       message: expect.stringContaining("corrupt JSONL at line 2"),
     });
   });
@@ -331,7 +332,7 @@ describe("JsonlContextStore", () => {
     await writeFile(join(dir, "archive", "cp-001.jsonl"), `${JSON.stringify(user)}\n{oops}\n`, "utf8");
 
     await expect(store.readArchive("cp-001")).rejects.toMatchObject({
-      code: "E_CONTEXT_LOG_CORRUPT",
+      code: DataCode.ContextLogCorrupt,
       message: expect.stringContaining("corrupt archive line 2"),
     });
   });
@@ -347,6 +348,6 @@ describe("JsonlContextStore", () => {
 
     // 归属信息不能猜：内容非法时拒绝装载，而不是静默当成首次使用。
     await writeFile(join(dir, "session.json"), '{"version":1}', "utf8");
-    await expect(store.readSession()).rejects.toMatchObject({ code: "E_CONTEXT_LOG_CORRUPT" });
+    await expect(store.readSession()).rejects.toMatchObject({ code: DataCode.ContextLogCorrupt });
   });
 });

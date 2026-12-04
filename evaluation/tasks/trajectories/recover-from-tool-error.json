@@ -8,7 +8,7 @@
       "permissionMode": "read_only",
       "arguments": { "path": "src/tools/diff.ts" },
       "status": "error",
-      "reason": "TOOL_EXECUTION_FAILED",
+      "reason": "ToolExecutionFailed",
       "durationMs": 300,
       "tokens": { "input": 500, "output": 50, "cacheRead": 300 }
     },

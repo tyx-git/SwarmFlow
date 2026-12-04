@@ -46,7 +46,7 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 | 一次性读完并重放 | `readSnapshot(): Promise<ContextSnapshot>` 返回 `{ entries, lastSeq, checkpoints, warnings }`；`readAll` 委托它；checkpoint 有内存缓存，写入 checkpoint 时失效 | `src/context/storage/jsonl.ts:235`、`:289` |
 | 归档只读回放 | `readArchive(checkpointId)`：ENOENT→`null`（让加载期按坏 checkpoint 处理） | `src/context/storage/jsonl.ts:328` |
 | 流式读取 | `readRecords()` 是 `AsyncGenerator<JsonlRecord>`：边读边解析、峰值只与单行相关，`finally` 里关 reader/stream；中间坏行报 `corrupt JSONL at line N`，只有末行允许截断 | `src/context/storage/jsonl.ts:157` 起 |
-| 归属标记 | `readSession()`/`writeSession()` 走 `session.json`：缺失返回 `null`、内容非法判 `E_CONTEXT_LOG_CORRUPT`，写入复用 `writeAtomicDurable` | `src/context/storage/jsonl.ts:383`、`:413` |
+| 归属标记 | `readSession()`/`writeSession()` 走 `session.json`：缺失返回 `null`、内容非法判 `DataCode.ContextLogCorrupt`，写入复用 `writeAtomicDurable` | `src/context/storage/jsonl.ts:383`、`:413` |
 | 目录锁 | `DirectoryLock.acquire(dir)`：`mkdir(.lock)` 原子获取 + `owner.json` + 心跳 `utimes` + 僵尸接管 | `src/context/storage/lock.ts:58` |
 
 差异化取舍：
@@ -77,7 +77,7 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 - `appendDurable` **失败先回滚到本次追加的起点**。写了一半才失败（ENOSPC/EIO）时，直接重试会把整批
   再追加一遍，那一截残片就成了文件中间的坏行，下次读取会判定整份日志损坏（只有末行允许截断）。
   「写成功但 `sync()` 失败」同样要回滚，否则重试产生重复记录——重复的 `checkpoint` 会让装载直接报
-  `E_CONTEXT_CHECKPOINT_MISMATCH`。这段回滚是**唯一**能防止「日志永久损坏」的代码，删掉不会立刻报错，
+  `DataCode.ContextCheckpointMismatch`。这段回滚是**唯一**能防止「日志永久损坏」的代码，删掉不会立刻报错，
   只会在下一次写失败时把整份会话变成不可装载。
 
 ### 1.4 写入路径的所有权划分
@@ -110,8 +110,8 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 本项目是**单进程单写者**，跨进程排他靠目录锁，会话归属靠 `session.json`。共享轴要守住「谁定义可折叠/可投影/可检索」「哪个进程能装载这个目录」「子会话怎么复用」三件事：
 
 - **进程内**：`SerialRunner` 保证同一份日志的写入串行（批次顺序 + 字节顺序，见 §1.4）。
-- **跨进程**：`DirectoryLock` 用 `mkdir(.lock)` 原子获取，`owner.json` 记 pid/host/sessionId，心跳 `utimes` 续租；同 host 的死 pid 立即接管，其余等 `staleMs`。装载失败抛 `E_CONTEXT_LOCK_HELD`（含持有者 pid/host/since），不会静默双写。
-- **归属**：`session.json` 写一次 `{version,sessionId,createdAt}`；目录已属于别的 session 时抛 `E_CONTEXT_SESSION_MISMATCH`，不做「覆盖/合并」的猜测。
+- **跨进程**：`DirectoryLock` 用 `mkdir(.lock)` 原子获取，`owner.json` 记 pid/host/sessionId，心跳 `utimes` 续租；同 host 的死 pid 立即接管，其余等 `staleMs`。装载失败抛 `DataCode.ContextLockHeld`（含持有者 pid/host/since），不会静默双写。
+- **归属**：`session.json` 写一次 `{version,sessionId,createdAt}`；目录已属于别的 session 时抛 `DataCode.ContextSessionMismatch`，不做「覆盖/合并」的猜测。
 - **释放顺序**：`close()` 先 `flush()` 再放锁——先放锁会让别的进程在本次记录还没落盘时读到旧日志。
 
 | 问题 | 本案答案 | 位置 |
@@ -196,14 +196,14 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 
 ## 5. 验收要点
 
-- 写入：`tests/context/storage.test.ts` 覆盖「耐久追加无 `.tmp-*` 残留」「一次 append 失败后同一实例仍可继续写」「`readSnapshot().lastSeq` 来自记录而非条目数」「checkpoint 缓存失效」「`writeArchive` 失败抛 `E_COMPACT_ARCHIVE_REQUIRED` 且无残留」「并发 append 保持调用顺序」「崩溃残行在下次追加前被截掉后仍可重放」。
+- 写入：`tests/context/storage.test.ts` 覆盖「耐久追加无 `.tmp-*` 残留」「一次 append 失败后同一实例仍可继续写」「`readSnapshot().lastSeq` 来自记录而非条目数」「checkpoint 缓存失效」「`writeArchive` 失败抛 `DataCode.CompactArchiveRequired` 且无残留」「并发 append 保持调用顺序」「崩溃残行在下次追加前被截掉后仍可重放」。
 - 写入顺序（I-16）：`tests/context/log.test.ts` 覆盖「同一 tick 的两次 flush 不重叠」「写失败时后一批不越过回填批」「并发 flush 与失败重试后落盘 seq 严格递增且无重复」「flush 在飞时 `replace` 拒绝执行」；`tests/context/storage.test.ts` 覆盖「并发 append 保持调用顺序」。
 - 共享：`tests/context/pipeline.test.ts` 覆盖「已归档条目不投影」与 `selectFoldableEntries` 的三组参数；`tests/context/search.test.ts` 覆盖活跃摘要过滤与 `archiveFile` 解析。
-- 会话隔离与排他（I-17/I-18）：`tests/context/session.test.ts` 覆盖「sessionId 不能穿出 sessions 目录」「首次装载写标记、异会话打开同一目录失败」；`tests/context/lock.test.ts` 覆盖「二次获取超时 `E_CONTEXT_LOCK_HELD`、释放后可再获取」「无 `owner.json` 时按 mtime 判定僵尸」「同机死 pid 立即接管」「释放后锁目录为空」「未 close 的会话挡住第二个会话，close 后可装载」。
+- 会话隔离与排他（I-17/I-18）：`tests/context/session.test.ts` 覆盖「sessionId 不能穿出 sessions 目录」「首次装载写标记、异会话打开同一目录失败」；`tests/context/lock.test.ts` 覆盖「二次获取超时 `DataCode.ContextLockHeld`、释放后可再获取」「无 `owner.json` 时按 mtime 判定僵尸」「同机死 pid 立即接管」「释放后锁目录为空」「未 close 的会话挡住第二个会话，close 后可装载」。
 - 分批摘要：`tests/context/compact-batch.test.ts` 覆盖「超上限按批调用且 `rangeOffset` 递增」「只折叠已摘要前缀、尾部 range 不被归档」「`maxPhaseRounds` 限制调用次数」「`compact_commit` 带 `postTokens`」；评测集 `partial-summaries-fold-prefix` 断言折叠前缀 40 条、摘要 1 条、尾部保留。
-- 切点安全（I-15）：`tests/context/pipeline.test.ts` 的「fold candidates」组覆盖「切点落在 turn 中间整组退回」「反向切分也整组退回」「整组都在候选侧仍照常折叠」「并行调用按 callId 跨距离配对」；同文件的「projection protocol」组覆盖「严格模式下孤立 tool_result 抛 `E_CONTEXT_PROJECTION_INVALID`」。评测集 `evaluation/context/compact-cases.jsonl` 的 `protected-tool-entries-survive` 与 `preserve-recent-tokens` 两例同步改成原子性后的真实覆盖数。
+- 切点安全（I-15）：`tests/context/pipeline.test.ts` 的「fold candidates」组覆盖「切点落在 turn 中间整组退回」「反向切分也整组退回」「整组都在候选侧仍照常折叠」「并行调用按 callId 跨距离配对」；同文件的「projection protocol」组覆盖「严格模式下孤立 tool_result 抛 `DataCode.ContextProjectionInvalid`」。评测集 `evaluation/context/compact-cases.jsonl` 的 `protected-tool-entries-survive` 与 `preserve-recent-tokens` 两例同步改成原子性后的真实覆盖数。
 - 内存：`tests/context/log.test.ts` 覆盖「appendMany 失败零副作用」「**flush 失败后失败的记录不丢、下次一并落盘**」「patchFlags 不改旧快照」；`tests/context/compact.test.ts` 覆盖「换 turn 后自动压缩重新可用」。
-- 加载与修复：`tests/context/session.test.ts` 覆盖「完整装载」「归档缺失丢弃并让回原文」「compact_context 缺失丢弃」「修复只追加、重载幂等」「同一 checkpointId 重复时抛 `E_CONTEXT_CHECKPOINT_MISMATCH`」「多次压缩后 report 报最后一次提交」「writeMeta 落盘且缺失不影响装载」。
+- 加载与修复：`tests/context/session.test.ts` 覆盖「完整装载」「归档缺失丢弃并让回原文」「compact_context 缺失丢弃」「修复只追加、重载幂等」「同一 checkpointId 重复时抛 `DataCode.ContextCheckpointMismatch`」「多次压缩后 report 报最后一次提交」「writeMeta 落盘且缺失不影响装载」。
 - 阈值分带：`tests/context/compact.test.ts` 的「分带阈值」5 例覆盖低压不压、高压收益不足零副作用、高压收益达标提交、紧急带跳过门槛、两带同受 turn 上限。
 - 最小压缩量：同文件「最小压缩量门槛」3 例覆盖「manual 正文不足零副作用」「manual 正文够时提交」「紧急带不受门槛约束」；评测集 `manual-refuses-tiny-range` 断言零记录零归档。
 - 检索复用：`tests/context/search.test.ts` 的「检索索引复用」4 例覆盖「同 revision 复用文档对象且原地改内容不被看到」「revision 变化只新增变化文档」「`maxFoldedChars: 0` 仍保持大小写不敏感」「无 ASCII 查询跳过折叠仍能命中」。

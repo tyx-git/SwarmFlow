@@ -35,7 +35,7 @@
       "permissionMode": "reversible",
       "arguments": {},
       "status": "error",
-      "reason": "TOOL_EXECUTION_FAILED",
+      "reason": "ToolExecutionFailed",
       "durationMs": 1200,
       "tokens": { "input": 1100, "output": 110, "cacheRead": 900 }
     },

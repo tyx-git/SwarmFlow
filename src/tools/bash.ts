@@ -28,7 +28,7 @@ import {
   BASH_SPILL_KEEP_LAST,
   BASH_TIMEOUT_KILL_SIGNAL,
 } from "../env.js";
-import { appError, err, ok } from "../error/base.js";
+import { appError, DataCode, err, ok } from "../error/base.js";
 import {
   buildChildEnv,
   buildInvocation,
@@ -115,11 +115,11 @@ function buildSuccessResult(
 ): ToolResult {
   const parts: string[] = [];
   if (exitCode !== null && exitCode !== 0) {
-    parts.push(`ERROR: Command exited with code ${exitCode}`);
+    parts.push(`Error: Command exited with code ${exitCode}`);
   }
   parts.push(`STDOUT:\n${formatStreamOutput(stdout)}`);
   parts.push(`STDERR:\n${formatStreamOutput(stderr)}`);
-  parts.push(`EXIT CODE: ${exitCode === null ? "null" : exitCode}`);
+  parts.push(`Exit Code: ${exitCode === null ? "null" : exitCode}`);
 
   let text = parts.join("\n\n");
   let spillPath: string | undefined;
@@ -195,7 +195,7 @@ export async function executeBash(
   try {
     terminal = getTerminal();
   } catch (cause) {
-    return err(appError("BASH_NO_SHELL", errorText(cause), cause));
+    return err(appError(DataCode.BashNoShell, errorText(cause), cause));
   }
 
   const invocation = buildInvocation(terminal, command);
@@ -212,7 +212,7 @@ export async function executeBash(
         detached: process.platform !== "win32",
       });
     } catch (cause) {
-      resolve(err(appError("BASH_SPAWN_FAILED", errorText(cause), cause)));
+      resolve(err(appError(DataCode.BashSpawnFailed, errorText(cause), cause)));
       return;
     }
 
@@ -270,7 +270,7 @@ export async function executeBash(
         try {
           appendFileSync(
             adopted.logPath,
-            `\nEXIT CODE: ${exitCode === null ? "null" : exitCode}\n`,
+            `\nExit Code: ${exitCode === null ? "null" : exitCode}\n`,
             "utf8",
           );
         } catch {
@@ -292,13 +292,13 @@ export async function executeBash(
     child.on("error", (cause) => {
       if (adopted) {
         try {
-          appendFileSync(adopted.logPath, `\nERROR: ${errorText(cause)}\n`, "utf8");
+          appendFileSync(adopted.logPath, `\nError: ${errorText(cause)}\n`, "utf8");
         } catch {
           // 同上。
         }
         return;
       }
-      settle(err(appError("BASH_SPAWN_FAILED", errorText(cause), cause)));
+      settle(err(appError(DataCode.BashSpawnFailed, errorText(cause), cause)));
     });
 
     const budgetSeconds = Math.max(1, Math.round(budgetMs / 1000));
@@ -323,7 +323,7 @@ export async function executeBash(
           content: [{
             type: "text",
             text:
-              `ERROR: Command did not finish within ${budgetSeconds}s and could not be moved ` +
+              `Error: Command did not finish within ${budgetSeconds}s and could not be moved ` +
               `to the background: ${errorText(cause)}. The process was killed.`,
           }],
           meta: { timedOut: true, killed: true },
@@ -333,7 +333,7 @@ export async function executeBash(
 
       adopted = entry;
       const text = [
-        `ERROR: Command did not finish within ${budgetSeconds}s and was moved to the background ` +
+        `Error: Command did not finish within ${budgetSeconds}s and was moved to the background ` +
           `as shell '${entry.id}'.`,
         `It is still running; log: ${entry.logPath}`,
         "Read the log with read_file(tail_lines=200). await_event is not implemented yet.",

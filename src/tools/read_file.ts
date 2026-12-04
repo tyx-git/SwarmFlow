@@ -4,10 +4,9 @@
 // 总行数用于头部与翻页提示。这里用 readline 逐行消费文件：
 // - 选中行最多 maxLines 条，tail 使用同大小的环形缓冲；
 // - 总行数边读边计数，不把整个文件或全部行数组留在内存里；
-// - 行尾 \r\n 由 readline 统一处理，语义与 splitDisplayLines 一致。
+// - 行尾 \r\n 由 readline 统一处理。
  
-// 不用于图片或投影文档；投影文档已经是内存中的文本，走 FromText 入口复用
-// 同一套窗口选择逻辑。
+// 不用于图片或投影文档；投影文档已经是内存中的文本，走同一套窗口选择逻辑。
 
 import { createReadStream, type Stats } from "node:fs";
 import { open, readFile, stat } from "node:fs/promises";
@@ -23,25 +22,11 @@ import {
   READ_MAX_LINES,
   READ_MAX_LINE_CHARS,
 } from "../env.js";
-import { appError, err, ok, type ToolsResult } from "../error/base.js";
+import { appError, DataCode, err, ok, type ToolsResult } from "../error/base.js";
 import type { ToolContext, ToolOutcome, ToolResult } from "./share/types.js";
 import { addLineNumbers } from "./share/linenum.js";
 import { truncateLine } from "./share/outlimit.js";
 import { resolveToolPath, toDisplayPath } from "./share/scoping.js";
-
-// 把一段文本切成展示行。
- 
-// 终端渲染器把 \r 当作换行：CRLF 文本按 "\n" 切开后，每行尾部残留的 \r
-// 会在该行之后多渲染出一条空行。这里按行尾约定切分并丢弃行尾 CR；
-// 真正的空行（连续换行）保留为空串元素，绝不过滤——空行是内容的一部分。
-export function splitDisplayLines(text: string): string[] {
-  return text.split(/\r?\n/);
-}
-
-// 已经按 LF 切好的行：只去掉行尾残留的 CR。 
-export function stripDisplayLineCr(line: string): string {
-  return line.endsWith("\r") ? line.slice(0, -1) : line;
-}
 
 export interface LineWindowOptions {
   // 起始行，从 1 开始。默认 1。 
@@ -76,10 +61,6 @@ async function* readFileLines(filePath: string): AsyncGenerator<string> {
     reader.close();
     stream.destroy();
   }
-}
-
-async function* arrayLines(lines: readonly string[]): AsyncGenerator<string> {
-  for (const line of lines) yield line;
 }
 
 async function selectLineWindow(
@@ -154,16 +135,6 @@ export async function readLineWindowFromFile(
   return selectLineWindow(readFileLines(filePath), options);
 }
 
-export async function readLineWindowFromText(
-  text: string,
-  options: LineWindowOptions,
-): Promise<LineWindowResult> {
-  const lines = splitDisplayLines(text);
-  // 与 readline 对齐：末尾换行不产生额外空行，但真实的末尾空行会保留。
-  if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
-  return selectLineWindow(arrayLines(lines), options);
-}
-
 // ------------------------------------------------------------------
 // read_file 工具层：参数校验、路径/图片/二进制判断、行号与截断提示。
 // 所有状态都在 executeReadFile 内创建；不写临时文件、不改进程状态，
@@ -230,7 +201,7 @@ function isErrnoException(cause: unknown, code: string): boolean {
 }
 
 function ioError(filePath: string, cause: unknown): ToolsResult<string> {
-  return appError("READ_FILE_IO_ERROR", `Failed to read ${filePath}: ${describeCause(cause)}.`, cause);
+  return appError(DataCode.ReadFileIoError, `Failed to read ${filePath}: ${describeCause(cause)}.`, cause);
 }
 
 async function readHead(filePath: string, length: number): Promise<Buffer> {
@@ -268,12 +239,12 @@ export async function executeReadFile(
     stats = await stat(filePath);
   } catch (cause) {
     if (isErrnoException(cause, "ENOENT")) {
-      return err(appError("READ_FILE_NOT_FOUND", `File not found: ${filePath}.`, cause));
+      return err(appError(DataCode.ReadFileNotFound, `File not found: ${filePath}.`, cause));
     }
     return err(ioError(filePath, cause));
   }
   if (!stats.isFile()) {
-    return err(appError("READ_FILE_NOT_A_FILE", `Not a file: ${filePath}.`));
+    return err(appError(DataCode.ReadFileNotAFile, `Not a file: ${filePath}.`));
   }
 
   const displayPath = toDisplayPath(filePath, ctx.workspaceRoot);
@@ -290,7 +261,7 @@ export async function executeReadFile(
     if (stats.size > READ_MAX_IMAGE_SIZE) {
       return err(
         appError(
-          "READ_FILE_IMAGE_TOO_LARGE",
+          DataCode.ReadFileImageTooLarge,
           `Image too large: ${filePath} is ${stats.size} bytes; the limit is ${READ_MAX_IMAGE_SIZE}.`,
         ),
       );
@@ -298,7 +269,7 @@ export async function executeReadFile(
     if (ctx.supportsMultimodal === false) {
       return err(
         appError(
-          "READ_FILE_IMAGE_NEEDS_MULTIMODAL",
+          DataCode.ReadFileImageNeedsMultimodal,
           `Cannot return image ${filePath}: the current model does not support multimodal input.`,
         ),
       );
@@ -322,7 +293,7 @@ export async function executeReadFile(
   if (DOCUMENT_EXTENSIONS.has(extension)) {
     return err(
       appError(
-        "READ_FILE_DOCUMENT_UNSUPPORTED",
+        DataCode.ReadFileDocumentUnsupported,
         `Document projection is not implemented yet: ${filePath}. Currently supported: text files and images.`,
       ),
     );
@@ -331,7 +302,7 @@ export async function executeReadFile(
   if (stats.size > FILE_CONTENT_MAX_BYTES) {
     return err(
       appError(
-        "READ_FILE_TOO_LARGE",
+        DataCode.ReadFileTooLarge,
         `File too large: ${filePath} is ${stats.size} bytes; the limit is ${FILE_CONTENT_MAX_BYTES}.`,
       ),
     );
@@ -345,7 +316,7 @@ export async function executeReadFile(
       return err(ioError(filePath, cause));
     }
     if (containsNulByte(head)) {
-      return err(appError("READ_FILE_BINARY_UNSUPPORTED", `Binary file not supported: ${filePath}.`));
+      return err(appError(DataCode.ReadFileBinaryUnsupported, `Binary file not supported: ${filePath}.`));
     }
   }
 
@@ -361,7 +332,7 @@ export async function executeReadFile(
     window = await readLineWindowFromFile(filePath, windowOptions);
   } catch (cause) {
     if (cause instanceof LineWindowError) {
-      return err(appError("READ_FILE_WINDOW_INVALID", cause.message, cause));
+      return err(appError(DataCode.ReadFileWindowInvalid, cause.message, cause));
     }
     return err(ioError(filePath, cause));
   }

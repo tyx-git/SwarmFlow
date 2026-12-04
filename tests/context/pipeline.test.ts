@@ -17,6 +17,7 @@ import { projectToApiMessages } from "../../src/context/projection/api.js";
 import { mergeConsecutiveSameRole } from "../../src/context/projection/merge.js";
 import { createTokenEstimator } from "../../src/context/token.js";
 import { buildActiveContextView, findActiveWindowStart, selectFoldableEntries } from "../../src/context/window.js";
+import { DataCode } from "../../src/error/base.js";
 
 describe("active window", () => {
   it("以最后一个未被覆盖的 compact_marker 为界，但 marker 之前仍未折叠的条目继续投影", () => {
@@ -122,7 +123,7 @@ describe("projection", () => {
     expect(stablePrefixEnd).toBe(3);
   });
 
-  it("enforceToolCallProtocol 下缺失的 tool_result 抛 E_CONTEXT_PROJECTION_INVALID", () => {
+  it("enforceToolCallProtocol 下缺失的 tool_result 抛 ContextProjectionInvalid", () => {
     const entries = [
       createSystemPrompt("sys-001", "sys"),
       createUserMessage("user-001", 1, "hello"),
@@ -137,7 +138,7 @@ describe("projection", () => {
     } catch (error) {
       code = (error as { code?: string }).code;
     }
-    expect(code).toBe("E_CONTEXT_PROJECTION_INVALID");
+    expect(code).toBe(DataCode.ContextProjectionInvalid);
   });
 
   it("mergeConsecutiveSameRole 只合并相邻的 user/assistant 文本", () => {
@@ -300,7 +301,7 @@ describe("fold candidates", () => {
 });
 
 describe("projection protocol", () => {
-  it("严格模式下孤立的 tool_result 抛 E_CONTEXT_PROJECTION_INVALID", () => {
+  it("严格模式下孤立的 tool_result 抛 ContextProjectionInvalid", () => {
     const entries: LogEntry[] = [
       createUserMessage("user-001", 1, "hello"),
       createToolResult("tr-001", 1, 1, { toolCallId: "call-1", toolName: "read_file", content: "body" }),
@@ -312,7 +313,7 @@ describe("projection protocol", () => {
     } catch (error) {
       code = (error as { code?: string }).code;
     }
-    expect(code).toBe("E_CONTEXT_PROJECTION_INVALID");
+    expect(code).toBe(DataCode.ContextProjectionInvalid);
   });
 });
 
@@ -337,7 +338,7 @@ describe("ContextManager", () => {
     });
   });
 
-  it("full 模式不扣输出余量；非法百分比抛 E_CONTEXT_BUDGET_INVALID", () => {
+  it("full 模式不扣输出余量；非法百分比抛 ContextBudgetInvalid", () => {
     const manager = new ContextManager({
       getModelConfig: () => ({ context_length: 1000, max_output_tokens: 200 }),
       getBudgetPercent: () => 50,

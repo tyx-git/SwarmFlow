@@ -16,6 +16,7 @@ import {
 } from "../../src/tools/read_file.js";
 import { isToolsSuccess, type ToolsResult } from "../../src/error/base.js";
 import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
+import { DataCode } from "../../src/error/base.js";
 
 const BASE_DIR = join(process.cwd(), ".tmp", "tests", "read-file");
 const createdDirs: string[] = [];
@@ -246,47 +247,47 @@ describe("read_file: truncation notices", () => {
 });
 
 describe("read_file: error model", () => {
-  it("returns READ_FILE_NOT_FOUND for missing paths", async () => {
+  it("returns ReadFileNotFound for missing paths", async () => {
     const dir = await makeDir();
     const error = errorOf(await executeReadFile({ path: join(dir, "missing.txt") }, { workspaceRoot: dir }));
-    expect(error.code).toBe("READ_FILE_NOT_FOUND");
+    expect(error.code).toBe(DataCode.ReadFileNotFound);
     expect(error.message).toContain("File not found");
   });
 
-  it("returns READ_FILE_NOT_A_FILE for directories", async () => {
+  it("returns ReadFileNotAFile for directories", async () => {
     const dir = await makeDir();
     const error = errorOf(await executeReadFile({ path: dir }, { workspaceRoot: dir }));
-    expect(error.code).toBe("READ_FILE_NOT_A_FILE");
+    expect(error.code).toBe(DataCode.ReadFileNotAFile);
   });
 
-  it("returns READ_FILE_TOO_LARGE for oversized text files", async () => {
+  it("returns ReadFileTooLarge for oversized text files", async () => {
     const dir = await makeDir();
     const filePath = await makeFile(dir, "big.txt", "x");
     await truncate(filePath, FILE_CONTENT_MAX_BYTES + 1);
     const error = errorOf(await executeReadFile({ path: filePath }, { workspaceRoot: dir }));
-    expect(error.code).toBe("READ_FILE_TOO_LARGE");
+    expect(error.code).toBe(DataCode.ReadFileTooLarge);
   });
 
-  it("returns READ_FILE_IMAGE_TOO_LARGE for oversized images", async () => {
+  it("returns ReadFileImageTooLarge for oversized images", async () => {
     const dir = await makeDir();
     const filePath = await makeFile(dir, "big.png", Buffer.from([0x89, 0x50, 0x4e, 0x47]));
     await truncate(filePath, READ_MAX_IMAGE_SIZE + 1);
     const error = errorOf(await executeReadFile({ path: filePath }, { workspaceRoot: dir }));
-    expect(error.code).toBe("READ_FILE_IMAGE_TOO_LARGE");
+    expect(error.code).toBe(DataCode.ReadFileImageTooLarge);
   });
 
-  it("returns READ_FILE_DOCUMENT_UNSUPPORTED for document extensions", async () => {
+  it("returns ReadFileDocumentUnsupported for document extensions", async () => {
     const dir = await makeDir();
     const filePath = await makeFile(dir, "doc.pdf", "x");
     const error = errorOf(await executeReadFile({ path: filePath }, { workspaceRoot: dir }));
-    expect(error.code).toBe("READ_FILE_DOCUMENT_UNSUPPORTED");
+    expect(error.code).toBe(DataCode.ReadFileDocumentUnsupported);
   });
 
-  it("returns READ_FILE_BINARY_UNSUPPORTED for NUL bytes", async () => {
+  it("returns ReadFileBinaryUnsupported for NUL bytes", async () => {
     const dir = await makeDir();
     const filePath = await makeFile(dir, "data.bin", Buffer.from([0, 1, 2, 3]));
     const error = errorOf(await executeReadFile({ path: filePath }, { workspaceRoot: dir }));
-    expect(error.code).toBe("READ_FILE_BINARY_UNSUPPORTED");
+    expect(error.code).toBe(DataCode.ReadFileBinaryUnsupported);
   });
 });
 
@@ -306,13 +307,13 @@ describe("read_file: images", () => {
     expect(imageBlock.data).toBe(ONE_PIXEL_PNG.toString("base64"));
   });
 
-  it("returns READ_FILE_IMAGE_NEEDS_MULTIMODAL when the model cannot see images", async () => {
+  it("returns ReadFileImageNeedsMultimodal when the model cannot see images", async () => {
     const dir = await makeDir();
     const filePath = await makeFile(dir, "one.png", ONE_PIXEL_PNG);
     const error = errorOf(
       await executeReadFile({ path: filePath }, { workspaceRoot: dir, supportsMultimodal: false }),
     );
-    expect(error.code).toBe("READ_FILE_IMAGE_NEEDS_MULTIMODAL");
+    expect(error.code).toBe(DataCode.ReadFileImageNeedsMultimodal);
   });
 });
 
@@ -457,13 +458,13 @@ describe("read_file: content edge cases", () => {
     expect(tail).toContain("Lines 1-3 of 3");
   });
 
-  it("returns READ_FILE_WINDOW_INVALID when start_line exceeds the file", async () => {
+  it("returns ReadFileWindowInvalid when start_line exceeds the file", async () => {
     const dir = await makeDir();
     const filePath = await makeFile(dir, "three.txt", "a\nb\nc\n");
     const error = errorOf(
       await executeReadFile({ path: filePath, start_line: 10 }, { workspaceRoot: dir }),
     );
-    expect(error.code).toBe("READ_FILE_WINDOW_INVALID");
+    expect(error.code).toBe(DataCode.ReadFileWindowInvalid);
     expect(error.message).toContain("exceeds total lines");
   });
 });
