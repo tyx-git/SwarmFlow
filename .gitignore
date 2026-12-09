@@ -3,6 +3,7 @@ release/
 dist/
 .tmp/
 .dsh/
+.qoder/
 external/*
 !external/opentui/
 .swarmflow/

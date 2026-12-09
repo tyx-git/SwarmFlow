@@ -1,8 +1,8 @@
 {
   "name": "swarmflow",
-  "version": "0.4.0",
+  "version": "0.4.26",
   "private": true,
-  "description": "SwarmFlow — A multi-agent AI coding assistant with swarm orchestration, parallel sub-agents, and adaptive context management",
+  "description": "SwarmFlow — An AI coding assistant with swarm orchestration and parallel sub-agents, context management for long-running tasks, and optimized cache hit rates.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -57,7 +57,7 @@
     "@types/react": "^19.2.14",
     "@types/turndown": "^5.0.6",
     "esbuild": "^0.28.2",
-    "postject": "^1.0.0-alpha.6",
+    "resedit": "^3.1.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.0",
     "vitest": "^3.2.4"
