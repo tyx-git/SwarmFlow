@@ -177,22 +177,21 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 ## 5. 提交协议（关键）
 
 ```text
-1. 计算候选与 ranges；调用 summarize 生成 summaries + continuation
-2. 校验：continuation 合法；stages 覆盖全部 range；压缩后剩余预算 >= 40%
-3. 写 archive：archive/<checkpointId>.jsonl（temp + rename）与 index
-4. 追加 compact_marker + compact_context + summary；对覆盖条目 patch(archived)
-5. flush log.jsonl（以上记录全部落盘）
-6. 追加 checkpoint 行（最后一记录，seq 递增）        ← 唯一提交点
+1. 计算候选与 ranges；按 summaryCallChars 分批调用 summarize 生成 summaries + continuation
+2. 校验：continuation 合法；摘要长度在区间内；压缩后剩余预算 >= 40%（高压带还要求回收量达标）
+3. 写 archive：archive/<checkpointId>.jsonl（temp + rename + fsync）与 index
+4. commitCompaction：upsert(marker/context/summary) + patch(archived) + checkpoint
+   拼成同一个 store.append 批
+5. 落盘成功后改内存                                   ← 唯一提交点
 ```
 
 失败边界（按实现）：
 
-- 第 1–2 步失败：丢弃 stages，日志不变，返回 `failed`。
+- 第 1–2 步失败：丢弃结果，日志不变，返回 `failed`。
 - 第 3 步失败：`DataCode.CompactArchiveRequired`，不追加任何日志记录。
-- 第 4–5 步失败：可能留下无 checkpoint 的 marker/compact_context/summary；加载时由 `ContextSession.load()` 清理（见 §7）。
-- 第 6 步失败：checkpoint 未落盘 = 未提交；同样由加载期清理孤儿 marker/summary。
+- 第 4 步失败：整批都没写进去，内存与待写队列保持提交前的样子；归档文件留成无提交点的孤儿，下次提交复用同名文件覆盖它。
 
-**提交点 = checkpoint 追加成功；之后不再修改本次压缩涉及的内存状态。**
+**提交点 = 那次 append 成功。原子性由「同批写入」保证，不靠后续步骤补。** 分成「先写产物、再单独写 checkpoint」会留下「摘要进了日志、提交点没进」的半截折叠（I-19）。
 
 归档保留：archive 文件在会话存活期不得清理到不可读；`search_context` 依赖 summary 正文与归档原始条目可检索（见 data-model §12）。
 
@@ -221,10 +220,11 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 5. 校验失败：
    - archive 缺失 → 丢弃该 checkpoint（从原始日志重建投影，I-9）；
    - marker/context/summary 缺失或数量不符 → 视为坏 checkpoint，同样丢弃；
-   - 孤立 `compact_marker`（无 checkpoint）→ 记录告警并忽略该 marker。
+   - 折叠组找不到对应 checkpoint（提交点写失败、或写到一半崩溃）→ 整组丢弃，reason `checkpoint_missing`；
+   - 孤立 `compact_marker`（没有配套折叠）→ 记录告警并丢弃该 marker。
 6. 其余 `summary`/`compact_context` 无明显配对时保留但告警（不阻塞加载）。
 
-修复策略：只追加修复记录（`patch`），不重写历史行。实现见 `src/context/session.ts` 的 `ContextSession.load()` 与 api.md §13.1：坏 checkpoint 的 marker 与同 checkpointId 的 summary/`compact_context` 打 `discarded`，被它折叠且没有其他存活 checkpoint 覆盖的原条目打 `archived:false`，原文回到投影；重载幂等（已 discarded 的 marker 不再重复报）。
+修复策略：只追加修复记录（`patch`），不重写历史行。实现见 `src/context/session.ts` 的 `ContextSession.load()` 与 api.md §13.1：坏 checkpoint 与孤儿折叠的 marker 与同 checkpointId 的 summary/`compact_context` 打 `discarded`，被折叠且没有被任何存活 checkpoint 覆盖的原条目打 `archived:false`，原文回到投影；重载幂等（已 discarded 的 marker 不再重复报）。
 
 ## 8. 状态机
 

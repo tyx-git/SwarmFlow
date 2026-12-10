@@ -17,7 +17,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [data-model.md](./data-model.md) | 数据结构、ID/ref 分配、JSONL 存储 schema、不变量 I-1…I-18 |
+| [data-model.md](./data-model.md) | 数据结构、ID/ref 分配、JSONL 存储 schema、不变量 I-1…I-19 |
 | [pipeline.md](./pipeline.md) | 活动窗口、条目分组、四协议投影、缓存稳定性 C-1…C-5 |
 | [compaction.md](./compaction.md) | 预算与阈值、compact 状态机、提交/回滚、恢复与修复 |
 | [durability.md](./durability.md) | 写入（原子耐久/重试/写链）、共享（唯一定义/子会话）、内存（深拷贝/有界/无 gc）三轴与 bili 取舍 |
@@ -95,7 +95,7 @@ session（装配 + 加锁 + 加载校验 + 检索注入 + 用量记账 + 报告�
 
 ## 7. 阅读顺序
 
-1. data-model.md（先看 I-1…I-18）
+1. data-model.md（先看 I-1…I-19）
 2. pipeline.md（再看 C-1…C-5）
 3. compaction.md（最后看状态机与错误码）
 4. durability.md（写入/共享/内存三条工程轴与 bili 取舍）

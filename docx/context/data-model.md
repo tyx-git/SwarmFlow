@@ -1,6 +1,6 @@
 # 数据模型与存储
 
-> 依赖：`README.md` 的术语表。本文档冻结 entry 结构、ID/ref 分配、JSONL 存储格式与不变量 I-1…I-18。
+> 依赖：`README.md` 的术语表。本文档冻结 entry 结构、ID/ref 分配、JSONL 存储格式与不变量 I-1…I-19。
 > 实现路径：`src/context/entry/{types,factories,ids,refs}.ts`、`src/context/storage/{types,store,jsonl}.ts`（已落地）。
 
 ## 1. 真源与派生
@@ -302,7 +302,7 @@ for summary in 追加顺序:
 | I-2 | msgRef 稳定且永不复用 | 摘要范围指向错误消息 | 分配器单测 + 重载后 ref 集合不变 |
 | I-3 | 日志只追加；rewind 只写 truncate 记录 | 丢失审计、并发写坏文件 | 重放测试：truncate 前后投影一致 |
 | I-4 | 折叠不物理删除条目 | 无法恢复/审计 | 压缩后原始条目仍在 archive 与日志 |
-| I-5 | checkpoint 是唯一提交点；之前失败零副作用 | 半压缩状态不可恢复 | 注入失败点（api.md 错误码）逐一测试 |
+| I-5 | checkpoint 是唯一提交点；提交前失败零副作用 | 半压缩状态不可恢复 | 注入失败点（api.md 错误码）逐一测试；`commitCompaction` 写失败后内存与磁盘都不含本次折叠 |
 | I-6 | 计数器可幂等恢复 | id 重复/跳号 | 加载两次结果一致；meta 丢失时从日志重建 |
 | I-7 | 同一 turn 内系统提示快照唯一且稳定 | 前缀缓存失效 | 投影测试：同 turn 多次投影字节一致 |
 | I-8 | 摘要覆盖范围可由日志重算 | 窗口错乱、消息丢失 | 重算覆盖集合与记录值比较 |
@@ -316,6 +316,7 @@ for summary in 追加顺序:
 | I-16 | 写入顺序 == seq 顺序（含失败重试） | 文件里 seq 倒序或重复，`truncate`/`patch` 重放错位，重复 checkpoint 让装载报 `DataCode.ContextCheckpointMismatch` | 同一 tick 的两次 flush 不重叠；失败批次回填后仍先于后续批次；并发 flush 落盘 seq 严格递增且无重复 |
 | I-17 | 一个目录只属于一个 session | 两个会话把历史混进同一份日志，摘要覆盖跨会话内容 | `session.json` 首装载写入；异 id 打开同一目录抛 `DataCode.ContextSessionMismatch`（不做合并猜测） |
 | I-18 | 一个目录同一时刻只有一个装载进程 | 两个进程各自 flush，互相覆盖/交错写坏 `log.jsonl` | `DirectoryLock`：`mkdir(.lock)` 原子获取、心跳续租、同 host 死 pid 立即接管；超时抛 `DataCode.ContextLockHeld` |
+| I-19 | 一次压缩提交的产物、归档标记与 checkpoint 在同一个 append 批里，checkpoint 是批内最后一条 | 提交点写失败却已留下 summary/marker，装载时被当成已生效；下次压缩覆盖同名归档，校验失败后两次折叠一起被撤销 | `log.commitCompaction()` 单批写入、落盘成功后才改内存；装载期 `findOrphanFolds()` 把无提交点的折叠整组丢弃（reason `checkpoint_missing`） |
 
 ## 10. 示例
 

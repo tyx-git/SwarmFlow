@@ -89,7 +89,7 @@ SwarmFlow 已经天然是这个形状（`ContextStore` 接口 + `JsonlContextSto
 | 批次顺序（哪一批先写） | `src/context/log.ts` 的 `writer: SerialRunner` | `flush()` 任务串行；同一 tick 的第二个 flush 排在第一个之后 |
 | 同一文件的字节顺序 | `src/context/storage/jsonl.ts` 的 `queue: SerialRunner` | `append` / `writeArchive` / `writeMeta` 共用同一实例，实例不可分裂；跨文件（log/archive/meta）的先后不是不变量——任一侧先落盘，加载期都能恢复 |
 | 追加的原子性（写一半怎么办） | `appendDurable` 的 capture → write+sync → 失败 `truncate` | 回滚点由本次尝试自己记录，重试不得继承上一次的起点 |
-| 提交点（checkpoint）不绕过写链 | `src/context/log.ts` 的 `commitCheckpoint()` | 在 `writer.run` 内先 `drain()` 再取号写 checkpoint：并发 flush 不会把旧记录写到提交点之后（`docs` 侧 I-5） |
+| 提交点与产物同批 | `src/context/log.ts` 的 `commitCompaction()` | upsert + patch + checkpoint 拼成同一个 `store.append` 批，checkpoint 在批内最后一条；`writer.run` 内先 `drain()` 再写，并发 flush 不会把旧记录写到提交点之后；落盘成功后才改内存（I-19） |
 
 `SerialRunner`（`src/context/storage/serial.ts`）是这两处顺序实现的唯一来源：`run(task)` 排队执行，
 `busy` 表达「有任务未结束」（在返回给调用方的 promise 上递减，与 `await` 返回严格同步），

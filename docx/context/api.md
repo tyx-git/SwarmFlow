@@ -143,17 +143,25 @@ export interface ContextLogOptions {
 export interface ContextLog {
   append(entry: NewLogEntry): LogEntry;
   appendMany(entries: readonly NewLogEntry[]): readonly LogEntry[];
-  replace(entries: readonly LogEntry[]): void;      // 加载/恢复
+  commitCompaction(commit: CompactionCommit): Promise<readonly LogEntry[]>; // 一次 append 写完折叠+提交点
+  replace(source: ContextReplaceSource): void;      // 加载/恢复
   rewind(fromEntryId: string): void;                // 写 truncate 记录
   patchFlags(ids: readonly string[], flags: EntryFlags): void; // 批量改 archived/discarded
-  allocateSeq(): number;                            // 预留持久化序号（compact 使用）
   get(id: string): LogEntry | undefined;
   readonly entries: readonly LogEntry[];
   readonly revision: number;
+  readonly lastSeq: number;                         // 记录层序号，含 patch/truncate/checkpoint
   subscribe(listener: () => void): () => void;
   flush(): Promise<void>;
   readonly ids: LogIdAllocator;
   readonly refs: RefAllocator;
+}
+
+// 一次压缩提交：折叠产物、归档标记与提交点必须同生共死（I-5/I-19）。
+export interface CompactionCommit {
+  entries: readonly NewLogEntry[];
+  archivedIds: readonly string[];
+  checkpoint: CheckpointRecord;
 }
 
 export class JsonlContextLog implements ContextLog {
@@ -165,7 +173,8 @@ export class JsonlContextLog implements ContextLog {
 
 - `append` 分配 id/msgRef（若 `apiRole !== null` 且未指定），写内存，排队持久化；返回带 id 的 entry。
 - `appendMany` 按数组顺序原子地分配与入队；任一校验失败则整批拒绝（不部分写入）。
-- `replace` 清空索引与待写队列（用于加载）；不触发持久化。
+- `commitCompaction` 在 `writer` 内先 `drain()`，再把 upsert+patch+checkpoint 拼成**同一个** `store.append` 批；落盘成功后才改内存。写失败时内存与待写队列都不变，等于这次折叠从未发生（I-19）。
+- `replace` 清空索引与待写队列（用于加载）；不触发持久化；存在未落盘记录或在飞写时拒绝执行。
 - `rewind(fromEntryId)`：地址之前（含）保留，之后条目逻辑删除；写 `truncate` 记录；**不回收 id**。
 - `get` 使用惰性 `Map` 索引；`rewind`/`replace` 后失效重建。
 - `revision` 每次变更 +1；`subscribe` 在变更提交后同步调用监听器（监听器内不得再 append，否则抛错）。
@@ -609,8 +618,8 @@ export interface ContextReport {
 ```ts
 // src/context/session.ts
 export type DiscardedCheckpointReason =
-  | "archive_missing" | "index_mismatch" | "marker_missing"
-  | "summary_missing" | "coverage_unknown";
+  | "archive_missing" | "checkpoint_missing" | "index_mismatch"
+  | "marker_missing" | "summary_missing" | "coverage_unknown";
 
 export interface DiscardedCheckpoint {
   checkpointId: string;
@@ -679,9 +688,10 @@ export function openContextSession(options: ContextSessionOptions): ContextSessi
 
 1. `store.readSnapshot()` 一次读完并重放。
 2. 逐条 `validateCheckpoints`：marker 存在且类型对、存在同 checkpointId 的 `compact_context`、summary 非空、覆盖 id 全部在日志里、归档非 null 且 id 集合与覆盖集合**完全相等**。任一不满足即判坏，原因是上表六种之一。
-3. `log.replace({ entries, lastSeq, counters })`（`directory` 非空是构造前置条件，空串直接抛错）。
-4. 坏 checkpoint 的 `markerId` 与同 checkpointId 的 summary/`compact_context` 打 `discarded: true`；被它折叠、且**没有被其他存活 checkpoint 覆盖**的原条目打 `archived: false`，让原文回到投影。
-5. `flush()`：修复只追加 patch 记录，不改历史行；重载幂等（已 discarded 的 marker 不再重复报）。
+3. `findOrphanFolds` 找出**没有提交点的折叠组**：`compact_context`/`summary` 的 `meta.checkpointId` 不在 checkpoint 记录集合里即整组作废（reason `checkpoint_missing`）；只剩一个 `compact_marker` 时记 `warnings` 并单独丢弃。
+4. `log.replace({ entries, lastSeq, counters })`（`directory` 非空是构造前置条件，空串直接抛错）。
+5. 坏 checkpoint 与孤儿折叠的 `markerId`/summary/`compact_context` 打 `discarded: true`；被折叠、且**没有被任何存活 checkpoint 覆盖**的原条目打 `archived: false`，让原文回到投影。
+6. `flush()`：修复只追加 patch 记录，不改历史行；重载幂等（已 discarded 的 marker 不再重复报）。
 
 `toolContext()` 是工具层唯一的接线点：`src/tools/share/types.ts` 的 `ToolContext.searchContext` 由此注入。
 
@@ -761,7 +771,7 @@ export function truncateLargeToolOutputs(
 | 场景 | 规则 |
 | --- | --- |
 | 日志写入 | 单 session 单写者；批次顺序由 `log.writer`（`SerialRunner`）串行，同一文件的字节顺序由 `store.queue` 串行 |
-| 提交点 | checkpoint 经 `log.commitCheckpoint()` 走同一条写链：先 `drain()` 再取号写入，并发 flush 不会跨过它 |
+| 提交点 | checkpoint 与折叠产物在同一个 `log.commitCompaction()` 批里：先 `drain()` 再写，并发 flush 不会跨过它；写失败时日志零痕迹 |
 | 投影 | 只读 `entries` 快照；投影期间不得 commit 压缩（由 session 队列保证） |
 | 压缩 | CompactFlow 内部 running 标志；重入返回 `skipped`；分批摘要时只折叠已拿到合格摘要的前缀 |
 | 事件 | 只在内存状态提交后发出；监听器同步调用，异常隔离 |
