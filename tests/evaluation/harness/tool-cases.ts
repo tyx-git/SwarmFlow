@@ -15,9 +15,8 @@ import type {
   InvalidToolCallReport,
   ToolCallRequest,
   ToolDispatchResult,
-  ToolValidationIssue,
 } from "../../../src/tools/tooldispatch.js";
-import type { ToolContext, ToolDefinition, ToolResult } from "../../../src/tools/share/types.js";
+import type { ToolDefinition, ToolResult } from "../../../src/tools/share/types.js";
 import { seedFixtureFiles } from "./workspace.js";
 
 export interface DispatchExpectation {
@@ -68,8 +67,6 @@ export interface DispatchCase {
 
 export interface DispatchOutcome {
   id: string;
-  stepIndex: number;
-  toolCallId: string;
   result: ToolDispatchResult;
   report: InvalidToolCallReport | null;
   contextCalls: number;
@@ -196,8 +193,6 @@ export async function runDispatchCases(
       const result = await dispatcher.dispatch(call);
       outcomes.push({
         id: testCase.id,
-        stepIndex,
-        toolCallId: call.toolCallId,
         result,
         report,
         contextCalls,

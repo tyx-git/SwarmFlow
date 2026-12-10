@@ -20,10 +20,8 @@ export type JobCompletion =
 export interface JobInit {
   id: string;
   kind: JobKind;
+  // 一句话说明这个作业在干什么，用来给「还有哪些事没回来」的提示兜底。
   summary: string;
-  startedAt: number;
-  pid?: number;
-  logPath?: string;
 }
 
 export interface Job extends JobInit {
@@ -66,22 +64,14 @@ export function listJobs(): Job[] {
   return [...jobs.values()];
 }
 
-export function runningJob(kind?: JobKind): Job | undefined {
-  for (const job of jobs.values()) {
-    if (job.running && (kind === undefined || job.kind === kind)) return job;
-  }
-  return undefined;
-}
-
 // 无 target 的 await_event 等这个：优先还在跑的作业，其次是已结算但还没取走的。
-export function nextPendingJob(kind?: JobKind): Job | undefined {
-  const running = runningJob(kind);
-  if (running !== undefined) return running;
-
+export function nextPendingJob(): Job | undefined {
+  let settled: Job | undefined;
   for (const job of jobs.values()) {
-    if (job.completion !== undefined && (kind === undefined || job.kind === kind)) return job;
+    if (job.running) return job;
+    settled ??= job;
   }
-  return undefined;
+  return settled;
 }
 
 // 结算是幂等的：已经结束的作业直接返回，不再登记等待者。

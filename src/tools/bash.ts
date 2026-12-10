@@ -48,8 +48,8 @@ export interface BashInput {
   background?: boolean;
 }
 
-// 测试用：覆盖前台截止时间与后台硬上限。
-export interface BashLimits {
+/** 测试用：覆盖前台截止时间与后台硬上限，生产一律用 env.ts 的默认值。 */
+interface BashLimits {
   foregroundMs?: number;
   backgroundMs?: number;
 }
@@ -247,6 +247,40 @@ function codeForCommand(
   return exitCode === 0 ? undefined : DataCode.BashNonzeroExit;
 }
 
+/** 命令结束后的正文与错误码；前台和后台只差把这份结果交给谁。 */
+function completeCommand(input: {
+  workspaceRoot: string;
+  stdout: string;
+  stderr: string;
+  exitCode: number | null;
+  signal: NodeJS.Signals | null;
+  startedAt: number;
+  droppedBytes: number;
+  timedOut: boolean;
+  limitSeconds: number;
+}): { result: ToolResult; code?: DataCode } {
+  const failureLine = input.timedOut
+    ? `Error: Command did not finish within ${input.limitSeconds}s and was killed.`
+    : input.exitCode === null
+      ? `Error: Command was killed by ${input.signal ?? "a signal"}.`
+      : input.exitCode !== 0
+        ? `Error: Command exited with code ${input.exitCode}`
+        : undefined;
+
+  const result = buildCommandResult(input.workspaceRoot, {
+    stdout: input.stdout,
+    stderr: input.stderr,
+    exitCode: input.exitCode,
+    signal: input.signal,
+    durationMs: Date.now() - input.startedAt,
+    droppedBytes: input.droppedBytes,
+    ...(failureLine !== undefined ? { failureLine } : {}),
+  });
+
+  const code = codeForCommand(input.timedOut, input.exitCode);
+  return code === undefined ? { result } : { result, code };
+}
+
 async function runForeground(
   command: string,
   terminal: Terminal,
@@ -282,25 +316,17 @@ async function runForeground(
     child.stderr?.on("data", (chunk: Buffer) => stderr.append(chunk));
 
     child.on("close", (exitCode, signal) => {
-      const failureLine = timedOut
-        ? `Error: Command did not finish within ${budgetSeconds}s and was killed.`
-        : exitCode === null
-          ? `Error: Command was killed by ${signal ?? "a signal"}.`
-          : exitCode !== 0
-            ? `Error: Command exited with code ${exitCode}`
-            : undefined;
-
-      const result = buildCommandResult(ctx.workspaceRoot, {
+      const { result, code } = completeCommand({
+        workspaceRoot: ctx.workspaceRoot,
         stdout: stdout.text(),
         stderr: stderr.text(),
         exitCode,
         signal,
-        durationMs: Date.now() - startedAt,
+        startedAt,
         droppedBytes: stdout.dropped + stderr.dropped,
-        ...(failureLine !== undefined ? { failureLine } : {}),
+        timedOut,
+        limitSeconds: budgetSeconds,
       });
-
-      const code = codeForCommand(timedOut, exitCode);
       settle(code === undefined ? ok(result) : err(failure(result, code)));
     });
 
@@ -350,14 +376,7 @@ function startBackground(
     return err(appError(DataCode.BashSpawnFailed, errorText(cause), cause));
   }
 
-  const job = registerJob({
-    id,
-    kind: "shell",
-    summary: command,
-    startedAt,
-    ...(child.pid !== undefined ? { pid: child.pid } : {}),
-    logPath,
-  });
+  const job = registerJob({ id, kind: "shell", summary: command });
 
   const stdout = createCapture();
   const stderr = createCapture();
@@ -378,37 +397,26 @@ function startBackground(
     settled = true;
     clearTimeout(timer);
 
-    const failureLine = timedOut
-      ? `Error: Command did not finish within ${Math.round(capMs / 1000)}s and was killed.`
-      : exitCode === null
-        ? `Error: Command was killed by ${signal ?? "a signal"}.`
-        : exitCode !== 0
-          ? `Error: Command exited with code ${exitCode}`
-          : undefined;
-
     appendLog(logPath, `\nExit Code: ${exitCode === null ? "null" : exitCode}\n`);
 
-    const result = buildCommandResult(ctx.workspaceRoot, {
+    const { result, code } = completeCommand({
+      workspaceRoot: ctx.workspaceRoot,
       stdout: stdout.text(),
       stderr: stderr.text(),
       exitCode,
       signal,
-      durationMs: Date.now() - startedAt,
+      startedAt,
       droppedBytes: stdout.dropped + stderr.dropped,
-      ...(failureLine !== undefined ? { failureLine } : {}),
+      timedOut,
+      limitSeconds: Math.round(capMs / 1000),
     });
 
-    const code = codeForCommand(timedOut, exitCode);
+    const meta = result.meta ? { meta: result.meta } : {};
     settleJob(
       job.id,
       code === undefined
-        ? { ok: true, content: result.content, ...(result.meta ? { meta: result.meta } : {}) }
-        : {
-            ok: false,
-            code,
-            content: result.content,
-            ...(result.meta ? { meta: result.meta } : {}),
-          },
+        ? { ok: true, content: result.content, ...meta }
+        : { ok: false, code, content: result.content, ...meta },
     );
   });
 

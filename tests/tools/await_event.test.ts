@@ -32,7 +32,7 @@ describe("await_event", () => {
   });
 
   it("waits for a running job and returns its completion", async () => {
-    const job = registerJob({ id: "shell-1", kind: "shell", summary: "node work.cjs", startedAt: 1 });
+    const job = registerJob({ id: "shell-1", kind: "shell", summary: "node work.cjs" });
 
     setTimeout(() => {
       settleJob("shell-1", {
@@ -52,7 +52,7 @@ describe("await_event", () => {
   });
 
   it("delivers a failed completion with the job's own code", async () => {
-    registerJob({ id: "shell-2", kind: "shell", summary: "node fail.cjs", startedAt: 1 });
+    registerJob({ id: "shell-2", kind: "shell", summary: "node fail.cjs" });
     settleJob("shell-2", {
       ok: false,
       code: DataCode.BashNonzeroExit,
@@ -69,7 +69,7 @@ describe("await_event", () => {
   });
 
   it("consumes a completion only once", async () => {
-    registerJob({ id: "shell-3", kind: "shell", summary: "node once.cjs", startedAt: 1 });
+    registerJob({ id: "shell-3", kind: "shell", summary: "node once.cjs" });
     settleJob("shell-3", {
       ok: true,
       content: [{ type: "text", text: "done" }],
@@ -84,7 +84,7 @@ describe("await_event", () => {
   });
 
   it("without a target collects the oldest finished job", async () => {
-    registerJob({ id: "shell-4", kind: "shell", summary: "node a.cjs", startedAt: 1 });
+    registerJob({ id: "shell-4", kind: "shell", summary: "node a.cjs" });
     settleJob("shell-4", {
       ok: true,
       content: [{ type: "text", text: "from-shell-4" }],
