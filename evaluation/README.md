@@ -41,7 +41,7 @@ evaluation/
 | `tests/evaluation/context-projection.test.ts` | 消息投影顺序、协议合法性、稳定前缀 | `context-projection.json` |
 | `tests/evaluation/context-search.test.ts` | 排序、截断、摘录窗口 | `context-search.json` |
 | `tests/evaluation/context-recall.test.ts` | 长任务多轮压缩后的需求召回、需求变更识别、目标漂移 | `context-recall.json` |
-| `tests/evaluation/orchestration.test.ts` | 并发压缩/写日志/调工具、归档失败、超时转后台 | `orchestration.json` |
+| `tests/evaluation/orchestration.test.ts` | 并发压缩/写日志/调工具、归档失败、命令超时与后台命令 | `orchestration.json` |
 | `tests/evaluation/cache-stability.test.ts` | prompt cache 前缀稳定性、引用不重编号 | — |
 | `tests/evaluation/durability.test.ts` | 只追加、rewind 截断、回放/投影幂等、归档物证、压缩中新增轮次不误归档 | — |
 | `tests/evaluation/agent-metrics.test.ts` | 步数/时长/消耗/成功率/恢复率 | `agent-metrics.json` |

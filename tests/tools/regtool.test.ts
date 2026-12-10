@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_LIMIT, MAX_LIMIT, PermissionMode } from "../../src/env.js";
+import { executeAwaitEvent } from "../../src/tools/await_event.js";
 import { executeBash } from "../../src/tools/bash.js";
 import {
   ApplyPatch,
+  AwaitEvent,
   Bash,
   ReadFile,
   SearchContext,
@@ -17,12 +19,14 @@ describe("tool registry", () => {
       "apply_patch",
       "bash",
       "search_context",
+      "await_event",
     ]);
   });
 
   it("declares the minimum permission for each tool", () => {
     expect(ReadFile.permission).toBe(PermissionMode.ReadOnly);
     expect(SearchContext.permission).toBe(PermissionMode.ReadOnly);
+    expect(AwaitEvent.permission).toBe(PermissionMode.ReadOnly);
     expect(ApplyPatch.permission).toBe(PermissionMode.Reversible);
     expect(Bash.permission).toBe(PermissionMode.Reversible);
   });
@@ -74,9 +78,22 @@ describe("tool registry", () => {
       minLength: 1,
       pattern: "\\S",
     });
-    expect(Bash.description).toContain("the timeout is a deadline, not a fixed wait");
-    expect(Bash.description).not.toContain("600");
+    expect(properties["background"]).toMatchObject({ type: "boolean" });
+    expect(Bash.description).toContain("300-second deadline");
+    expect(Bash.description).toContain("if ($?)");
     expect(Bash.execute).toBe(executeBash);
+  });
+
+  it("registers await_event with an optional target", () => {
+    expect(AwaitEvent.inputSchema).toMatchObject({
+      type: "object",
+      additionalProperties: false,
+      required: [],
+    });
+    const properties = AwaitEvent.inputSchema["properties"] as Record<string, unknown>;
+    expect(properties["target"]).toMatchObject({ type: "string", minLength: 1 });
+    expect(AwaitEvent.description).toContain("No pending events.");
+    expect(AwaitEvent.execute).toBe(executeAwaitEvent);
   });
 
   it("describes search_context by usage and bounds the limit", () => {

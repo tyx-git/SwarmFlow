@@ -6,9 +6,9 @@
 
 import { PERMISSION_MODE_ORDER, type PermissionMode } from "../env.js";
 import {
+  DataCode,
   SystemCode,
   SystemError,
-  isToolsFailure,
   isToolsSuccess,
 } from "../error/base.js";
 import {
@@ -33,9 +33,6 @@ export interface ToolCallRequest {
   payload?: string;
 }
 
-export type ToolStatus = "success" | "error";
-
-// 失败原因取自 SystemCode：表示调度流水线在哪一关失败（未知工具/参数/修复/权限/执行/非零退出）。
 export interface ToolValidationIssue {
   path: string;
   expected: string;
@@ -48,21 +45,20 @@ export interface ToolRepairRecord {
   kind: ArgRepairKind;
 }
 
-export interface ToolDispatchError {
-  reason: SystemCode;
-  message: string;
-  details?: Record<string, unknown>;
-}
-
-export interface ToolDispatchResult {
-  status: ToolStatus;
+// 一次调用的公共字段：成功与失败共用一份载荷，判定只靠 status。
+export interface ToolDispatchCommon {
   tool: string;
   toolCallId: string;
   content: ToolContentBlock[];
   meta?: Record<string, unknown>;
-  error?: ToolDispatchError;
   repairs?: ToolRepairRecord[];
 }
+
+// 失败时 code 是唯一原因码（取自 DataCode）：工具自己的失败透传自己的码，
+// 调度入口的失败（未知工具/参数/修复/权限）用 DataCode.Tool* 这几个。
+export type ToolDispatchResult =
+  | (ToolDispatchCommon & { status: "success" })
+  | (ToolDispatchCommon & { status: "error"; code: DataCode });
 
 // 无法自行修复的请求：交给上层调度器（比如提示模型重发或终止本轮）。
 export interface InvalidToolCallReport {
@@ -310,34 +306,32 @@ function successResult(
   meta: Record<string, unknown> | undefined,
   repairs: readonly ToolRepairRecord[],
 ): ToolDispatchResult {
-  const result: ToolDispatchResult = {
+  return {
     status: "success",
     tool: call.tool,
     toolCallId: call.toolCallId,
     content,
+    ...(meta !== undefined ? { meta } : {}),
+    ...(repairs.length > 0 ? { repairs: [...repairs] } : {}),
   };
-  if (meta !== undefined) result.meta = meta;
-  if (repairs.length > 0) result.repairs = [...repairs];
-  return result;
 }
 
 function errorResult(
   call: ToolCallRequest,
   content: ToolContentBlock[],
-  error: ToolDispatchError,
+  code: DataCode,
   repairs: readonly ToolRepairRecord[],
   meta?: Record<string, unknown>,
 ): ToolDispatchResult {
-  const result: ToolDispatchResult = {
+  return {
     status: "error",
+    code,
     tool: call.tool,
     toolCallId: call.toolCallId,
     content,
-    error,
+    ...(meta !== undefined ? { meta } : {}),
+    ...(repairs.length > 0 ? { repairs: [...repairs] } : {}),
   };
-  if (meta !== undefined) result.meta = meta;
-  if (repairs.length > 0) result.repairs = [...repairs];
-  return result;
 }
 
 function reportInvalid(
@@ -370,10 +364,7 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
         return errorResult(
           call,
           textContent(`Error: Unknown tool '${call.tool}'.`),
-          {
-            reason: SystemCode.ToolUnknown,
-            message: `Unknown tool '${call.tool}'.`,
-          },
+          DataCode.ToolUnknown,
           [],
         );
       }
@@ -397,11 +388,7 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
           return errorResult(
             call,
             textContent(`Error: Invalid JSON arguments for '${call.tool}': ${message}`),
-            {
-              reason: SystemCode.ToolInvalidArguments,
-              message: `Invalid JSON arguments for '${call.tool}': ${message}`,
-              details: { stage: "parse" },
-            },
+            DataCode.ToolInvalidArguments,
             [],
           );
         }
@@ -427,11 +414,7 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
         return errorResult(
           call,
           textContent(`Error: Invalid arguments for '${call.tool}': ${issue.message}`),
-          {
-            reason: SystemCode.ToolInvalidArguments,
-            message: issue.message,
-            details: { issues: [issue] },
-          },
+          DataCode.ToolInvalidArguments,
           [],
         );
       }
@@ -449,10 +432,10 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
         const secondIssues = validateArguments(definition.inputSchema, effectiveArgs);
 
         if (secondIssues.length > 0) {
-          const reason =
+          const code =
             repairs.length > 0
-              ? SystemCode.ToolRepairFailed
-              : SystemCode.ToolInvalidArguments;
+              ? DataCode.ToolRepairFailed
+              : DataCode.ToolInvalidArguments;
           const firstIssue = secondIssues[0];
           reportInvalid(options, {
             toolCallId: call.toolCallId,
@@ -465,11 +448,7 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
           return errorResult(
             call,
             textContent(`Error: Invalid arguments for '${call.tool}': ${firstIssue.message}`),
-            {
-              reason,
-              message: firstIssue.message,
-              details: { issues: secondIssues, repairs },
-            },
+            code,
             repairs,
           );
         }
@@ -484,14 +463,7 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
         return errorResult(
           call,
           textContent(`Error: ${message}`),
-          {
-            reason: SystemCode.ToolPermissionDenied,
-            message,
-            details: {
-              required: definition.permission,
-              session: options.permissionMode,
-            },
-          },
+          DataCode.ToolPermissionDenied,
           repairs,
         );
       }
@@ -501,49 +473,30 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
 
       const outcome = await definition.execute(effectiveArgs, toolContext);
 
-      if (isToolsSuccess<ToolResult>(outcome)) {
-        const result = outcome.message;
-        const meta = result.meta;
-        const exitCode =
-          isPlainObject(meta) &&
-          typeof meta["exitCode"] === "number" &&
-          Number.isInteger(meta["exitCode"])
-            ? meta["exitCode"]
-            : undefined;
-
-        if (exitCode !== undefined && exitCode !== 0) {
-          return errorResult(
-            call,
-            result.content,
-            {
-              reason: SystemCode.ToolNonzeroExit,
-              message: `Command exited with code ${exitCode}.`,
-              details: { exitCode },
-            },
-            repairs,
-            meta,
+      // 失败有两种载荷：纯文本（由调度器统一渲染 "Error: ..."）或工具自己渲染好的
+      // 结果（正文与 meta 原样搬运，例如 bash 的非零退出）。先按状态分流，避免
+      // 先做泛型收窄把另一种载荷从并集里删掉。
+      if (outcome.status === "error") {
+        const code = outcome.code;
+        if (code === undefined) {
+          throw new SystemError(
+            SystemCode.ToolDispatchInvariant,
+            "Tool returned a failure without a code.",
           );
         }
-
-        return successResult(call, result.content, meta, repairs);
+        const payload = outcome.message;
+        return typeof payload === "string"
+          ? errorResult(call, textContent(`Error: ${payload}`), code, repairs)
+          : errorResult(call, payload.content, code, repairs, payload.meta);
       }
 
-      if (!isToolsFailure(outcome)) {
+      if (!isToolsSuccess<ToolResult>(outcome)) {
         throw new SystemError(
           SystemCode.ToolDispatchInvariant,
-          "Tool returned neither a value nor an error.",
+          "Tool returned a success without a result payload.",
         );
       }
-      return errorResult(
-        call,
-        textContent(`Error: ${outcome.message}`),
-        {
-          reason: SystemCode.ToolExecutionFailed,
-          message: outcome.message,
-          details: { upstreamCode: outcome.code },
-        },
-        repairs,
-      );
+      return successResult(call, outcome.message.content, outcome.message.meta, repairs);
     },
   };
 }

@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { executeBash, type BashInput } from "../../src/tools/bash.js";
-import { isToolsSuccess } from "../../src/error/base.js";
+import { executeAwaitEvent } from "../../src/tools/await_event.js";
+import { DataCode, isToolsSuccess } from "../../src/error/base.js";
 import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 
 const roots: string[] = [];
@@ -23,15 +24,36 @@ function writeScript(root: string, name: string, source: string): void {
 
 function resultOf(outcome: ToolOutcome): ToolResult {
   if (!isToolsSuccess<ToolResult>(outcome)) {
-    throw new Error(`expected ok result, got ${outcome.code}: ${outcome.message}`);
+    throw new Error(`expected ok result, got ${String(outcome.code)}`);
   }
   return outcome.message;
 }
 
-function textOf(outcome: ToolOutcome): string {
-  const block = resultOf(outcome).content.find((item) => item.type === "text");
+// 失败载荷可能是 string（调度器统一渲染）或工具自己渲染好的 ToolResult。
+function failureOf(outcome: ToolOutcome): { code: DataCode | undefined; result: ToolResult } {
+  if (outcome.status === "success") throw new Error("expected a failure outcome");
+  if (typeof outcome.message === "string") {
+    throw new Error(`expected a result payload, got text: ${outcome.message}`);
+  }
+  return { code: outcome.code, result: outcome.message };
+}
+
+function textOfResult(result: ToolResult): string {
+  const block = result.content.find((item) => item.type === "text");
   if (!block || block.type !== "text") throw new Error("result has no text block");
   return block.text;
+}
+
+function textOf(outcome: ToolOutcome): string {
+  return textOfResult(resultOf(outcome));
+}
+
+// 失败的两种载荷都要能读：string 说明或工具渲染好的结果。
+function messageOf(outcome: ToolOutcome): string {
+  if (outcome.status === "success") return textOfResult(outcome.message);
+  return typeof outcome.message === "string"
+    ? outcome.message
+    : textOfResult(outcome.message);
 }
 
 async function waitForLog(path: string, needle: string, timeoutMs = 6000): Promise<string> {
@@ -80,16 +102,18 @@ describe("executeBash — foreground result", () => {
     expect(text).toContain("Exit Code: 0");
   });
 
-  it("reports a non-zero exit code without failing the tool outcome", async () => {
+  it("fails the tool outcome when the command exits non-zero", async () => {
     const workspaceRoot = makeWorkspace();
     writeScript(workspaceRoot, "exit.cjs", "console.log('before-exit');\nprocess.exit(3);\n");
 
     const outcome = await executeBash({ command: "node exit.cjs" }, { workspaceRoot });
-    expect(outcome.ok).toBe(true);
-    const text = textOf(outcome);
+    const { code, result } = failureOf(outcome);
+    expect(code).toBe(DataCode.BashNonzeroExit);
+    const text = textOfResult(result);
     expect(text.startsWith("Error: Command exited with code 3")).toBe(true);
     expect(text).toContain("before-exit");
     expect(text).toContain("Exit Code: 3");
+    expect(result.meta).toMatchObject({ exitCode: 3 });
   });
 
   it("returns as soon as the command exits", async () => {
@@ -138,40 +162,25 @@ describe("executeBash — truncation and spill", () => {
   });
 });
 
-describe("executeBash — background hand-off", () => {
-  it("moves a command that misses the deadline to the background", async () => {
+describe("executeBash — foreground deadline", () => {
+  it("kills a command that misses the deadline and fails with BashTimedOut", async () => {
     const workspaceRoot = makeWorkspace();
     writeScript(
       workspaceRoot,
       "slow.cjs",
       "process.stdout.write('early-output\\n');\n" +
-        "setTimeout(() => { console.log('finished-late'); process.exit(0); }, 2500);\n",
+        "setTimeout(() => { console.log('finished-late'); }, 5000);\n",
     );
 
-    const outcome = await executeBash(
-      { command: "node slow.cjs" },
-      { workspaceRoot },
-      1000,
+    const { code, result } = failureOf(
+      await executeBash({ command: "node slow.cjs" }, { workspaceRoot }, { foregroundMs: 700 }),
     );
 
-    expect(outcome.ok).toBe(true);
-    if (!outcome.ok) throw new Error("unreachable");
-    const text = textOf(outcome);
-    expect(text).toContain("was moved to the background as shell");
-    expect(text).toContain("PARTIAL STDOUT:\nearly-output");
-    expect(resultOf(outcome).meta?.["background"]).toBe(true);
-
-    const shellId = resultOf(outcome).meta?.["shellId"];
-    expect(typeof shellId).toBe("string");
-    const logPath = resultOf(outcome).meta?.["logPath"];
-    expect(typeof logPath).toBe("string");
-    expect((logPath as string).startsWith(workspaceRoot)).toBe(true);
-    expect(logPath as string).toContain(".swarmflow");
-    expect(shellId).toMatch(/^shell-\d+$/);
-
-    const log = await waitForLog(logPath as string, "Exit Code: 0");
-    expect(log).toContain("finished-late");
-    expect(log).toContain("command: node slow.cjs");
+    expect(code).toBe(DataCode.BashTimedOut);
+    const text = textOfResult(result);
+    expect(text).toContain("Error: Command did not finish within 1s and was killed.");
+    expect(text).toContain("early-output");
+    expect(text).not.toContain("finished-late");
   });
 
   it("runs concurrent commands independently", async () => {
@@ -186,5 +195,96 @@ describe("executeBash — background hand-off", () => {
 
     expect(textOf(first)).toContain("STDOUT:\none");
     expect(textOf(second)).toContain("STDOUT:\ntwo");
+  });
+});
+
+describe("executeBash — background mode", () => {
+  it("returns immediately with the shell id, log path and stop command", async () => {
+    const workspaceRoot = makeWorkspace();
+    writeScript(
+      workspaceRoot,
+      "slow.cjs",
+      "setTimeout(() => { console.log('finished-late'); process.exit(0); }, 400);\n",
+    );
+
+    const outcome = await executeBash(
+      { command: "node slow.cjs", background: true },
+      { workspaceRoot },
+    );
+
+    expect(outcome.ok).toBe(true);
+    const result = resultOf(outcome);
+    const text = textOfResult(result);
+    const shellId = result.meta?.["shellId"];
+    const logPath = result.meta?.["logPath"];
+
+    expect(shellId).toMatch(/^shell-\d+$/);
+    expect(result.meta?.["background"]).toBe(true);
+    expect(typeof logPath).toBe("string");
+    expect((logPath as string).startsWith(workspaceRoot)).toBe(true);
+    expect(logPath as string).toContain(".swarmflow");
+    expect(text).toContain(`Started background shell '${String(shellId)}'.`);
+    expect(text).toContain("To stop it, run: ");
+    expect(text).toContain("It is killed automatically after 10800s.");
+
+    // 结果由 await_event 取回：日志里留下命令头部，退出码写在末尾。
+    const awaited = await executeAwaitEvent({ target: String(shellId) }, { workspaceRoot });
+    expect(awaited.ok).toBe(true);
+    const awaitedText = textOfResult(resultOf(awaited));
+    expect(awaitedText).toContain("STDOUT:\nfinished-late");
+    expect(awaitedText).toContain("Exit Code: 0");
+
+    const log = await waitForLog(logPath as string, "Exit Code: 0");
+    expect(log).toContain("command: node slow.cjs");
+  });
+
+  it("refuses a second background command while one is running", async () => {
+    const workspaceRoot = makeWorkspace();
+    writeScript(
+      workspaceRoot,
+      "slow.cjs",
+      "setTimeout(() => { console.log('done-first'); process.exit(0); }, 600);\n",
+    );
+
+    const first = await executeBash(
+      { command: "node slow.cjs", background: true },
+      { workspaceRoot },
+    );
+    expect(first.ok).toBe(true);
+    const shellId = resultOf(first).meta?.["shellId"];
+
+    const busy = await executeBash(
+      { command: "node slow.cjs", background: true },
+      { workspaceRoot },
+    );
+    expect(busy.status).toBe("error");
+    expect(busy.code).toBe(DataCode.BashShellBusy);
+    expect(messageOf(busy)).toContain("is still running");
+
+    const awaited = await executeAwaitEvent({ target: String(shellId) }, { workspaceRoot });
+    expect(awaited.ok).toBe(true);
+  });
+
+  it("collects a background command that exits non-zero as a failure", async () => {
+    const workspaceRoot = makeWorkspace();
+    writeScript(
+      workspaceRoot,
+      "late-fail.cjs",
+      "setTimeout(() => { console.log('late-fail'); process.exit(4); }, 300);\n",
+    );
+
+    const started = await executeBash(
+      { command: "node late-fail.cjs", background: true },
+      { workspaceRoot },
+    );
+    expect(started.ok).toBe(true);
+    const shellId = String(resultOf(started).meta?.["shellId"]);
+
+    const { code, result } = failureOf(
+      await executeAwaitEvent({ target: shellId }, { workspaceRoot }),
+    );
+    expect(code).toBe(DataCode.BashNonzeroExit);
+    expect(textOfResult(result)).toContain("Exit Code: 4");
+    expect(result.meta).toMatchObject({ exitCode: 4 });
   });
 });

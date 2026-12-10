@@ -99,7 +99,7 @@ export function repairToStringArray(
   // (3) 对象占位符。空对象 {} 表示空数组；
   // 所有值都是字符串的对象通过 Object.values（插入顺序）解包为那些值。
   // 注意：这仅对 element keys 没有语义的 string[] 目标安全
-  //（顺序是唯一含义，例如 kill_shell/kill_agent 的 `ids`）。
+  //（顺序是唯一含义，例如 kill_agent 的 `ids`）。
   // 不要将带键语义字段通过 repairToStringArray ——
   // `{"first":..,"second":..}` 会被扁平化为无序的值列表。
   if (value && typeof value === "object" && !Array.isArray(value)) {

@@ -31,7 +31,7 @@ export interface AgentStep {
   permissionMode: string;
   arguments: unknown;
   status: "success" | "error";
-  reason?: string;
+  code?: string;
   durationMs?: number;
   tokens: AgentTokens;
 }

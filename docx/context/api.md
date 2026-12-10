@@ -34,8 +34,8 @@ export type MsgRef = string;    // "mNNNNN"
 export type ContextId = string; // "§xxxx§"
 
 // 错误码的唯一来源：src/error/base.ts。
-//   DataCode   — 上下文子系统与工具执行器（ContextLogCorrupt、ReadFileNotFound、…）
-//   SystemCode — 调度器流水线（ToolUnknown、ToolExecutionFailed、…）
+//   DataCode   — 以值返回的失败：上下文子系统、工具执行器、调度入口（ToolUnknown、ToolInvalidArguments、ReadFileNotFound、BashNonzeroExit、…）
+//   SystemCode — throw 层：只剩配置错误与调度器不变量（ToolConfigError、ToolDispatchInvariant）
 // 成员名 == 字符串值；下文出现的 `DataCode.X` / `SystemCode.X` 均指该文件的枚举成员。
 ```
 

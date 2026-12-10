@@ -1,4 +1,4 @@
-// 编排稳定性评测：并发压缩、并发日志写入、并发工具调用、归档失败、命令超时转后台。
+// 编排稳定性评测：并发压缩、并发日志写入、并发工具调用、归档失败、命令超时与后台命令。
 // 这些场景在真实使用里会同时发生，指标（成功次数、残留副作用、重复提交）比单点断言更能说明问题。
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +19,7 @@ import { JsonlContextLog } from "../../src/context/log.js";
 import { ContextManager } from "../../src/context/manager.js";
 import { JsonlContextStore } from "../../src/context/storage/jsonl.js";
 import { PermissionMode } from "../../src/env.js";
+import { executeAwaitEvent } from "../../src/tools/await_event.js";
 import { executeBash } from "../../src/tools/bash.js";
 import type { ToolResult } from "../../src/tools/share/types.js";
 import { createToolDispatcher } from "../../src/tools/tooldispatch.js";
@@ -240,32 +241,44 @@ describe("归档失败", () => {
 });
 
 describe("长命令超时", () => {
-  it.skipIf(!isShellAvailable())("超时命令转后台并最终把退出码写进日志，避免僵尸进程", async () => {
+  it.skipIf(!isShellAvailable())("前台超时把命令杀掉并报 BashTimedOut", async () => {
     const workspaceRoot = createWorkspace("orchestration-bash");
     try {
       const outcome = await executeBash(
         { command: 'node -e "setTimeout(() => process.exit(0), 1200)"' },
         { workspaceRoot },
-        300,
+        { foregroundMs: 300 },
       );
-      expect(outcome.ok).toBe(true);
-      if (!outcome.ok) throw new Error("expected ok result");
-      const meta = (outcome.message as ToolResult).meta ?? {};
-      expect(meta["timedOut"]).toBe(true);
-      expect(meta["background"]).toBe(true);
-      expect(String(meta["shellId"])).toMatch(/^shell-\d+$/);
+
+      expect(outcome.status).toBe("error");
+      expect(outcome.code).toBe(DataCode.BashTimedOut);
+      observed.timedOutShells = 1;
+    } finally {
+      // 进程树没被杀干净时这里会因目录句柄未释放而失败，等于顺带验证了回收。
+      removeWorkspace(workspaceRoot);
+    }
+  }, 20_000);
+
+  it.skipIf(!isShellAvailable())("后台命令的退出码写进日志并由 await_event 交回", async () => {
+    const workspaceRoot = createWorkspace("orchestration-bash-background");
+    try {
+      const started = await executeBash(
+        { command: 'node -e "setTimeout(() => process.exit(0), 600)"', background: true },
+        { workspaceRoot },
+      );
+      expect(started.ok).toBe(true);
+      if (!started.ok) throw new Error("expected ok result");
+      const meta = (started.message as ToolResult).meta ?? {};
       const logPath = String(meta["logPath"]);
       expect(logPath).toContain(join(".swarmflow", "shells"));
       expect(existsSync(logPath)).toBe(true);
 
-      const deadline = Date.now() + 10_000;
-      while (Date.now() < deadline) {
-        if (readFileSync(logPath, "utf8").includes("Exit Code:")) break;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-      expect(readFileSync(logPath, "utf8")).toContain("Exit Code: 0");
-      observed.timedOutShells = 1;
-      observed.orphanShells = readFileSync(logPath, "utf8").includes("Exit Code:") ? 0 : 1;
+      const awaited = await executeAwaitEvent({ target: String(meta["shellId"]) }, { workspaceRoot });
+      expect(awaited.ok).toBe(true);
+
+      const log = readFileSync(logPath, "utf8");
+      expect(log).toContain("Exit Code: 0");
+      observed.orphanShells = log.includes("Exit Code:") ? 0 : 1;
       // 等 shell 进程彻底收尾，避免 Windows 上目录句柄尚未释放导致清理失败。
       await new Promise((resolve) => setTimeout(resolve, 200));
     } finally {

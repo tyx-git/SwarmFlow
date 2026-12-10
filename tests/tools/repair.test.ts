@@ -95,10 +95,10 @@ describe("coerceStringArray — 遥测上报", () => {
     const seen: ArgRepairKind[] = [];
     setArgRepairSink(({ kind }) => seen.push(kind));
     try {
-      expect(coerceStringArray("kill_shell", "ids", '["a"]')).toEqual(["a"]);
-      expect(coerceStringArray("kill_shell", "ids", "[1,2]")).toBeNull();
-      expect(coerceStringArray("kill_shell", "ids", "")).toBeNull();
-      expect(coerceStringArray("kill_shell", "ids", "bare")).toEqual(["bare"]);
+      expect(coerceStringArray("kill_agent", "ids", '["a"]')).toEqual(["a"]);
+      expect(coerceStringArray("kill_agent", "ids", "[1,2]")).toBeNull();
+      expect(coerceStringArray("kill_agent", "ids", "")).toBeNull();
+      expect(coerceStringArray("kill_agent", "ids", "bare")).toEqual(["bare"]);
       expect(seen).toEqual(["json_string_array", "bare_string_to_array"]);
     } finally {
       setArgRepairSink(null);
@@ -187,8 +187,8 @@ describe("repair — 回退与边界补充", () => {
     const seen: Array<{ tool: string; key: string; kind: ArgRepairKind }> = [];
     setArgRepairSink((info) => seen.push(info));
     try {
-      expect(coerceStringArray("kill_shell", "ids", "s1")).toEqual(["s1"]);
-      expect(seen).toEqual([{ tool: "kill_shell", key: "ids", kind: "bare_string_to_array" }]);
+      expect(coerceStringArray("kill_agent", "ids", "s1")).toEqual(["s1"]);
+      expect(seen).toEqual([{ tool: "kill_agent", key: "ids", kind: "bare_string_to_array" }]);
     } finally {
       setArgRepairSink(null);
     }

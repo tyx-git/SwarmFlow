@@ -3,6 +3,7 @@
 
 import { DEFAULT_LIMIT, MAX_LIMIT, PermissionMode, READ_MAX_LINES } from "../env.js";
 import { executeApplyPatch, type ApplyPatchInput } from "./apply_patch.js";
+import { executeAwaitEvent, type AwaitEventInput } from "./await_event.js";
 import { executeBash, type BashInput } from "./bash.js";
 import { executeReadFile, type ReadFileInput } from "./read_file.js";
 import {
@@ -97,10 +98,14 @@ export const Bash: ToolDefinition<BashInput> = {
   description:
     "Run a shell command in the workspace root and return its stdout, stderr and exit code. " +
     "Commands run through the detected shell (Git Bash when available on Windows, otherwise " +
-    "PowerShell; bash/sh on POSIX). The call returns as soon as the command exits; the timeout " +
-    "is a deadline, not a fixed wait. If the command is still running at the deadline it is moved " +
-    "to the background (NOT killed), and the result contains a shell id and the absolute log path; " +
-    "read that log with read_file(tail_lines=200). await_event is not implemented yet.",
+    "PowerShell; bash/sh on POSIX); Windows PowerShell 5.1 does not support '&&', so chain " +
+    "commands with 'cmd1; if ($?) { cmd2 }'. The command result is the tool result: a non-zero " +
+    "exit code, a signal kill and a deadline hit are all failures that still return the captured " +
+    "output. The call returns as soon as the command exits; a command still running at the " +
+    "300-second deadline is killed. Set background=true to start a long-running command instead: " +
+    "the call returns immediately with a shell id, pid, log path and the exact command that stops " +
+    "it, one background command runs at a time, and await_event() collects its result (killed " +
+    "after three hours).",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -111,6 +116,11 @@ export const Bash: ToolDefinition<BashInput> = {
         minLength: 1,
         pattern: "\\S",
         description: "Shell command to execute in the workspace root.",
+      },
+      background: {
+        type: "boolean",
+        description:
+          "Start the command in the background and return immediately instead of waiting for it.",
       },
     },
   },
@@ -147,4 +157,27 @@ export const SearchContext: ToolDefinition<SearchContextInput> = {
   execute: executeSearchContext,
 };
 
-export const TOOL_DEFINITIONS = [ReadFile, ApplyPatch, Bash, SearchContext] as const;
+export const AwaitEvent: ToolDefinition<AwaitEventInput> = {
+  name: "await_event",
+  permission: PermissionMode.ReadOnly,
+  description:
+    "Wait for a tracked background job to finish and return its output and exit code. Call it with " +
+    "no target to wait for the running shell (or to collect the oldest finished one); pass a shell " +
+    "id to wait for that one. It returns immediately with 'No pending events.' when there is " +
+    "nothing to wait for, and each finished job can be collected only once.",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: [],
+    properties: {
+      target: {
+        type: "string",
+        minLength: 1,
+        description: "Shell id to wait for (from a previous background=true call).",
+      },
+    },
+  },
+  execute: executeAwaitEvent,
+};
+
+export const TOOL_DEFINITIONS = [ReadFile, ApplyPatch, Bash, SearchContext, AwaitEvent] as const;

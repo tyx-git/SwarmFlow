@@ -4,9 +4,8 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { PermissionMode } from "../../src/env.js";
-import { appError, err, ok, SystemCode } from "../../src/error/base.js";
+import { appError, DataCode, err, failure, ok } from "../../src/error/base.js";
 import { setArgRepairSink } from "../../src/tools/repair.js";
-import { ApplyPatch } from "../../src/tools/regtools.js";
 import type {
   ToolContext,
   ToolDefinition,
@@ -19,7 +18,6 @@ import {
   type ToolCallRequest,
   type ToolDispatchResult,
   type ToolDispatcherOptions,
-  type ToolValidationIssue,
 } from "../../src/tools/tooldispatch.js";
 
 const dirs: string[] = [];
@@ -41,6 +39,14 @@ afterEach(async () => {
 function firstText(result: ToolDispatchResult): string {
   const block = result.content[0];
   return block !== undefined && block.type === "text" ? block.text : "";
+}
+
+// 断言失败只带一个码：先收窄判别联合，再取值。
+function expectCode(result: ToolDispatchResult): DataCode {
+  if (result.status !== "error") {
+    throw new Error(`expected an error result, got '${result.status}'`);
+  }
+  return result.code;
 }
 
 function makeTool(
@@ -97,7 +103,7 @@ describe("tooldispatch: 成功路径与结果形状", () => {
     expect(result.status).toBe("success");
     expect(result.tool).toBe("read_file");
     expect(result.toolCallId).toBe("call_read_file");
-    expect(result.error).toBeUndefined();
+    expect(result).not.toHaveProperty("code");
 
     const text = firstText(result);
     expect(text).toContain("[File: a.txt | Lines 1-2 of 2");
@@ -128,7 +134,7 @@ describe("tooldispatch: 成功路径与结果形状", () => {
     expect(seenPayload).toBe("*** Begin Patch\n*** End Patch");
   });
 
-  it("meta.exitCode 非 0 时返回 NonZeroExit 但保留输出", async () => {
+  it("工具自渲染的失败结果原样搬运正文与 meta", async () => {
     const context = await makeWorkspace();
 
     const tool = makeTool(
@@ -136,19 +142,21 @@ describe("tooldispatch: 成功路径与结果形状", () => {
       PermissionMode.ReadOnly,
       { type: "object", additionalProperties: false, properties: {} },
       async () =>
-        ok({
-          content: [{ type: "text", text: "partial output" }],
-          meta: { exitCode: 2 },
-        }),
+        failure(
+          {
+            content: [{ type: "text", text: "partial output" }],
+            meta: { exitCode: 2 },
+          },
+          DataCode.BashNonzeroExit,
+        ),
     );
 
     const result = await makeDispatcher(context, { definitions: [tool] }).dispatch(
       call("exits_with_two", {}),
     );
 
-    expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(SystemCode.ToolNonzeroExit);
-    expect(result.error?.details?.["exitCode"]).toBe(2);
+    expect(expectCode(result)).toBe(DataCode.BashNonzeroExit);
+    // 正文不被包装成 "Error: ..."，因为工具已经自己渲染过了。
     expect(firstText(result)).toBe("partial output");
     expect(result.meta?.["exitCode"]).toBe(2);
   });
@@ -170,7 +178,7 @@ describe("tooldispatch: 非法请求与修复", () => {
     const result = await dispatcher.dispatch(call("does_not_exist", {}));
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(SystemCode.ToolUnknown);
+    expect(expectCode(result)).toBe(DataCode.ToolUnknown);
     expect(firstText(result)).toContain("Unknown tool 'does_not_exist'");
     expect(contextCalls).toBe(0);
   });
@@ -184,8 +192,7 @@ describe("tooldispatch: 非法请求与修复", () => {
     }).dispatch(call("read_file", "{not json"));
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(SystemCode.ToolInvalidArguments);
-    expect(result.error?.details?.["stage"]).toBe("parse");
+    expect(expectCode(result)).toBe(DataCode.ToolInvalidArguments);
     expect(firstText(result)).toContain("Invalid JSON arguments for 'read_file'");
     expect(reports).toHaveLength(1);
     expect(reports[0]?.stage).toBe("parse");
@@ -194,16 +201,17 @@ describe("tooldispatch: 非法请求与修复", () => {
 
   it("多余字段作为 additionalProperties 违规上报", async () => {
     const context = await makeWorkspace();
+    const reports: InvalidToolCallReport[] = [];
 
-    const result = await makeDispatcher(context).dispatch(
-      call("read_file", { path: "a.txt", cwd: "." }),
-    );
+    const result = await makeDispatcher(context, {
+      onInvalidToolCall: (report) => reports.push(report),
+    }).dispatch(call("read_file", { path: "a.txt", cwd: "." }));
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(SystemCode.ToolInvalidArguments);
-    const issues = result.error?.details?.["issues"] as ToolValidationIssue[] | undefined;
-    expect(issues?.some((issue) => issue.path === "cwd")).toBe(true);
-    expect(issues?.some((issue) => issue.expected === "(not allowed)")).toBe(true);
+    expect(expectCode(result)).toBe(DataCode.ToolInvalidArguments);
+    const issues = reports[0]?.issues ?? [];
+    expect(issues.some((issue) => issue.path === "cwd")).toBe(true);
+    expect(issues.some((issue) => issue.expected === "(not allowed)")).toBe(true);
   });
 
   it("修复 autolink 路径后成功读取", async () => {
@@ -251,6 +259,7 @@ describe("tooldispatch: 非法请求与修复", () => {
 
   it("修复后仍非法时返回 RepairFailed 并带上修复记录", async () => {
     const context = await makeWorkspace();
+    const reports: InvalidToolCallReport[] = [];
 
     const tool = makeTool(
       "needs_extra",
@@ -267,17 +276,18 @@ describe("tooldispatch: 非法请求与修复", () => {
       async () => ok({ content: [{ type: "text", text: "unused" }] }),
     );
 
-    const result = await makeDispatcher(context, { definitions: [tool] }).dispatch(
-      call("needs_extra", { names: '["a"]' }),
-    );
+    const result = await makeDispatcher(context, {
+      definitions: [tool],
+      onInvalidToolCall: (report) => reports.push(report),
+    }).dispatch(call("needs_extra", { names: '["a"]' }));
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(SystemCode.ToolRepairFailed);
+    expect(expectCode(result)).toBe(DataCode.ToolRepairFailed);
     expect(result.repairs).toEqual([
       { key: "names", kind: "json_string_array" },
     ]);
-    const issues = result.error?.details?.["issues"] as ToolValidationIssue[] | undefined;
-    expect(issues?.some((issue) => issue.path === "extra")).toBe(true);
+    expect(reports[0]?.stage).toBe("repair");
+    expect(reports[0]?.issues.some((issue) => issue.path === "extra")).toBe(true);
   });
 
   it("上报回调抛错时仍返回错误 JSON", async () => {
@@ -290,7 +300,7 @@ describe("tooldispatch: 非法请求与修复", () => {
     }).dispatch(call("read_file", "{bad"));
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(SystemCode.ToolInvalidArguments);
+    expect(expectCode(result)).toBe(DataCode.ToolInvalidArguments);
   });
 });
 
@@ -303,10 +313,9 @@ describe("tooldispatch: 权限与 throw 层", () => {
     }).dispatch(call("apply_patch", {}, { payload: "*** Begin Patch\n*** End Patch" }));
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(SystemCode.ToolPermissionDenied);
-    expect(result.error?.details?.["required"]).toBe(ApplyPatch.permission);
-    expect(result.error?.details?.["session"]).toBe(PermissionMode.ReadOnly);
+    expect(expectCode(result)).toBe(DataCode.ToolPermissionDenied);
     expect(firstText(result)).toContain("requires permission 'reversible'");
+    expect(firstText(result)).toContain(`is in '${PermissionMode.ReadOnly}' mode`);
   });
 
   it("reversible 会话允许 reversible 工具", async () => {
@@ -328,14 +337,14 @@ describe("tooldispatch: 权限与 throw 层", () => {
     expect(firstText(result)).toBe("allowed");
   });
 
-  it("执行器返回 err 时映射为 ExecutionFailed", async () => {
+  it("执行器返回失败时透传工具自己的错误码", async () => {
     const context = await makeWorkspace();
 
     const tool = makeTool(
       "always_fails",
       PermissionMode.ReadOnly,
       { type: "object", additionalProperties: false, properties: {} },
-      async () => err(appError("TEST_FAILURE", "boom")),
+      async () => err(appError(DataCode.ReadFileNotFound, "boom")),
     );
 
     const result = await makeDispatcher(context, { definitions: [tool] }).dispatch(
@@ -343,8 +352,7 @@ describe("tooldispatch: 权限与 throw 层", () => {
     );
 
     expect(result.status).toBe("error");
-    expect(result.error?.reason).toBe(SystemCode.ToolExecutionFailed);
-    expect(result.error?.details?.["upstreamCode"]).toBe("TEST_FAILURE");
+    expect(expectCode(result)).toBe(DataCode.ReadFileNotFound);
     expect(firstText(result)).toBe("Error: boom");
   });
 

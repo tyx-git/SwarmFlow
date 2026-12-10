@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import type { SearchDocument, SearchProvider } from "../../../src/context/search.js";
 import { PermissionMode } from "../../../src/env.js";
-import { ok } from "../../../src/error/base.js";
+import { DataCode, ok } from "../../../src/error/base.js";
 import { getTerminal } from "../../../src/platform/whatshell.js";
 import { TOOL_DEFINITIONS } from "../../../src/tools/regtools.js";
 import { createToolDispatcher } from "../../../src/tools/tooldispatch.js";
@@ -22,13 +22,12 @@ import { seedFixtureFiles } from "./workspace.js";
 
 export interface DispatchExpectation {
   status: "success" | "error";
-  reason?: string;
+  code?: DataCode;
   stage?: "parse" | "repair" | "validate";
   repairs?: { key: string; kind: string }[];
   issuePaths?: string[];
   issueExpected?: string[];
   issueCount?: number;
-  upstreamCode?: string;
   exitCode?: number;
   contextCalls?: number;
   meta?: Record<string, unknown>;
@@ -201,7 +200,9 @@ export function expectableOutcome(
   const issues = outcome.report?.issues ?? [];
   const picked: Record<string, unknown> = {};
   if ("status" in expect) picked.status = outcome.result.status;
-  if ("reason" in expect) picked.reason = outcome.result.error?.reason;
+  if ("code" in expect) {
+    picked.code = outcome.result.status === "error" ? outcome.result.code : undefined;
+  }
   if ("stage" in expect) picked.stage = outcome.report?.stage;
   if ("repairs" in expect) {
     picked.repairs = (outcome.result.repairs ?? []).map((repair) => ({
@@ -212,7 +213,6 @@ export function expectableOutcome(
   if ("issuePaths" in expect) picked.issuePaths = issues.map((issue) => issue.path);
   if ("issueExpected" in expect) picked.issueExpected = issues.map((issue) => issue.expected);
   if ("issueCount" in expect) picked.issueCount = issues.length;
-  if ("upstreamCode" in expect) picked.upstreamCode = outcome.result.error?.details?.upstreamCode;
   if ("exitCode" in expect) picked.exitCode = outcome.result.meta?.exitCode;
   if ("contextCalls" in expect) picked.contextCalls = outcome.contextCalls;
   if ("meta" in expect) {
