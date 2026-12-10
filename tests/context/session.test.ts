@@ -168,6 +168,70 @@ describe("ContextSession.load", () => {
       code: DataCode.ContextCheckpointMismatch,
     });
   });
+
+  it("孤儿折叠：没有提交点的 marker/context/summary 全部丢弃，原文回到窗口", async () => {
+    const store = await seedCompacted();
+    store.records = store.records.filter((record) => record.op !== "checkpoint");
+    const session = open(store);
+
+    const result = await session.load();
+
+    expect(result.checkpoints).toEqual([]);
+    expect(result.discarded).toEqual([
+      { checkpointId: "cp-001", reason: "checkpoint_missing", restoredEntries: 3 },
+    ]);
+    expect(result.warnings).toEqual([]);
+    expect(session.log.get("cm-001")?.discarded).toBe(true);
+    expect(session.log.get("cc-001")?.discarded).toBe(true);
+    expect(session.log.get("sum-001")?.discarded).toBe(true);
+    expect(session.log.get("user-001")?.archived).toBe(false);
+    const { messages } = projectToApiMessages(session.log.entries);
+    expect(JSON.stringify(messages)).toContain("first question");
+    expect(JSON.stringify(messages)).not.toContain("summary of 3 entries");
+  });
+
+  it("孤儿 marker：没有配套折叠时按告警丢弃", async () => {
+    const store = await seedCompacted();
+    store.records = store.records.filter((record) => {
+      if (record.op === "checkpoint") return false;
+      if (record.op !== "upsert") return true;
+      return record.entry.id !== "cc-001" && record.entry.id !== "sum-001";
+    });
+    const session = open(store);
+
+    const result = await session.load();
+
+    expect(result.discarded).toEqual([]);
+    expect(result.warnings).toEqual(["dropped compact_marker cm-001 without a checkpoint"]);
+    expect(session.log.get("cm-001")?.discarded).toBe(true);
+    expect(session.log.get("user-001")?.archived).toBe(false);
+    expect(JSON.stringify(projectToApiMessages(session.log.entries).messages)).toContain("first question");
+  });
+
+  it("孤儿丢弃后重载幂等，再次压缩重新分配 cp-001 并正常提交", async () => {
+    const store = await seedCompacted();
+    store.records = store.records.filter((record) => record.op !== "checkpoint");
+    const first = open(store);
+    await first.load();
+    await first.flush();
+
+    const second = new ContextSession({
+      directory: "s1",
+      summarize,
+      budget,
+      store,
+      preserveRecentMessages: 2,
+      thresholds: { minRangeChars: 0 },
+    });
+    const reloaded = await second.load();
+    expect(reloaded.discarded).toEqual([]);
+    expect(second.log.get("cm-001")?.discarded).toBe(true);
+
+    const result = await second.compact();
+
+    expect(result).toMatchObject({ status: "committed", checkpointId: "cp-001" });
+    expect(store.records.filter((record) => record.op === "checkpoint")).toHaveLength(1);
+  });
 });
 
 describe("ContextSession 检索与报告", () => {

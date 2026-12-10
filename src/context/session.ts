@@ -32,6 +32,7 @@ import { buildActiveContextView, isSummary } from "./window.js";
 // 坏 checkpoint 的丢弃原因：每一种都对应 compaction.md §7 的一条校验。
 export type DiscardedCheckpointReason =
   | "archive_missing"
+  | "checkpoint_missing"
   | "index_mismatch"
   | "marker_missing"
   | "summary_missing"
@@ -124,6 +125,16 @@ export interface CheckpointValidation {
   discarded?: DiscardedCheckpointReason;
 }
 
+// 一组没有提交点的折叠产物（marker + compact_context + summaries）。只有「记录写成功、
+// 提交点写失败」或「提交写到一半崩溃」才会留下它们：这次折叠从未被确认，装载时必须
+// 整体丢弃，否则窗口会把它当成生效折叠（见 data-model I-19）。
+interface OrphanFold {
+  checkpointId: string;
+  markerId: string;
+  entryIds: string[];
+  coveredIds: string[];
+}
+
 export class ContextSession {
   readonly store: ContextStore;
   readonly log: JsonlContextLog;
@@ -204,6 +215,7 @@ export class ContextSession {
     const validations = await this.validateCheckpoints(snapshot);
     const discarded = validations.filter((item) => item.discarded !== undefined);
     const kept = validations.filter((item) => item.discarded === undefined);
+    const orphans = this.findOrphanFolds(snapshot);
 
     const meta = await this.store.readMeta();
     this.log.replace({
@@ -225,20 +237,24 @@ export class ContextSession {
           .map((entry) => entry.id),
       );
     }
+    // 没有提交点的折叠组：这次提交从未被确认，marker/context/summary 一律不可见。
+    for (const fold of orphans.folds) {
+      discardIds.push(fold.markerId, ...fold.entryIds);
+    }
+    discardIds.push(...orphans.markers);
     const discardedIds = new Set(discardIds.filter((id) => this.log.get(id) !== undefined));
     if (discardedIds.size > 0) {
       this.log.patchFlags([...discardedIds], { discarded: true } satisfies EntryFlags);
     }
 
-    // 被丢弃 checkpoint 折叠掉的原始条目要回到投影；仍被保留 checkpoint 覆盖的除外。
+    // 归档标记只能由仍然生效的 checkpoint 支撑：条目被标成 archived 却没有被任何保留
+    // checkpoint 覆盖时，它既不在窗口里（archived 不可见）也没有摘要代表它，等于永久蒸发。
+    // 坏 checkpoint、孤儿折叠、写了一半的提交都会留下这种标记，一律撤销。
     const keptCovered = new Set(kept.flatMap((item) => item.coveredIds));
     const unarchiveIds = new Set<string>();
-    for (const item of discarded) {
-      for (const id of item.coveredIds) {
-        if (keptCovered.has(id)) continue;
-        const entry = this.log.get(id);
-        if (entry && entry.archived === true) unarchiveIds.add(id);
-      }
+    for (const entry of snapshot.entries) {
+      if (entry.archived !== true || keptCovered.has(entry.id)) continue;
+      unarchiveIds.add(entry.id);
     }
     if (unarchiveIds.size > 0) {
       this.log.patchFlags([...unarchiveIds], { archived: false } satisfies EntryFlags);
@@ -253,12 +269,19 @@ export class ContextSession {
       entries: this.log.entries,
       lastSeq: snapshot.lastSeq,
       checkpoints: kept.map((item) => item.checkpoint),
-      discarded: discarded.map((item) => ({
-        checkpointId: item.checkpoint.checkpointId,
-        reason: item.discarded as DiscardedCheckpointReason,
-        restoredEntries: item.coveredIds.filter((id) => unarchiveIds.has(id)).length,
-      })),
-      warnings: snapshot.warnings,
+      discarded: [
+        ...discarded.map((item) => ({
+          checkpointId: item.checkpoint.checkpointId,
+          reason: item.discarded as DiscardedCheckpointReason,
+          restoredEntries: item.coveredIds.filter((id) => unarchiveIds.has(id)).length,
+        })),
+        ...orphans.folds.map((fold) => ({
+          checkpointId: fold.checkpointId,
+          reason: "checkpoint_missing" as const,
+          restoredEntries: fold.coveredIds.filter((id) => unarchiveIds.has(id)).length,
+        })),
+      ],
+      warnings: [...snapshot.warnings, ...orphans.warnings],
     };
   }
 
@@ -331,6 +354,60 @@ export class ContextSession {
     }
 
     return results;
+  }
+
+  // 没有提交点的折叠组：只有「记录写成功、提交点写失败」或「提交写到一半崩溃」才会
+  // 留下它们（见 data-model I-19）。checkpoint 记录是唯一权威——日志里出现的折叠产物
+  // 找不到对应 checkpoint 时，这次折叠从未发生，装载时整体丢弃。
+  //
+  // 归属判定只看记录本身（meta.json 只是诊断缓存）：marker 没有 meta.checkpointId，
+  // 靠「是否被任何 checkpoint.markerId 引用」判定；compact_context/summary 带
+  // meta.checkpointId，靠它是否在 checkpoint 记录集合里判定。
+  private findOrphanFolds(snapshot: ContextSnapshot): {
+    folds: OrphanFold[];
+    markers: string[];
+    warnings: string[];
+  } {
+    const committed = new Set(snapshot.checkpoints.map((checkpoint) => checkpoint.checkpointId));
+    const committedMarkers = new Set(snapshot.checkpoints.map((checkpoint) => checkpoint.markerId));
+    const folds = new Map<string, OrphanFold>();
+    const markers: string[] = [];
+    let pendingMarker: string | null = null;
+
+    for (const entry of snapshot.entries) {
+      // 上一轮已修过的条目不再重复报，修复必须幂等。
+      if (entry.discarded === true) continue;
+      if (entry.type === "compact_marker") {
+        if (committedMarkers.has(entry.id)) continue;
+        // 连着两个孤儿 marker：前一个后面的折叠根本没写进去，单独丢。
+        if (pendingMarker !== null) markers.push(pendingMarker);
+        pendingMarker = entry.id;
+        continue;
+      }
+      if (entry.type !== "compact_context" && entry.type !== "summary") continue;
+      const checkpointId = entry.meta?.["checkpointId"];
+      // 已提交的组到此为止；没有归属信息的条目没有折叠语义，原样保留。
+      if (typeof checkpointId !== "string" || committed.has(checkpointId)) {
+        pendingMarker = null;
+        continue;
+      }
+      let fold = folds.get(checkpointId);
+      if (fold === undefined) {
+        fold = { checkpointId, markerId: pendingMarker ?? "", entryIds: [], coveredIds: [] };
+        folds.set(checkpointId, fold);
+        pendingMarker = null;
+      }
+      fold.entryIds.push(entry.id);
+      if (isSummary(entry)) fold.coveredIds.push(...entry.content.coveredEntryIds);
+    }
+    if (pendingMarker !== null) markers.push(pendingMarker);
+
+    return {
+      folds: [...folds.values()],
+      markers,
+      // 只写进 marker 就断了：它不是一个 checkpoint，不该出现在 discarded 列表里。
+      warnings: markers.map((id) => `dropped compact_marker ${id} without a checkpoint`),
+    };
   }
 
   // 投影出站消息：在纯投影之上加紧急带兜底。裁剪只作用于投影结果，不动日志与归档，

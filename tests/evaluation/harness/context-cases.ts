@@ -23,7 +23,7 @@ import { JsonlContextLog } from "../../../src/context/log.js";
 import { ContextManager } from "../../../src/context/manager.js";
 import { projectToApiMessages, type ApiProjectionOptions, type InternalMessage } from "../../../src/context/projection/api.js";
 import { defaultTokenEstimator } from "../../../src/context/token.js";
-import { MemoryStore } from "../../context/helpers.js";
+import { FailCommitMemoryStore, MemoryStore } from "../../context/helpers.js";
 import { readJsonLines, readJsonFile } from "./dataset.js";
 
 const BUDGET_CONTEXT_LENGTH = 1000;
@@ -55,6 +55,10 @@ export interface CompactCase {
   thresholds?: Partial<CompactThresholds>;
   origin?: "auto" | "manual" | "before_turn" | "mid_turn";
   runs?: number;
+  // 第一次含提交点的写入失败：观测「提交失败时日志与内存都不留半截折叠」。
+  commitFailsOnce?: boolean;
+  // 提交点写失败发生在归档之后，归档文件按设计保留、由下一次提交复用同名文件。
+  allowArchiveResidue?: boolean;
   summarize: { mode: "valid" | "too_short" | "huge" | "partial" | "too_long" | "control_marker" | "no_reply" };
   expect: Record<string, unknown>;
 }
@@ -214,7 +218,7 @@ export interface CompactCaseOutcome extends Record<string, unknown> {
 }
 
 export async function runCompactCase(testCase: CompactCase): Promise<CompactCaseOutcome> {
-  const store = new MemoryStore();
+  const store = testCase.commitFailsOnce === true ? new FailCommitMemoryStore() : new MemoryStore();
   const log = new JsonlContextLog(store);
   const seedEntries = testCase.seed.map((item) => buildSeedEntry(log, item));
   log.appendMany(seedEntries);
