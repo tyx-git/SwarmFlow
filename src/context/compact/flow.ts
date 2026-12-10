@@ -369,27 +369,25 @@ export class CompactFlow {
 
     // 只有折叠掉的那些条目被归档、被打 archived：留到下一轮的 range 必须原样可见。
     const coveredIds = folded.flatMap((range) => range.entryIds);
-    // 4) 追加 marker/context/summary，并给被覆盖条目打 archived；
-    // 5) flush 后再写 checkpoint（提交点，I-5）。
-    this.deps.log.appendMany([
-      createCompactMarker(markerId, currentTurn, automatic ? "auto_compact" : "context_reset"),
-      createCompactContext(compactContextId, currentTurn, checkpointId, compactContextText),
-      ...summaryEntries,
-    ]);
-    this.deps.log.patchFlags(
-      coveredIds,
-      { archived: true },
-    );
-
+    // 4) marker/context/summary、归档标记与提交点在同一次 append 里落盘（I-5/I-19）。
+    // 分成几步写就会停在半截：摘要进了日志、提交点没进，装载时那条折叠变成孤儿。
     try {
-      await this.deps.log.commitCheckpoint({
-        checkpointId,
-        archiveFile: `${checkpointId}.jsonl`,
-        archiveIndexFile: `${checkpointId}.meta.json`,
-        compactIndex,
-        scenario: origin,
-        markerId,
-        contextId,
+      await this.deps.log.commitCompaction({
+        entries: [
+          createCompactMarker(markerId, currentTurn, automatic ? "auto_compact" : "context_reset"),
+          createCompactContext(compactContextId, currentTurn, checkpointId, compactContextText),
+          ...summaryEntries,
+        ],
+        archivedIds: coveredIds,
+        checkpoint: {
+          checkpointId,
+          archiveFile: `${checkpointId}.jsonl`,
+          archiveIndexFile: `${checkpointId}.meta.json`,
+          compactIndex,
+          scenario: origin,
+          markerId,
+          contextId,
+        },
       });
     } catch (error) {
       return this.fail(origin, toToolsFailure(error));

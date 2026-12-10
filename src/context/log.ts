@@ -21,13 +21,22 @@ export interface ContextReplaceSource {
   counters?: { entry?: Record<string, number>; ref?: number };
 }
 
+// 一次压缩提交的全部内容：折叠产物、被折叠条目的归档标记、提交点本身。
+// 三者必须同生共死——分开写就会出现「摘要进了日志、提交点没进」的半截折叠
+// （见 data-model I-5/I-19）。
+export interface CompactionCommit {
+  entries: readonly NewLogEntry[];
+  archivedIds: readonly string[];
+  checkpoint: CheckpointRecord;
+}
+
 export interface ContextLog {
   append(entry: NewLogEntry): LogEntry;
   appendMany(entries: readonly NewLogEntry[]): readonly LogEntry[];
   patchFlags(ids: readonly string[], flags: EntryFlags): void;
-  // 提交点由日志自己写：checkpoint 必须排在已排队记录之后，并与它们共用同一条
-  // 写链（见 data-model I-5）。
-  commitCheckpoint(checkpoint: CheckpointRecord): Promise<number>;
+  // 提交点由日志自己写：条目、归档标记与 checkpoint 共用一个 append 批，
+  // 落盘成功之后才改内存，失败即视为从未发生（见 data-model I-5/I-19）。
+  commitCompaction(commit: CompactionCommit): Promise<readonly LogEntry[]>;
   replace(source: ContextReplaceSource): void;
   rewind(fromEntryId: string): void;
   get(id: string): LogEntry | undefined;
@@ -139,15 +148,51 @@ export class JsonlContextLog implements ContextLog {
     this.bump();
   }
 
-  // 提交点与普通批次共用一条写链：先 drain 保证之前的记录都已落盘，再自己分配
-  // seq 并写入文件。若让调用方在 flush 之后单独 store.append，并发的 flush 可能
-  // 把更早的记录写到 checkpoint 之后，装载时就会看到「提交点之后还有未覆盖的旧记录」。
-  commitCheckpoint(checkpoint: CheckpointRecord): Promise<number> {
+  // 提交是一次 append：upsert（marker/context/summary）+ patch（archived）+ checkpoint
+  // 排在同一批里。落盘成功之后才改内存——反过来先改内存，写盘一失败就是「内存里已
+  // 折叠、磁盘上没有提交点」，那条折叠会在下次装载时被当成生效（见 data-model I-19）。
+  commitCompaction(commit: CompactionCommit): Promise<readonly LogEntry[]> {
     return this.writer.run(async () => {
+      if (this.notifying) {
+        throw contextError(DataCode.ContextLogCorrupt, "ContextLog cannot be modified while notifying listeners");
+      }
+      // checkpoint 必须是文件里的最后一条：先把早先排队的记录写掉，否则并发 flush 会把
+      // 更早的记录写到提交点之后，装载时就会看到「提交点之后还有未覆盖的旧记录」。
       await this.drain();
-      const seq = this.nextSeq();
-      await this.store.append([{ v: 1, seq, op: "checkpoint", checkpoint }]);
-      return seq;
+
+      const prepared = commit.entries.map((entry) => this.prepare(entry));
+      const persistable = prepared.map((entry) => this.prepareForPersistence(entry));
+      const records: JsonlRecord[] = [];
+      prepared.forEach((entry, index) => {
+        const stored = persistable[index];
+        if (!stored) return;
+        records.push({ v: 1, seq: this.nextSeq(), op: "upsert", ts: stored.timestamp, entry: stored });
+      });
+
+      const archived = commit.archivedIds.filter((id) => this.idIndex.get(id) !== undefined);
+      if (archived.length > 0) {
+        records.push({ v: 1, seq: this.nextSeq(), op: "patch", ids: archived, flags: { archived: true } });
+      }
+      records.push({ v: 1, seq: this.nextSeq(), op: "checkpoint", checkpoint: commit.checkpoint });
+
+      // 内存改动全部在这一行之后：之前任何一步抛错，entriesList 与 pending 都还是提交前
+      // 的样子（已分配的 id/msgRef/seq 留下空洞，只增不复用是合法的）。
+      await this.store.append(records);
+
+      prepared.forEach((entry) => {
+        this.idIndex.set(entry.id, this.entriesList.length);
+        this.entriesList.push(entry);
+      });
+      for (const id of archived) {
+        const index = this.idIndex.get(id);
+        if (index === undefined) continue;
+        const next: LogEntry = { ...this.entriesList[index] };
+        next.archived = true;
+        this.entriesList[index] = next;
+      }
+
+      this.bump();
+      return prepared;
     });
   }
 

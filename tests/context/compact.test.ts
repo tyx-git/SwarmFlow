@@ -16,7 +16,7 @@ import type {
 import { JsonlContextLog } from "../../src/context/log.js";
 import { ContextManager } from "../../src/context/manager.js";
 import { projectToApiMessages } from "../../src/context/projection/api.js";
-import { MemoryStore } from "./helpers.js";
+import { FailCommitMemoryStore, MemoryStore } from "./helpers.js";
 import { DataCode } from "../../src/error/base.js";
 
 const summarize: SummarizeFn = async (request: SummarizeRequest): Promise<SummarizeResult> => ({
@@ -51,12 +51,13 @@ function makeFlow(options: {
   summarize?: SummarizeFn;
   usage?: { inputTokens?: number; outputTokens?: number };
   seedLog?: (log: JsonlContextLog) => void;
+  store?: MemoryStore;
 } = {}): {
   store: MemoryStore;
   log: JsonlContextLog;
   flow: CompactFlow;
 } {
-  const store = new MemoryStore();
+  const store = options.store ?? new MemoryStore();
   const log = new JsonlContextLog(store);
   if (options.seedLog) options.seedLog(log);
   else seed(log, options.usage);
@@ -112,6 +113,40 @@ describe("CompactFlow", () => {
       "user-001",
       "user-002",
     ]);
+  });
+
+  it("提交点写失败时日志与内存都不留半截折叠", async () => {
+    const store = new FailCommitMemoryStore();
+    const { log, flow } = makeFlow({ store });
+    const before = structuredClone(log.entries);
+    const revision = log.revision;
+
+    const result = await flow.run("manual");
+
+    expect(result).toMatchObject({ status: "failed" });
+    expect(log.entries).toEqual(before);
+    expect(log.revision).toBe(revision);
+    expect(log.get("user-001")?.archived).toBeUndefined();
+    // 只有种子条目落盘：marker/summary/patch/checkpoint 一条都没有。
+    expect(store.records).toHaveLength(before.length);
+    expect(store.records.every((record) => record.op === "upsert")).toBe(true);
+    // 归档在提交前写出，失败后留下一个没有提交点的 cp-001.jsonl：下次提交复用同名并覆盖。
+    expect(store.archives.map((archive) => archive.checkpointId)).toEqual(["cp-001"]);
+  });
+
+  it("提交失败后重试，只落一组折叠与一条提交点", async () => {
+    const store = new FailCommitMemoryStore();
+    const { log, flow } = makeFlow({ store });
+
+    expect(await flow.run("manual")).toMatchObject({ status: "failed" });
+    const retry = await flow.run("manual");
+
+    expect(retry).toMatchObject({ status: "committed", checkpointId: "cp-001" });
+    const checkpoints = store.records.filter((record) => record.op === "checkpoint");
+    expect(checkpoints).toHaveLength(1);
+    expect(store.records.at(-1)?.op).toBe("checkpoint");
+    expect(log.entries.filter((entry) => entry.type === "compact_marker")).toHaveLength(1);
+    expect(log.entries.filter((entry) => entry.type === "summary")).toHaveLength(1);
   });
 
   it("提交后投影：system 之后是 compact_context 与 summary", async () => {

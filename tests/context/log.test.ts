@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createAssistantText, createTurnStart, createUserMessage } from "../../src/context/entry/factories.js";
 import { JsonlContextLog } from "../../src/context/log.js";
 import type { CheckpointRecord } from "../../src/context/storage/types.js";
-import { FailOnceMemoryStore, GatedMemoryStore, MemoryStore } from "./helpers.js";
+import { FailCommitMemoryStore, FailOnceMemoryStore, GatedMemoryStore, MemoryStore } from "./helpers.js";
 import { DataCode } from "../../src/error/base.js";
 
 const checkpoint: CheckpointRecord = {
@@ -292,28 +292,60 @@ describe("JsonlContextLog", () => {
     expect(log.get("user-001")?.archived).toBe(true);
   });
 
-  it("commitCheckpoint 排在已排队 flush 之后且自成一批", async () => {
+  it("commitCompaction 把条目、归档标记与提交点写进同一个 append 批", async () => {
     const store = new GatedMemoryStore();
     const log = new JsonlContextLog(store);
     log.append(createUserMessage("user-001", 1, "a"));
 
-    const flushing = log.flush();
-    const committing = log.commitCheckpoint(checkpoint);
+    const committing = log.commitCompaction({
+      entries: [createAssistantText("asst-001", 1, 1, "b")],
+      archivedIds: ["user-001"],
+      checkpoint,
+    });
     expect(store.batches).toEqual([]);
 
     store.open();
-    await Promise.all([flushing, committing]);
+    await committing;
 
-    // 提交点必须晚于它要提交的那批记录，且不能与它们混在同一批里。
-    expect(store.batches).toEqual([["user-001"], ["checkpoint"]]);
+    // 提交点必须晚于它要提交的那批记录，且与它们混在同一批里（I-5/I-19）。
+    expect(store.batches).toEqual([["user-001"], ["asst-001", "patch", "checkpoint"]]);
+    expect(log.get("user-001")?.archived).toBe(true);
+    expect(log.get("asst-001")?.id).toBe("asst-001");
   });
 
-  it("并发 flush 与 commitCheckpoint 后文件里的 seq 严格递增", async () => {
+  it("commitCompaction 写失败时内存与待写队列都不变", async () => {
+    const store = new FailCommitMemoryStore();
+    const log = new JsonlContextLog(store);
+    log.append(createUserMessage("user-001", 1, "a"));
+    await log.flush();
+    const revision = log.revision;
+
+    await expect(
+      log.commitCompaction({
+        entries: [createAssistantText("asst-001", 1, 1, "b")],
+        archivedIds: ["user-001"],
+        checkpoint,
+      }),
+    ).rejects.toThrow(/commit point rejected/);
+
+    expect(log.entries.map((entry) => entry.id)).toEqual(["user-001"]);
+    expect(log.get("user-001")?.archived).toBeUndefined();
+    expect(log.revision).toBe(revision);
+    // 失败的批次不进 pending：下一次 flush 不会把它偷偷补写到磁盘。
+    await log.flush();
+    expect(store.records).toHaveLength(1);
+  });
+
+  it("并发 flush 与 commitCompaction 后文件里的 seq 严格递增", async () => {
     const store = new MemoryStore();
     const log = new JsonlContextLog(store);
     log.append(createUserMessage("user-001", 1, "a"));
 
-    await Promise.all([log.flush(), log.commitCheckpoint(checkpoint), log.flush()]);
+    await Promise.all([
+      log.flush(),
+      log.commitCompaction({ entries: [], archivedIds: [], checkpoint }),
+      log.flush(),
+    ]);
 
     const seqs = store.records.map((record) => record.seq);
     expect(seqs).toEqual([...seqs].sort((left, right) => left - right));

@@ -146,3 +146,18 @@ export class FailOnceMemoryStore extends MemoryStore {
     await super.append(records);
   }
 }
+
+// 首次遇到含提交点的批次就失败：用于观测「提交失败零痕迹」。
+export class FailCommitMemoryStore extends MemoryStore {
+  readonly batches: string[][] = [];
+  private failures = 1;
+
+  override async append(records: readonly JsonlRecord[]): Promise<void> {
+    if (this.failures > 0 && records.some((record) => record.op === "checkpoint")) {
+      this.failures -= 1;
+      throw new Error("commit point rejected");
+    }
+    this.batches.push(batchIds(records));
+    await super.append(records);
+  }
+}
