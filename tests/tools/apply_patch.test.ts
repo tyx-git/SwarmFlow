@@ -16,7 +16,7 @@ import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { FILE_CONTENT_MAX_BYTES } from "../../src/env.js";
-import { isToolsSuccess, type ToolsResult } from "../../src/error/base.js";
+import { isDataSuccess, type DataResult } from "../../src/error/base.js";
 import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 import { executeApplyPatch } from "../../src/tools/apply_patch.js";
 import { ApplyPatch } from "../../src/tools/regtools.js";
@@ -47,14 +47,14 @@ function withPatch(workspaceRoot: string, patchText: string | undefined) {
 }
 
 function expectOk(outcome: ToolOutcome): ToolResult {
-  if (!isToolsSuccess<ToolResult>(outcome)) {
+  if (!isDataSuccess<ToolResult>(outcome)) {
     throw new Error(`expected ok, got ${outcome.code}: ${outcome.message}`);
   }
   return outcome.message;
 }
 
-function expectErr(outcome: ToolOutcome): ToolsResult<string> {
-  if (isToolsSuccess(outcome)) throw new Error("expected an error outcome");
+function expectErr(outcome: ToolOutcome): DataResult<string> {
+  if (isDataSuccess(outcome)) throw new Error("expected an error outcome");
   return outcome;
 }
 

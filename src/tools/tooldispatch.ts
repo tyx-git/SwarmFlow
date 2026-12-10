@@ -9,7 +9,7 @@ import {
   DataCode,
   SystemCode,
   SystemError,
-  isToolsSuccess,
+  isDataSuccess,
 } from "../error/base.js";
 import {
   repairAutolinkPath,
@@ -490,7 +490,7 @@ export function createToolDispatcher(options: ToolDispatcherOptions): ToolDispat
           : errorResult(call, payload.content, code, repairs, payload.meta);
       }
 
-      if (!isToolsSuccess<ToolResult>(outcome)) {
+      if (!isDataSuccess<ToolResult>(outcome)) {
         throw new SystemError(
           SystemCode.ToolDispatchInvariant,
           "Tool returned a success without a result payload.",

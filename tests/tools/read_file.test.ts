@@ -14,7 +14,7 @@ import {
   executeReadFile,
   type ReadFileInput,
 } from "../../src/tools/read_file.js";
-import { isToolsSuccess, type ToolsResult } from "../../src/error/base.js";
+import { isDataSuccess, type DataResult } from "../../src/error/base.js";
 import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 import { DataCode } from "../../src/error/base.js";
 
@@ -35,7 +35,7 @@ async function makeFile(dir: string, name: string, content: string | Buffer): Pr
 }
 
 function resultOf(outcome: ToolOutcome): ToolResult {
-  if (!isToolsSuccess<ToolResult>(outcome)) {
+  if (!isDataSuccess<ToolResult>(outcome)) {
     throw new Error(`expected success, got ${outcome.code}: ${outcome.message}`);
   }
   return outcome.message;
@@ -48,8 +48,8 @@ function textOf(outcome: ToolOutcome): string {
     .join("\n");
 }
 
-function errorOf(outcome: ToolOutcome): ToolsResult<string> {
-  if (isToolsSuccess(outcome)) throw new Error("expected failure, got success");
+function errorOf(outcome: ToolOutcome): DataResult<string> {
+  if (isDataSuccess(outcome)) throw new Error("expected failure, got success");
   return outcome;
 }
 

@@ -1,7 +1,7 @@
 # Context API 设计
 
 > 本文档给出 `src/context/` 的模块边界与 TypeScript 接口；实现时按签名落地，变更需同步本文件。
-> 状态：draft。data 层失败统一用 `ToolsResult`（`status`/`code`），throw 层用 `SystemError`；不抛裸异常。
+> 状态：draft。data 层失败统一用 `DataResult`（`status`/`code`），throw 层用 `SystemError`；不抛裸异常。
 
 ## 1. 模块与依赖方向
 
@@ -41,7 +41,7 @@ export type ContextId = string; // "§xxxx§"
 
 约定：
 
-- 所有异步 API 返回 `Promise`；data 层失败以 `ToolsResult`（`status: "error"` + `code`）表达，错误码来自 `src/error/base.ts` 的 `DataCode`。
+- 所有异步 API 返回 `Promise`；data 层失败以 `DataResult`（`status: "error"` + `code`）表达，错误码来自 `src/error/base.ts` 的 `DataCode`。
 - 所有公开方法不得修改传入数组/对象（copy-on-write）。
 - 同步方法可以抛 `SystemError`（仅限参数校验）；data 层失败用 `return err(...)`。
 
@@ -334,7 +334,7 @@ export interface CompactDeps {
 export type CompactResult =
   | { status: "committed"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number; postTokens: number }
   | { status: "skipped"; reason: "already_running" | "below_threshold" | "no_candidates" | "turn_limit" | "low_benefit" | "range_too_small" }
-  | { status: "failed"; error: ToolsResult<string> };
+  | { status: "failed"; error: DataResult<string> };
 
 export class CompactFlow {
   constructor(deps: CompactDeps);
@@ -468,7 +468,7 @@ export type ContextEvent =
   | { type: "log_changed"; revision: number }
   | { type: "compact_start"; origin: CompactOrigin }
   | { type: "compact_commit"; checkpointId: string; compactIndex: number; coveredEntries: number; summaryEntries: number; postTokens: number }
-  | { type: "compact_failed"; origin: CompactOrigin; error: ToolsResult<string> }
+  | { type: "compact_failed"; origin: CompactOrigin; error: DataResult<string> }
   | { type: "compact_skipped"; origin: CompactOrigin; reason: string };
 
 export class ContextEmitter {
@@ -745,7 +745,7 @@ export function truncateLargeToolOutputs(
 | DataCode.ContextCheckpointMismatch | storage/load | checkpoint 与 marker/summary/archive 不一致且**无法修复**（修复只追求丢弃坏 checkpoint） | 丢弃 checkpoint 并从日志重建；仅在日志自相矛盾时抛出 |
 | DataCode.CompactContinuationInvalid | compact/flow | continuation 不合法 | 重试压缩 |
 | DataCode.CompactNoReduction | compact/flow | 完全没有可提交的摘要（整批无产出，或摘要短于 `minSummaryChars` / 长于 `maxSummaryChars`） | 跳过并告警；部分批次缺摘要时按前缀折叠而不是报错 |
-| DataCode.CompactUnknown | compact/flow | 摘要阶段抛出非 `ToolsResult` 的异常 | 包成失败结果，本次不提交 |
+| DataCode.CompactUnknown | compact/flow | 摘要阶段抛出非 `DataResult` 的异常 | 包成失败结果，本次不提交 |
 | DataCode.CompactWorkspaceLow | compact/flow | 剩余预算 <40% | 调整范围/重试 |
 | DataCode.CompactArchiveRequired | compact/flow | archive 写失败 | 中止提交（零副作用） |
 | DataCode.ContextSessionInvalid | session | `sessionId` 不匹配 `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`（会穿出 sessions 目录） | 修调用方 |

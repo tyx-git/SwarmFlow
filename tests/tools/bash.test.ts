@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { executeBash, type BashInput } from "../../src/tools/bash.js";
 import { executeAwaitEvent } from "../../src/tools/await_event.js";
-import { DataCode, isToolsSuccess } from "../../src/error/base.js";
+import { DataCode, isDataSuccess } from "../../src/error/base.js";
 import type { ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 
 const roots: string[] = [];
@@ -23,7 +23,7 @@ function writeScript(root: string, name: string, source: string): void {
 }
 
 function resultOf(outcome: ToolOutcome): ToolResult {
-  if (!isToolsSuccess<ToolResult>(outcome)) {
+  if (!isDataSuccess<ToolResult>(outcome)) {
     throw new Error(`expected ok result, got ${String(outcome.code)}`);
   }
   return outcome.message;

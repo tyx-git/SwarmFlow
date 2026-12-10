@@ -18,7 +18,7 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { FILE_CONTENT_MAX_BYTES } from "../env.js";
-import { appError, DataCode, err, ok, type ToolsResult } from "../error/base.js";
+import { appError, DataCode, err, ok, type DataResult } from "../error/base.js";
 import type { ToolContext, ToolOutcome, ToolResult } from "./share/types.js";
 import { resolveToolPath, toDisplayPath } from "./share/scoping.js";
 import {
@@ -64,7 +64,7 @@ function hasBinaryContent(filePath: string): boolean {
 }
 
 // 预检：存在性、是否目录、50 MB 上限与二进制嗅探。required=false 时允许文件不存在。
-function inspectFile(filePath: string, displayPath: string, required: boolean): ToolsResult<string> | null {
+function inspectFile(filePath: string, displayPath: string, required: boolean): DataResult<string> | null {
   let stats: Stats;
   try {
     const found = statOrNull(filePath);

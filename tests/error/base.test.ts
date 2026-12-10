@@ -5,17 +5,17 @@ import {
   DataCode,
   err,
   failure,
-  isToolsFailure,
-  isToolsSuccess,
+  isDataFailure,
+  isDataSuccess,
   ok,
   SystemError,
   SystemCode,
-  ToolsResult,
+  DataResult,
 } from "../../src/error/base.js";
 
-describe("ToolsResult", () => {
+describe("DataResult", () => {
   it("models a success as status/message with no code", () => {
-    const result = ToolsResult.success({ content: "done" });
+    const result = DataResult.success({ content: "done" });
     expect(result.status).toBe("success");
     expect(result.ok).toBe(true);
     expect(result.message).toEqual({ content: "done" });
@@ -25,7 +25,7 @@ describe("ToolsResult", () => {
 
   it("models a failure as status/code/message/cause", () => {
     const cause = new Error("disk");
-    const result = ToolsResult.failure("write failed", DataCode.EditParseError, cause);
+    const result = DataResult.failure("write failed", DataCode.EditParseError, cause);
     expect(result.status).toBe("error");
     expect(result.ok).toBe(false);
     expect(result.message).toBe("write failed");
@@ -35,12 +35,12 @@ describe("ToolsResult", () => {
 
   it("keeps ok/err/appError/failure helpers consistent", () => {
     const success = ok(1);
-    expect(isToolsSuccess<number>(success)).toBe(true);
-    if (!isToolsSuccess<number>(success)) throw new Error("unreachable");
+    expect(isDataSuccess<number>(success)).toBe(true);
+    if (!isDataSuccess<number>(success)) throw new Error("unreachable");
     expect(success.message).toBe(1);
 
     const failureResult = err(failure("nope", DataCode.CompactUnknown));
-    expect(isToolsFailure(failureResult)).toBe(true);
+    expect(isDataFailure(failureResult)).toBe(true);
     expect(failureResult.message).toBe("nope");
     expect(failureResult.code).toBe(DataCode.CompactUnknown);
 

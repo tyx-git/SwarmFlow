@@ -152,7 +152,9 @@ export interface ToolMetrics {
 }
 
 export function computeToolMetrics(input: {
-  cases: readonly { id: string; expect: { stage?: unknown; issuePaths?: unknown; issueCount?: unknown; repairs?: unknown } }[];
+  // 多步用例没有用例级 expect：它的每一步各有一份期望，故意不计入「非法入参 / 参数修复」
+  // 这两类按用例统计的指标，只在 accuracy 里按「全部步骤命中」要求它。
+  cases: readonly { id: string; expect?: { stage?: unknown; issuePaths?: unknown; issueCount?: unknown; repairs?: unknown } }[];
   outcomes: readonly { id: string; result: { status: string; repairs?: unknown[] } }[];
   matchedIds: ReadonlySet<string>;
   skipped: number;
@@ -160,17 +162,17 @@ export function computeToolMetrics(input: {
   const outcomeById = new Map(input.outcomes.map((outcome) => [outcome.id, outcome]));
   const invalidCases = input.cases.filter(
     (testCase) =>
-      testCase.expect.stage !== undefined ||
-      testCase.expect.issuePaths !== undefined ||
-      testCase.expect.issueCount !== undefined,
+      testCase.expect?.stage !== undefined ||
+      testCase.expect?.issuePaths !== undefined ||
+      testCase.expect?.issueCount !== undefined,
   );
-  const repairCases = input.cases.filter((testCase) => testCase.expect.repairs !== undefined);
+  const repairCases = input.cases.filter((testCase) => testCase.expect?.repairs !== undefined);
 
   let falseRepairCount = 0;
   for (const testCase of input.cases) {
     const outcome = outcomeById.get(testCase.id);
     const repaired = (outcome?.result.repairs ?? []).length > 0;
-    if (repaired && testCase.expect.repairs === undefined) falseRepairCount += 1;
+    if (repaired && testCase.expect?.repairs === undefined) falseRepairCount += 1;
   }
 
   return {

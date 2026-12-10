@@ -12,8 +12,8 @@ import type { FileHandle } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
-import { DataCode, isToolsFailure } from "../../error/base.js";
-import type { ToolsResult } from "../../error/base.js";
+import { DataCode, isDataFailure } from "../../error/base.js";
+import type { DataResult } from "../../error/base.js";
 import { contextError } from "../error.js";
 import type { LogEntry } from "../entry/types.js";
 import { ignoreAsyncError, writeAtomicDurable } from "./atomic.js";
@@ -195,7 +195,7 @@ export class JsonlContextStore implements ContextStore {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
       // 行内错误已经带行号，别再包一层「Failed to read」把它埋掉。
-      if (isToolsFailure(error as ToolsResult<unknown>)) throw error;
+      if (isDataFailure(error as DataResult<unknown>)) throw error;
       throw contextError(DataCode.ContextLogCorrupt, `Failed to read ${this.logPath}: ${String(error)}`, error);
     } finally {
       // 显式关闭：Windows 上泄漏的读句柄会让目录无法删除或重命名。

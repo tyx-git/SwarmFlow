@@ -203,7 +203,7 @@ turn 上限在**两个带都保留**：它是「压缩是否真的在起作用�
 | DataCode.ContextBudgetInvalid | 预算 ≤ 0 或窗口缺失 | 修正 settings/model 配置 |
 | DataCode.CompactContinuationInvalid | continuation 长度/内容不合法 | 重试压缩或降低贪心范围 |
 | DataCode.CompactNoReduction | 压缩没有产生摘要，或摘要长度越界 | 跳过本次；记录告警 |
-| DataCode.CompactUnknown | 摘要阶段抛出了非 `ToolsResult` 的异常 | 包成失败结果返回，本次不提交 |
+| DataCode.CompactUnknown | 摘要阶段抛出了非 `DataResult` 的异常 | 包成失败结果返回，本次不提交 |
 | DataCode.CompactWorkspaceLow | 压缩后剩余预算 < 40% | 拆分更大范围或减少摘要篇幅 |
 | DataCode.CompactArchiveRequired | archive 写失败/不可写 | 中止提交，保留原日志 |
 

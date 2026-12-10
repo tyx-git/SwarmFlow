@@ -1,6 +1,6 @@
 // 全项目统一的结果/错误模型。
 //
-// data 层用 ToolsResult 表达，失败作为值返回，调用方可以继续：
+// data 层用 DataResult 表达，失败作为值返回，调用方可以继续：
 // - status："success" | "error"，表示这一步是否成功；
 // - message：载荷。成功时是返回值；失败时一般是错误说明（string），
 //   需要同时交出可见输出时可以是 ToolResult 这类结构（此时由工具自己渲染 Error: 文本）；
@@ -14,7 +14,7 @@
 // - 作为值返回的失败 → DataCode（工具执行失败、参数非法、权限拒绝、上下文/压缩失败）；
 // - throw 层 → SystemCode（只剩配置错误与调度器不变量）。
 
-export type ToolsStatus = "success" | "error";
+export type DataStatus = "success" | "error";
 
 // 数据层业务错误码：以值返回的失败。值即码名，日志与评测按字符串比较。
 export enum DataCode {
@@ -73,20 +73,20 @@ export enum SystemCode {
   ToolDispatchInvariant = "ToolDispatchInvariant",
 }
 
-export class ToolsResult<T = unknown> {
+export class DataResult<T = unknown> {
   private constructor(
-    readonly status: ToolsStatus,
+    readonly status: DataStatus,
     readonly message: T,
     readonly code?: DataCode,
     readonly cause?: unknown,
   ) {}
 
-  static success<T>(message: T): ToolsResult<T> {
-    return new ToolsResult("success", message);
+  static success<T>(message: T): DataResult<T> {
+    return new DataResult("success", message);
   }
 
-  static failure<T>(message: T, code: DataCode, cause?: unknown): ToolsResult<T> {
-    return new ToolsResult("error", message, code, cause);
+  static failure<T>(message: T, code: DataCode, cause?: unknown): DataResult<T> {
+    return new DataResult("error", message, code, cause);
   }
 
   get ok(): boolean {
@@ -95,34 +95,34 @@ export class ToolsResult<T = unknown> {
 }
 
 // 成功结果：message 即返回值。
-export function ok<T>(message: T): ToolsResult<T> {
-  return ToolsResult.success(message);
+export function ok<T>(message: T): DataResult<T> {
+  return DataResult.success(message);
 }
 
 // 失败结果：payload 是错误说明（string），或者工具用来承载输出的结构（如 ToolResult）。
-export function failure<T>(payload: T, code: DataCode, cause?: unknown): ToolsResult<T> {
-  return ToolsResult.failure(payload, code, cause);
+export function failure<T>(payload: T, code: DataCode, cause?: unknown): DataResult<T> {
+  return DataResult.failure(payload, code, cause);
 }
 
-// 兼容旧写法：appError(code, message, cause) 直接构造 string 载荷的失败结果。
-export function appError(code: DataCode, message: string, cause?: unknown): ToolsResult<string> {
+// 失败说明就是一句话时用它：构造 string 载荷的失败结果。
+export function appError(code: DataCode, message: string, cause?: unknown): DataResult<string> {
   return failure(message, code, cause);
 }
 
-// 兼容旧写法：err(failure) 原样返回失败结果。
-export function err<T>(result: ToolsResult<T>): ToolsResult<T> {
+// 把已经构造好的失败结果原样交回，便于在分支里直接 return。
+export function err<T>(result: DataResult<T>): DataResult<T> {
   return result;
 }
 
-export function isToolsSuccess<T>(
-  result: ToolsResult<T> | ToolsResult<string>,
-): result is ToolsResult<T> {
+export function isDataSuccess<T>(
+  result: DataResult<T> | DataResult<string>,
+): result is DataResult<T> {
   return result.status === "success";
 }
 
 // 失败判定是纯布尔量：载荷可能是 string，也可能是工具自己渲染好的结构，
 // 需要区分的调用方按 typeof result.message === "string" 自行收窄。
-export function isToolsFailure(result: ToolsResult<unknown>): boolean {
+export function isDataFailure(result: DataResult<unknown>): boolean {
   return result.status === "error";
 }
 

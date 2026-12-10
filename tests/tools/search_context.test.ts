@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SearchDocument, SearchProvider } from "../../src/context/search.js";
-import { DataCode, isToolsSuccess, type ToolsResult } from "../../src/error/base.js";
+import { DataCode, isDataSuccess, type DataResult } from "../../src/error/base.js";
 import type { ToolContext, ToolOutcome, ToolResult } from "../../src/tools/share/types.js";
 import { executeSearchContext } from "../../src/tools/search_context.js";
 
@@ -19,15 +19,15 @@ function makeDocument(
 }
 
 function resultOf(outcome: ToolOutcome): ToolResult {
-  if (!isToolsSuccess<ToolResult>(outcome)) {
+  if (!isDataSuccess<ToolResult>(outcome)) {
     throw new Error("expected a success outcome");
   }
   return outcome.message;
 }
 
-function expectError(outcome: ToolOutcome): ToolsResult<string> {
+function expectError(outcome: ToolOutcome): DataResult<string> {
   expect(outcome.ok).toBe(false);
-  if (isToolsSuccess(outcome)) throw new Error("expected an error outcome");
+  if (isDataSuccess(outcome)) throw new Error("expected an error outcome");
   return outcome;
 }
 

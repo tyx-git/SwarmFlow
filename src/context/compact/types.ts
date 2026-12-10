@@ -1,5 +1,5 @@
 // 压缩流程的公共类型：范围、摘要阶段输入输出、提交结果与依赖。
-import type { ToolsResult } from "../../error/base.js";
+import type { DataResult } from "../../error/base.js";
 import type { TokenEstimator } from "../token.js";
 import type { ContextEmitter } from "../events.js";
 import type { ContextLog } from "../log.js";
@@ -77,7 +77,7 @@ export interface CompactSkipped {
 
 export interface CompactFailed {
   status: "failed";
-  error: ToolsResult<string>;
+  error: DataResult<string>;
 }
 
 export type CompactResult = CompactCommitted | CompactSkipped | CompactFailed;

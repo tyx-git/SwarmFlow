@@ -6,6 +6,7 @@ import { readJsonFile, readJsonLines } from "./harness/dataset.js";
 import { computeToolMetrics } from "./harness/metrics.js";
 import { checkEqual, checkMin, writeSuiteReport } from "./harness/report.js";
 import {
+  caseSteps,
   expectedOutcomeFields,
   expectableOutcome,
   matchesExpectation,
@@ -44,14 +45,21 @@ describe("工具调用数据集", () => {
 
   for (const testCase of runnable) {
     it(`${testCase.id}`, async () => {
-      const [outcome] = await runDispatchCases([testCase], { workspaceRoot });
-      outcomes.push(outcome);
-      if (matchesExpectation(outcome, testCase.expect)) matchedIds.add(testCase.id);
+      const steps = caseSteps(testCase);
+      const stepOutcomes = await runDispatchCases([testCase], { workspaceRoot });
+      outcomes.push(...stepOutcomes);
 
-      expect(expectableOutcome(outcome, testCase.expect), testCase.id).toEqual(
-        expectedOutcomeFields(testCase.expect),
-      );
-      expect(matchesExpectation(outcome, testCase.expect), testCase.id).toBe(true);
+      // 多步用例每一步都算一个可观测结果：全部命中才算这个用例匹配，
+      // 任何一步偏离都会把 id 挡在 matchedIds 外，进而拉低 accuracy。
+      for (const [stepIndex, step] of steps.entries()) {
+        const outcome = stepOutcomes[stepIndex];
+        const label = steps.length === 1 ? testCase.id : `${testCase.id}#${stepIndex}`;
+        expect(expectableOutcome(outcome, step.expect), label).toEqual(
+          expectedOutcomeFields(step.expect),
+        );
+        expect(matchesExpectation(outcome, step.expect), label).toBe(true);
+      }
+      matchedIds.add(testCase.id);
     });
   }
 });

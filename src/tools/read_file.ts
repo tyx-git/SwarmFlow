@@ -22,7 +22,7 @@ import {
   READ_MAX_LINES,
   READ_MAX_LINE_CHARS,
 } from "../env.js";
-import { appError, DataCode, err, ok, type ToolsResult } from "../error/base.js";
+import { appError, DataCode, err, ok, type DataResult } from "../error/base.js";
 import type { ToolContext, ToolOutcome, ToolResult } from "./share/types.js";
 import { addLineNumbers } from "./share/linenum.js";
 import { truncateLine } from "./share/outlimit.js";
@@ -200,7 +200,7 @@ function isErrnoException(cause: unknown, code: string): boolean {
   );
 }
 
-function ioError(filePath: string, cause: unknown): ToolsResult<string> {
+function ioError(filePath: string, cause: unknown): DataResult<string> {
   return appError(DataCode.ReadFileIoError, `Failed to read ${filePath}: ${describeCause(cause)}.`, cause);
 }
 

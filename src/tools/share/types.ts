@@ -1,8 +1,8 @@
 // 工具的公共契约：统一的成功结果、上下文与执行返回值。
-// data 层失败作为值返回（ToolsResult），不可恢复错误直接 throw SystemError。
+// data 层失败作为值返回（DataResult），不可恢复错误直接 throw SystemError。
 // 模型可见的 "Error: ..." 文本由 tooldispatch 统一渲染。
 
-import type { ToolsResult } from "../../error/base.js";
+import type { DataResult } from "../../error/base.js";
 import type { SearchProvider } from "../../context/search.js";
 import type { PermissionMode } from "../../env.js";
 
@@ -19,7 +19,7 @@ export interface ToolResult {
 
 // 工具执行结果：成功时 message 为 ToolResult；失败时 message 为错误说明（string），
 // code/cause 描述失败原因。
-export type ToolOutcome = ToolsResult<ToolResult> | ToolsResult<string>;
+export type ToolOutcome = DataResult<ToolResult> | DataResult<string>;
 
 export interface ToolContext {
   // 工作区根：工具相对路径一律以它为基准解析。

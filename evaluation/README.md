@@ -22,7 +22,7 @@
 ```text
 evaluation/
   budgets.json                     指标门禁阈值（唯一的事实来源）
-  tools/dispatch-cases.jsonl       工具调用用例（65 条）
+  tools/dispatch-cases.jsonl       工具调用用例（68 条）
   context/compact-cases.jsonl      压缩用例（18 条）
   context/projection-cases.json    投影用例（13 条）
   context/search-cases.json        检索排序/摘要用例（14 + 9 条）
@@ -94,7 +94,23 @@ pnpm test                     # 全量（含原有单测）
   "tool": "read_file",
   "arguments": { "path": "a.txt", "start_line": 0 },
   "permissionMode": "read_only",
-  "expect": { "status": "error", "reason": "ToolInvalidArguments", "issuePaths": ["start_line"], "issueExpected": [">= 1"] }
+  "expect": { "status": "error", "code": "ToolInvalidArguments", "issuePaths": ["start_line"], "issueExpected": [">= 1"] }
+}
+```
+
+需要跨调用状态的用例改用 `steps`（同一工作区顺序执行，每一步各带一份 `expect`；全部命中才算该用例匹配）：
+
+```json
+{
+  "id": "bash-shell-busy",
+  "requirement": "同一时刻只允许一个后台命令",
+  "permissionMode": "reversible",
+  "requires": "shell",
+  "steps": [
+    { "tool": "bash", "arguments": { "command": "node slow.cjs", "background": true }, "expect": { "status": "success" } },
+    { "tool": "bash", "arguments": { "command": "echo second", "background": true }, "expect": { "status": "error", "code": "BashShellBusy" } },
+    { "tool": "await_event", "arguments": {}, "expect": { "status": "success" } }
+  ]
 }
 ```
 

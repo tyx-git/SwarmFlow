@@ -1,6 +1,6 @@
 // 压缩流程：候选范围 → 摘要阶段 → 校验 → archive → 追加条目 → checkpoint 提交。
 // 提交前失败不产生可见修改；checkpoint 写出后视为已提交（见 compaction.md §5/§6）。
-import { DataCode, isToolsFailure, type ToolsResult } from "../../error/base.js";
+import { DataCode, isDataFailure, type DataResult } from "../../error/base.js";
 import { contextError } from "../error.js";
 import { createCompactContext, createCompactMarker, createSummary } from "../entry/factories.js";
 import type { LogEntry } from "../entry/types.js";
@@ -20,9 +20,9 @@ const RANGE_MAX_ENTRIES = 40;
 const NO_REPLY = "<NO_REPLY>";
 const CONTROL_MARKERS = ["[[", "]]", "<|", "§"];
 
-function toToolsFailure(error: unknown): ToolsResult<string> {
-  if (isToolsFailure(error as ToolsResult<string>)) {
-    return error as ToolsResult<string>;
+function toToolsFailure(error: unknown): DataResult<string> {
+  if (isDataFailure(error as DataResult<string>)) {
+    return error as DataResult<string>;
   }
   return contextError(DataCode.CompactUnknown, error instanceof Error ? error.message : String(error), error);
 }
@@ -424,7 +424,7 @@ export class CompactFlow {
     return { status: "skipped", reason: reason as never };
   }
 
-  private fail(origin: CompactOrigin, error: ToolsResult<string>): CompactResult {
+  private fail(origin: CompactOrigin, error: DataResult<string>): CompactResult {
     this.deps.events?.emit({ type: "compact_failed", origin, error });
     return { status: "failed", error };
   }

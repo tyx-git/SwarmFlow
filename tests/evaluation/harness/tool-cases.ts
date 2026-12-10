@@ -39,30 +39,58 @@ export interface DispatchExpectation {
   contentOrder?: [string, string][];
 }
 
+/** 一次工具调用及其可观测期望。多步用例的每一步都有自己的一份。 */
+export interface DispatchStep {
+  tool: string;
+  arguments: unknown;
+  payload?: string;
+  expect: DispatchExpectation;
+}
+
 export interface DispatchCase {
   id: string;
   requirement?: string;
   notes?: string;
-  tool: string;
-  arguments: unknown;
-  permissionMode: PermissionMode;
+  // 单步用例直接写 tool/arguments/payload/expect；需要跨调用状态的用例改用 steps
+  //（后台命令与「占用时再启动」这类契约靠一次调用表达不出来）。
+  tool?: string;
+  arguments?: unknown;
   payload?: string;
+  steps?: DispatchStep[];
+  permissionMode: PermissionMode;
   supportsMultimodal?: boolean;
   provider?: false;
   providerError?: boolean;
   requires?: "shell";
   documents?: SearchDocument[];
-  expect: DispatchExpectation;
+  expect?: DispatchExpectation;
 }
 
 export interface DispatchOutcome {
   id: string;
+  stepIndex: number;
   toolCallId: string;
   result: ToolDispatchResult;
   report: InvalidToolCallReport | null;
   contextCalls: number;
   content: string;
   files: Record<string, string | null>;
+}
+
+/** 把两种写法归一化成步骤列表；缺字段是数据集笔误，直接报出来。 */
+export function caseSteps(testCase: DispatchCase): DispatchStep[] {
+  if (testCase.steps !== undefined) return testCase.steps;
+  if (testCase.tool === undefined || testCase.expect === undefined) {
+    throw new Error(`case '${testCase.id}' must declare either tool+expect or steps`);
+  }
+  return [
+    {
+      tool: testCase.tool,
+      arguments: testCase.arguments,
+      ...(testCase.payload === undefined ? {} : { payload: testCase.payload }),
+      expect: testCase.expect,
+    },
+  ];
 }
 
 interface ProbeArrayInput {
@@ -153,22 +181,30 @@ export async function runDispatchCases(
         report = reported;
       },
     });
-    const call: ToolCallRequest = {
-      tool: testCase.tool,
-      toolCallId: `eval-${testCase.id}`,
-      arguments: testCase.arguments,
-      ...(testCase.payload === undefined ? {} : { payload: testCase.payload }),
-    };
-    const result = await dispatcher.dispatch(call);
-    outcomes.push({
-      id: testCase.id,
-      toolCallId: call.toolCallId,
-      result,
-      report,
-      contextCalls,
-      content: renderContent(result),
-      files: collectFiles(caseRoot, testCase.expect.files ?? {}),
-    });
+
+    // 多步用例在同一个工作区里顺序执行：后台命令的启动、占位冲突与结果回收
+    // 只能靠前一步留下的状态证明，每一步单独建工作区就断掉了因果。
+    for (const [stepIndex, step] of caseSteps(testCase).entries()) {
+      contextCalls = 0;
+      report = null;
+      const call: ToolCallRequest = {
+        tool: step.tool,
+        toolCallId: `eval-${testCase.id}-${stepIndex}`,
+        arguments: step.arguments,
+        ...(step.payload === undefined ? {} : { payload: step.payload }),
+      };
+      const result = await dispatcher.dispatch(call);
+      outcomes.push({
+        id: testCase.id,
+        stepIndex,
+        toolCallId: call.toolCallId,
+        result,
+        report,
+        contextCalls,
+        content: renderContent(result),
+        files: collectFiles(caseRoot, step.expect.files ?? {}),
+      });
+    }
   }
   return outcomes;
 }
