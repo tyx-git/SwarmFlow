@@ -13,10 +13,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  LineWindowError,
   readLineWindowFromFile,
   readLineWindowFromText,
 } from "../../src/lib/line-window.js";
+import { ErrorCode } from "../../src/lib/errors.js";
 
 function numberedLines(from: number, to: number): string[] {
   return Array.from({ length: to - from + 1 }, (_, index) => `line-${from + index}`);
@@ -26,7 +26,7 @@ async function expectWindowError(promise: Promise<unknown>, message: string): Pr
   try {
     await promise;
   } catch (error) {
-    expect(error).toBeInstanceOf(LineWindowError);
+    expect(error).toMatchObject({ code: ErrorCode.LineWindow });
     expect((error as Error).message).toBe(message);
     return;
   }

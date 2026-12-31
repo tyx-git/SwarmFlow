@@ -11,11 +11,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
-import type { ToolResult } from "../../src/providers/response.js";
 
-function text(result: string | ToolResult): string {
-  return typeof result === "string" ? result : result.content;
-}
+import { toolSuccess } from "../helpers/tool-result.js";
 
 function lines(from: number, to: number): string[] {
   return Array.from({ length: to - from + 1 }, (_, index) => `line-${String(from + index).padStart(2, "0")}`);
@@ -49,7 +46,7 @@ describe("read_file tail_lines", () => {
   });
 
   const run = async (args: Record<string, unknown>): Promise<string> =>
-    text(await executeTool("read_file", { path: file, ...args }, { projectRoot: root } as never));
+    toolSuccess(await executeTool("read_file", { path: file, ...args }, { projectRoot: root } as never));
 
   it("returns the exact last N lines and keeps the total in the header", async () => {
     const out = await run({ tail_lines: 3 });

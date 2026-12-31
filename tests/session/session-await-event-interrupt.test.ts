@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 
 import { makeScriptedSession, waitFor, type SessionHarness } from "../helpers/session-harness.js";
+import { toolSuccess } from "../helpers/tool-result.js";
 
 /**
  * 伪造「有可等对象」并清空 inbox：本用例只关心三条退出判据的先后，
@@ -67,7 +68,7 @@ describe("await_event 退出判据顺序", () => {
       pushPeerMessage(h);
 
       const result = await running;
-      expect(String(result.content)).toContain("new message arrived");
+      expect(toolSuccess(result)).toContain("new message arrived");
       expect(internals._agentState).toBe("working");
 
       internals._restoreCurrentTurnSignal(turnState);

@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { makeScriptedSession, type SessionHarness } from "../helpers/session-harness.js";
+import { ToolErrorCode, ToolResult } from "../../src/providers/response.js";
+import { asToolResult, toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 let harness: SessionHarness | undefined;
 
@@ -16,29 +18,16 @@ afterEach(() => {
 async function execResult(
   name: string,
   args: Record<string, unknown>,
-): Promise<{ content: string; isError: boolean; metadata: Record<string, unknown> }> {
+): Promise<ToolResult> {
   const executors = harness!.internals._toolExecutors as Record<
     string,
-    (a: Record<string, unknown>) => Promise<{
-      content?: unknown;
-      isError?: boolean;
-      metadata?: Record<string, unknown>;
-    }> | {
-      content?: unknown;
-      isError?: boolean;
-      metadata?: Record<string, unknown>;
-    }
+    (a: Record<string, unknown>) => Promise<unknown> | unknown
   >;
-  const result = await executors[name](args);
-  return {
-    content: String(result.content ?? ""),
-    isError: result.isError === true,
-    metadata: result.metadata ?? {},
-  };
+  return asToolResult(await executors[name](args));
 }
 
 async function exec(name: string, args: Record<string, unknown>): Promise<string> {
-  return (await execResult(name, args)).content;
+  return toolSuccess(await execResult(name, args));
 }
 
 describe("session task wiring", () => {
@@ -82,8 +71,7 @@ describe("session task wiring", () => {
     expect(got).toContain("Description: Make the task tools callable.");
 
     const updated = await execResult("task_update", { task_id: "1", status: "in_progress" });
-    expect(updated.content).toContain("Updated task #1 status -> in_progress");
-    expect(updated.isError).toBe(false);
+    expect(toolSuccess(updated)).toContain("Updated task #1 status -> in_progress");
     expect(harness.session.getTaskState()[0].status).toBe("in_progress");
 
     // 依赖边双向维护 + 告警透出
@@ -100,19 +88,22 @@ describe("session task wiring", () => {
   it("reports argument errors without touching the store", async () => {
     harness = makeScriptedSession();
     const badCreate = await execResult("task_create", { subject: "no description" });
-    expect(badCreate.content).toContain("Error:");
-    expect(badCreate.isError).toBe(true);
+    expect(toolFailure(badCreate, ToolErrorCode.ToolArgInvalid)).toContain(
+      "Invalid arguments for task_create: 'description'",
+    );
 
-    expect(await exec("task_get", { task_id: "9" })).toContain("Task #9 not found");
+    const missing = await execResult("task_get", { task_id: "9" });
+    expect(toolFailure(missing, ToolErrorCode.ToolArgInvalid)).toContain("Task #9 not found");
 
     const badStatus = await execResult("task_update", { task_id: "1", status: "bogus" });
-    expect(badStatus.content).toContain("Error: 'status' must be one of");
-    expect(badStatus.isError).toBe(true);
+    expect(toolFailure(badStatus, ToolErrorCode.ToolArgInvalid)).toContain(
+      "'status' must be one of pending, in_progress, completed, deleted.",
+    );
     expect(harness.session.getTaskState()).toEqual([]);
 
     await exec("task_create", { subject: "A", description: "d" });
-    const noHint = await exec("task_resume", { task_id: "1" });
-    expect(noHint).toContain("has no interrupted run to resume");
+    const noHint = await execResult("task_resume", { task_id: "1" });
+    expect(toolFailure(noHint, ToolErrorCode.CommandDenied)).toContain("has no interrupted run to resume");
   });
 
   it("accepts in_process spellings and stores canonical in_progress", async () => {
@@ -120,8 +111,7 @@ describe("session task wiring", () => {
     await exec("task_create", { subject: "Alias work", description: "d" });
 
     const alias = await execResult("task_update", { task_id: "1", status: "in_process" });
-    expect(alias.content).toContain("Updated task #1 status -> in_progress");
-    expect(alias.isError).toBe(false);
+    expect(toolSuccess(alias)).toContain("Updated task #1 status -> in_progress");
     expect(alias.metadata["taskStatus"]).toBe("in_progress");
     expect(harness.session.getTaskState()[0].status).toBe("in_progress");
 
@@ -132,8 +122,7 @@ describe("session task wiring", () => {
     expect(onDisk.tasks[0]?.status).toBe("in_progress");
 
     const noop = await execResult("task_update", { task_id: "1", status: "In Progress" });
-    expect(noop.content).toContain("Task #1 already in_progress.");
-    expect(noop.isError).toBe(false);
+    expect(toolSuccess(noop)).toContain("Task #1 already in_progress.");
     expect(noop.metadata).toMatchObject({ taskStatus: "in_progress", taskChanged: false });
   });
 
@@ -149,7 +138,7 @@ describe("session task wiring", () => {
     });
     try {
       const again = await execResult("task_update", { task_id: "1", status: "in_progress" });
-      expect(again.content).toContain("Task #1 already in_progress.");
+      expect(toolSuccess(again)).toContain("Task #1 already in_progress.");
       expect(again.metadata["taskChanged"]).toBe(false);
       expect(notifications).toBe(0);
       expect(harness.session.getTaskState()[0]!.updatedAt).toBe(before);

@@ -13,13 +13,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   applyHunks,
   createNodePatchIo,
-  type ApplyPatchFailure,
 } from "../../src/tools/exec/edit/apply-patch/apply.js";
 import {
-  ParseError,
   formatParseError,
+  isPatchParseError,
   parsePatch,
 } from "../../src/tools/exec/edit/apply-patch/parser.js";
+import { errorMessage } from "../../src/lib/errors.js";
 
 const scenariosRoot = join(process.cwd(), "tests", "fixtures", "apply-patch");
 
@@ -83,7 +83,7 @@ async function runScenario(name: string): Promise<string> {
   try {
     hunks = parsePatch(patch);
   } catch (error) {
-    if (error instanceof ParseError) throw new Error(formatParseError(error));
+    if (isPatchParseError(error)) throw new Error(formatParseError(error));
     throw error;
   }
   const { summary } = await applyHunks(hunks, {
@@ -103,10 +103,9 @@ describe("codex apply-patch fixtures", () => {
         const hunks = parsePatch(patch);
         await applyHunks(hunks, { cwd: root, io: createNodePatchIo() });
       } catch (error) {
-        const parseError = error instanceof ParseError
+        failure = isPatchParseError(error)
           ? formatParseError(error)
-          : (error as ApplyPatchFailure).message;
-        failure = parseError!;
+          : errorMessage(error);
       }
 
       const expected = snapshot(join(scenariosRoot, name, "expected"));

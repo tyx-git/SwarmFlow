@@ -7,8 +7,8 @@ import {
   loadSubagentSettings,
   saveSubagentSettings,
   subagentSettingsPath,
-  SubagentSettingsLoadError,
 } from "../../src/session/subagent-settings.js";
+import { ErrorCode } from "../../src/lib/errors.js";
 import { SubAgentFactory } from "../../src/session/subagent-factory.js";
 
 const MODEL = {
@@ -107,7 +107,9 @@ describe("sub-agent role model settings", () => {
       const path = subagentSettingsPath(root, join(root, "session-123"));
       mkdirSync(join(root, ".swarmflow", "session-123", "agents"), { recursive: true });
       writeFileSync(path, "{\"version\":1,\"roles\":", "utf8");
-      expect(() => loadSubagentSettings(path)).toThrow(SubagentSettingsLoadError);
+      expect(() => loadSubagentSettings(path)).toThrow(
+        expect.objectContaining({ code: ErrorCode.SubagentSettings, details: { path } }),
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

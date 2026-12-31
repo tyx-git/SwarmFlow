@@ -82,7 +82,7 @@ describe("auto compact quota and post-compact recheck", () => {
       h.internals._estimateStaticContextTokens = () => 5_000;
       await expect(h.session.runManualCompact()).rejects.toMatchObject({
         code: "E_COMPACT_WORKSPACE_LOW",
-        committed: false,
+        details: { committed: false },
       });
 
       expect(h.session.log.some((entry) => entry.type === "compact_marker" && !entry.discarded)).toBe(false);
@@ -99,7 +99,7 @@ describe("auto compact quota and post-compact recheck", () => {
       h.internals._contextManager.thresholds.compact_mid_turn = 0.0001;
       await expect(h.session.runManualCompact()).rejects.toMatchObject({
         code: "E_COMPACT_NO_REDUCTION",
-        committed: true,
+        details: { committed: true },
       });
 
       const markers = h.session.log.filter((entry) => entry.type === "compact_marker" && !entry.discarded);
@@ -116,7 +116,7 @@ describe("auto compact quota and post-compact recheck", () => {
     try {
       h.internals._store.sessionDir = undefined;
       await expect(h.session._doAutoCompact("before_turn", undefined, undefined, false, "manual"))
-        .rejects.toMatchObject({ code: "E_COMPACT_ARCHIVE_REQUIRED", committed: false });
+        .rejects.toMatchObject({ code: "E_COMPACT_ARCHIVE_REQUIRED", details: { committed: false } });
       expect(h.session.log.some((entry) => entry.type === "compact_marker" && !entry.discarded)).toBe(false);
     } finally {
       h.dispose();
@@ -136,7 +136,7 @@ describe("auto compact quota and post-compact recheck", () => {
       };
 
       await expect(h.session._doAutoCompact("before_turn", undefined, undefined, false, "manual"))
-        .rejects.toMatchObject({ code: "E_COMPACT_NO_REDUCTION", committed: true });
+        .rejects.toMatchObject({ code: "E_COMPACT_NO_REDUCTION", details: { committed: true } });
     } finally {
       h.dispose();
     }

@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { ToolErrorCode } from "../../src/providers/response.js";
 import {
   ScriptedProvider,
   makeScriptedAgentObject,
@@ -14,6 +15,7 @@ import {
   waitFor,
   type SessionHarness,
 } from "../helpers/session-harness.js";
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 interface ChildSetup {
   h: SessionHarness;
@@ -57,7 +59,7 @@ describe("send to child sessions", () => {
 
       const result = await h.internals._execSend({ to: "w1", content: "hello child" });
 
-      expect(String(result.content)).toContain("Message sent");
+      expect(toolSuccess(result)).toContain("Message sent");
       // The standard delivery path populates the bookkeeping fields the
       // drain invariant requires, and the child's own turn consumes the
       // message without crashing.
@@ -76,7 +78,7 @@ describe("send to child sessions", () => {
       handle.lifecycle = "idle";
 
       const result = await h.internals._execSend({ to: "w1", content: "hello idle child" });
-      expect(String(result.content)).toContain("sent");
+      expect(toolSuccess(result)).toContain("sent");
 
       if (handle.settlePromise) await handle.settlePromise;
 
@@ -100,7 +102,7 @@ describe("send to child sessions", () => {
       handle.lifecycle = "archived";
 
       const result = await h.internals._execSend({ to: "w1", content: "hello archived child" });
-      expect(String(result.content)).toContain("revived");
+      expect(toolSuccess(result)).toContain("revived");
 
       if (handle.settlePromise) await handle.settlePromise;
 
@@ -123,9 +125,9 @@ describe("send to child sessions", () => {
 
       const result = await h.internals._execSend({ to: "w1", content: "hello compacting child" });
 
-      expect(result.isError).toBe(true);
-      expect(String(result.content)).toContain("Message not delivered to 'w1'");
-      expect(String(result.content)).toContain("compacting its context");
+      const message = toolFailure(result, ToolErrorCode.CommandDenied);
+      expect(message).toContain("Message not delivered to 'w1'");
+      expect(message).toContain("compacting its context");
       expect(childProvider.sawUserText("hello compacting child")).toBe(false);
     } finally {
       h.dispose();
@@ -142,8 +144,8 @@ describe("send to child sessions", () => {
 
       const result = await h.internals._execSend({ to: "w1", content: "hello idle compacting child" });
 
-      expect(result.isError).toBe(true);
-      expect(String(result.content)).toContain("Message not delivered to 'w1'");
+      const message = toolFailure(result, ToolErrorCode.CommandDenied);
+      expect(message).toContain("Message not delivered to 'w1'");
       expect(handle.lifecycle).toBe("idle");
       expect(handle.lastOutcome).toBe("completed");
       expect(childProvider.sawUserText("hello idle compacting child")).toBe(false);

@@ -16,9 +16,9 @@ import {
   withFileWriteLock,
 } from "../../src/tools/exec/fs/file-write.js";
 import {
-  FileVersionConflictError,
   getFileVersionSnapshot,
 } from "../../src/tools/exec/fs/file-version.js";
+import { ErrorCode } from "../../src/lib/errors.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -57,7 +57,10 @@ describe("file write infrastructure", () => {
 
       await expect(
         atomicWriteTextFile(file, "agent overwrite\n", undefined, stale),
-      ).rejects.toBeInstanceOf(FileVersionConflictError);
+      ).rejects.toMatchObject({
+        code: ErrorCode.FileVersionConflict,
+        details: { path: file },
+      });
 
       expect(readFileSync(file, "utf-8")).toBe("v2 with a different size\n");
       expect(readdirSync(root).some((name) => name.startsWith(".note.txt.tmp-"))).toBe(false);

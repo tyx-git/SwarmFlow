@@ -8,10 +8,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { ToolResult } from "../../src/providers/response.js";
+import { ToolErrorCode, ToolResult } from "../../src/providers/response.js";
+import { toolFailure } from "../helpers/tool-result.js";
 import { Session } from "../../src/session/session.js";
 import {
-  ToolArgValidationError,
+  isToolArgValidationError,
   argOptionalInteger,
   argOptionalPath,
   argOptionalString,
@@ -27,29 +28,32 @@ import {
   requiredStringArg,
   requiredStringList,
   toolArgError,
+  type ToolArgInvalidDetails,
 } from "../../src/tools/runtime/arg-validation.js";
+import { ErrorCode, type SystemError } from "../../src/lib/errors.js";
 
-function thrown(fn: () => unknown): ToolArgValidationError {
+function thrown(fn: () => unknown): SystemError & { details: ToolArgInvalidDetails } {
   try {
     fn();
   } catch (error) {
-    if (error instanceof ToolArgValidationError) return error;
+    if (isToolArgValidationError(error)) return error;
     throw error;
   }
-  throw new Error("expected ToolArgValidationError");
+  throw new Error("expected tool argument validation error");
 }
 
-function resultContent(value: unknown): string {
-  expect(value).toBeInstanceOf(ToolResult);
-  return (value as ToolResult).content;
+/** 参数适配器失败时的模型可见文案（断言 error + ToolArgInvalid）。 */
+function argErrorMessage(value: unknown): string {
+  return toolFailure(value, ToolErrorCode.ToolArgInvalid);
 }
 
 describe("ToolArgValidationError", () => {
-  it("carries name, tool, field and message", () => {
+  it("carries code, tool, field and message", () => {
     const error = thrown(() => requiredStringArg("read_file", { path: 1 }, "path"));
-    expect(error.name).toBe("ToolArgValidationError");
-    expect(error.toolName).toBe("read_file");
-    expect(error.field).toBe("path");
+    expect(error.name).toBe("SystemError");
+    expect(error.code).toBe(ErrorCode.ToolArgInvalid);
+    expect(error.details.toolName).toBe("read_file");
+    expect(error.details.field).toBe("path");
     expect(error.message).toBe("'path' must be a string.");
   });
 });
@@ -67,7 +71,7 @@ describe("expectArgsObject", () => {
     ["string", "x"],
   ])("rejects %s with the root field", (_label, value) => {
     const error = thrown(() => expectArgsObject("t", value as never));
-    expect(error.field).toBe("(root)");
+    expect(error.details.field).toBe("(root)");
     expect(error.message).toBe("arguments must be an object.");
   });
 });
@@ -251,18 +255,21 @@ describe("requiredStringList", () => {
 });
 
 describe("ToolResult-returning adapters", () => {
-  it("toolArgError builds the canonical message and sets the error flag", () => {
+  it("toolArgError builds the canonical message and sets the error code", () => {
     const result = toolArgError("read_file", "'path' must be a string.");
     expect(result).toBeInstanceOf(ToolResult);
-    expect(result.content).toBe("Error: invalid arguments for read_file: 'path' must be a string.");
-    expect(result.isError).toBe(true);
+    expect(result.message).toBe("Invalid arguments for read_file: 'path' must be a string.");
+    expect(result.status).toBe("error");
+    expect(result.code).toBe(ToolErrorCode.ToolArgInvalid);
   });
 
-  it("decodes the legacy ERROR: prefix once in the ToolResult constructor", () => {
-    expect(new ToolResult({ content: "ERROR: legacy failure" }).isError).toBe(true);
-    expect(new ToolResult({ content: "Error: lower-case failure" }).isError).toBe(false);
-    expect(new ToolResult({ content: "ERROR: explicit success", isError: false }).isError).toBe(false);
-    expect(ToolResult.error("Error: explicit failure").isError).toBe(true);
+  it("does not infer status from message text", () => {
+    expect(ToolResult.from("ERROR: legacy failure").status).toBe("success");
+    expect(ToolResult.from("Error: lower-case failure").status).toBe("success");
+    expect(ToolResult.error(ToolErrorCode.Unknown, "Error: explicit failure").status).toBe("error");
+    expect(ToolResult.error(ToolErrorCode.Unknown, "plain failure").code).toBe(
+      ToolErrorCode.Unknown,
+    );
   });
 
   it("argOptionalString mirrors optionalStringArg, including null semantics", () => {
@@ -270,19 +277,19 @@ describe("ToolResult-returning adapters", () => {
     expect(argOptionalString("t", { k: null }, "k")).toBeUndefined();
     expect(argOptionalString("t", { k: "" }, "k")).toBe("");
     expect(argOptionalString("t", { k: "v" }, "k")).toBe("v");
-    expect(resultContent(argOptionalString("t", { k: 1 }, "k"))).toBe(
-      "Error: invalid arguments for t: 'k' must be a string.",
+    expect(argErrorMessage(argOptionalString("t", { k: 1 }, "k"))).toBe(
+      "Invalid arguments for t: 'k' must be a string.",
     );
   });
 
   it("argRequiredString mirrors requiredStringArg", () => {
     expect(argRequiredString("t", { k: " v " }, "k")).toBe(" v ");
     expect(argRequiredString("t", { k: "" }, "k")).toBe("");
-    expect(resultContent(argRequiredString("t", {}, "k"))).toBe(
-      "Error: invalid arguments for t: 'k' must be a string.",
+    expect(argErrorMessage(argRequiredString("t", {}, "k"))).toBe(
+      "Invalid arguments for t: 'k' must be a string.",
     );
-    expect(resultContent(argRequiredString("t", { k: "  " }, "k", { nonEmpty: true }))).toBe(
-      "Error: invalid arguments for t: 'k' must be a non-empty string.",
+    expect(argErrorMessage(argRequiredString("t", { k: "  " }, "k", { nonEmpty: true }))).toBe(
+      "Invalid arguments for t: 'k' must be a non-empty string.",
     );
   });
 
@@ -300,17 +307,17 @@ describe("ToolResult-returning adapters", () => {
   });
 
   it("argRequiredStringArray rejects unrepairable values with legacy messages", () => {
-    expect(resultContent(argRequiredStringArray("t", { ids: 5 }, "ids"))).toBe(
-      "Error: invalid arguments for t: 'ids' must be an array of strings.",
+    expect(argErrorMessage(argRequiredStringArray("t", { ids: 5 }, "ids"))).toBe(
+      "Invalid arguments for t: 'ids' must be an array of strings.",
     );
-    expect(resultContent(argRequiredStringArray("t", { ids: { a: 1 } }, "ids"))).toBe(
-      "Error: invalid arguments for t: 'ids' must be an array of strings.",
+    expect(argErrorMessage(argRequiredStringArray("t", { ids: { a: 1 } }, "ids"))).toBe(
+      "Invalid arguments for t: 'ids' must be an array of strings.",
     );
   });
 
   it("argRequiredStringArray reports the offending element index", () => {
-    expect(resultContent(argRequiredStringArray("t", { ids: ["a", 2] }, "ids"))).toBe(
-      "Error: invalid arguments for t: 'ids[1]' must be a string.",
+    expect(argErrorMessage(argRequiredStringArray("t", { ids: ["a", 2] }, "ids"))).toBe(
+      "Invalid arguments for t: 'ids[1]' must be a string.",
     );
   });
 
@@ -320,16 +327,16 @@ describe("ToolResult-returning adapters", () => {
     expect(argOptionalPath("t", { p: "[click](https://example.com)" }, "p")).toBe(
       "[click](https://example.com)",
     );
-    expect(resultContent(argOptionalPath("t", { p: 7 }, "p"))).toBe(
-      "Error: invalid arguments for t: 'p' must be a string.",
+    expect(argErrorMessage(argOptionalPath("t", { p: 7 }, "p"))).toBe(
+      "Invalid arguments for t: 'p' must be a string.",
     );
   });
 
   it("argOptionalInteger mirrors optionalIntegerArg", () => {
     expect(argOptionalInteger("t", {}, "n")).toBeUndefined();
     expect(argOptionalInteger("t", { n: 0 }, "n")).toBe(0);
-    expect(resultContent(argOptionalInteger("t", { n: 1.5 }, "n"))).toBe(
-      "Error: invalid arguments for t: 'n' must be an integer.",
+    expect(argErrorMessage(argOptionalInteger("t", { n: 1.5 }, "n"))).toBe(
+      "Invalid arguments for t: 'n' must be an integer.",
     );
   });
 });
@@ -345,15 +352,24 @@ describe("Session argument-validation delegates (third layer)", () => {
       args: Record<string, unknown>,
     ) => Promise<ToolResult>;
 
-    expect((await spawn.call(fakeSession(), { task: "t", mode: "m", template: "x" })).content).toBe(
-      "Error: invalid arguments for spawn: 'id' must be a string.",
-    );
-    expect((await spawn.call(fakeSession(), { id: "", task: "t", mode: "m", template: "x" })).content).toBe(
-      "Error: invalid arguments for spawn: 'id' must be a non-empty string.",
-    );
-    expect((await spawn.call(fakeSession(), { id: 7, task: "t", mode: "m", template: "x" })).content).toBe(
-      "Error: invalid arguments for spawn: 'id' must be a string.",
-    );
+    expect(
+      toolFailure(
+        await spawn.call(fakeSession(), { task: "t", mode: "m", template: "x" }),
+        ToolErrorCode.ToolArgInvalid,
+      ),
+    ).toBe("Invalid arguments for spawn: 'id' must be a string.");
+    expect(
+      toolFailure(
+        await spawn.call(fakeSession(), { id: "", task: "t", mode: "m", template: "x" }),
+        ToolErrorCode.ToolArgInvalid,
+      ),
+    ).toBe("Invalid arguments for spawn: 'id' must be a non-empty string.");
+    expect(
+      toolFailure(
+        await spawn.call(fakeSession(), { id: 7, task: "t", mode: "m", template: "x" }),
+        ToolErrorCode.ToolArgInvalid,
+      ),
+    ).toBe("Invalid arguments for spawn: 'id' must be a string.");
   });
 
   it("spawn keeps its template/template_path exclusivity errors", async () => {
@@ -362,18 +378,24 @@ describe("Session argument-validation delegates (third layer)", () => {
       args: Record<string, unknown>,
     ) => Promise<ToolResult>;
 
-    expect((await spawn.call(fakeSession(), { id: "a", task: "t", mode: "m" })).content).toBe(
-      "Error: must specify either 'template' or 'template_path'.",
-    );
     expect(
-      (await spawn.call(fakeSession(), {
-        id: "a",
-        task: "t",
-        mode: "m",
-        template: "x",
-        template_path: "y",
-      })).content,
-    ).toBe("Error: cannot specify both 'template' and 'template_path'.");
+      toolFailure(
+        await spawn.call(fakeSession(), { id: "a", task: "t", mode: "m" }),
+        ToolErrorCode.ToolArgInvalid,
+      ),
+    ).toBe("must specify either 'template' or 'template_path'.");
+    expect(
+      toolFailure(
+        await spawn.call(fakeSession(), {
+          id: "a",
+          task: "t",
+          mode: "m",
+          template: "x",
+          template_path: "y",
+        }),
+        ToolErrorCode.ToolArgInvalid,
+      ),
+    ).toBe("cannot specify both 'template' and 'template_path'.");
   });
 
   it("kill_agent rejects unrepairable ids and keeps the empty-list guard", () => {
@@ -382,9 +404,11 @@ describe("Session argument-validation delegates (third layer)", () => {
       args: Record<string, unknown>,
     ) => ToolResult;
 
-    expect(kill.call(fakeSession(), { ids: 5 }).content).toBe(
-      "Error: invalid arguments for kill_agent: 'ids' must be an array of strings.",
-    );
-    expect(kill.call(fakeSession(), { ids: [] }).content).toBe("No agent IDs specified.");
+    expect(
+      toolFailure(kill.call(fakeSession(), { ids: 5 }), ToolErrorCode.ToolArgInvalid),
+    ).toBe("Invalid arguments for kill_agent: 'ids' must be an array of strings.");
+    expect(
+      toolFailure(kill.call(fakeSession(), { ids: [] }), ToolErrorCode.ToolArgInvalid),
+    ).toBe("No agent IDs specified.");
   });
 });

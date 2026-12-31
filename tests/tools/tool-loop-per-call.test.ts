@@ -4,7 +4,7 @@ import { asyncRunToolLoop } from "../../src/tools/loop/run.js";
 import { createEphemeralLogState } from "../../src/context/ephemeral-log.js";
 import type { LogEntry } from "../../src/context/entry/types.js";
 import { BaseProvider } from "../../src/providers/base.js";
-import { ProviderResponse, ToolResult, Usage } from "../../src/providers/response.js";
+import { ProviderResponse, ToolErrorCode, ToolResult, Usage } from "../../src/providers/response.js";
 import type { Message, ToolCall, ToolDef } from "../../src/providers/types.js";
 
 const WRITE_PLAN_TOOL = {
@@ -144,7 +144,7 @@ describe("tool-loop per-call lifecycle", () => {
       allocId: runtime.allocId,
       turnIndex: 0,
       toolExecutors: {
-        reject_tool: async () => ToolResult.error("Error: rejected"),
+        reject_tool: async () => ToolResult.error(ToolErrorCode.Unknown, "rejected"),
       },
       maxRounds: 2,
       onToolCallPartial: () => {},
@@ -430,7 +430,7 @@ describe("tool-loop per-call lifecycle", () => {
       turnIndex: 0,
       tools: [WRITE_PLAN_TOOL],
       toolExecutors: {
-        write_plan: async () => "ERROR: failed to update plan",
+        write_plan: async () => ToolResult.error(ToolErrorCode.Unknown, "failed to update plan"),
       },
       maxRounds: 2,
       onToolCallPartial: () => {},

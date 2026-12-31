@@ -14,13 +14,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
 import { bundledJqPath, toolJq } from "../../src/tools/exec/data/json-query.js";
-import type { ToolResult } from "../../src/providers/response.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 const jqAvailable = bundledJqPath() !== null;
-
-function text(result: string | ToolResult): string {
-  return typeof result === "string" ? result : result.content;
-}
 
 describe.skipIf(!jqAvailable)("jq tool", () => {
   let root: string;
@@ -41,36 +38,40 @@ describe.skipIf(!jqAvailable)("jq tool", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  const run = async (args: Record<string, unknown>): Promise<string> =>
-    text(await executeTool("jq", args, { projectRoot: root } as never));
+  const run = async (args: Record<string, unknown>) =>
+    executeTool("jq", args, { projectRoot: root } as never);
 
   it("treats an empty content string as not provided", async () => {
     // 真实故障形态：content 填空字符串，同时给出 path。
-    const out = await run({
+    const out = toolSuccess(await run({
       query: ".scripts.build",
       path: "data.json",
       content: "",
       raw: true,
       compact: true,
       max_chars: 10_000,
-    });
+    }));
     expect(out).not.toContain("provide either");
     expect(out).toContain("tsc");
   });
 
   it("still rejects a non-empty content alongside path", async () => {
     const out = await run({ query: ".", path: "data.json", content: '{"a":1}' });
-    expect(out).toContain("provide either");
+    expect(toolFailure(out, ToolErrorCode.Unknown)).toContain("provide either");
   });
 
   it("requires one of path or content", async () => {
     const out = await run({ query: ".", content: "   " });
-    expect(out).toContain("one of 'path' or 'content' is required");
+    expect(toolFailure(out, ToolErrorCode.ToolArgInvalid)).toContain(
+      "one of 'path' or 'content' is required",
+    );
   });
 
   it("supports full jq syntax rather than a restricted subset", async () => {
     // 对象构造是旧 JS 回退不支持的语法；能通过说明走的是真二进制。
-    const out = await run({ query: ".items[] | {id, name}", path: "data.json", compact: true });
+    const out = toolSuccess(
+      await run({ query: ".items[] | {id, name}", path: "data.json", compact: true }),
+    );
     expect(out).toContain('"id":1');
     expect(out).toContain('"name":"alpha"');
     expect(out).toContain('"id":2');
@@ -87,7 +88,6 @@ describe.skipIf(!jqAvailable)("jq tool", () => {
     });
     expect(out).toBe("ok");
   });
-
   it("does not let a filter starting with -- change jq options", async () => {
     // 没有 `--` 时，--args 会被 jq 当成选项并原样输出输入；加了分隔符后
     // 它必须作为 filter 编译，因而报 args/0 未定义。
@@ -124,6 +124,6 @@ describe.skipIf(jqAvailable)("jq tool without a bundled binary", () => {
       slurp: false,
       maxChars: 1000,
     });
-    expect(out).toContain("bundled jq binary not found");
+    expect(toolFailure(out, ToolErrorCode.Unknown)).toContain("jq binary not found");
   });
 });

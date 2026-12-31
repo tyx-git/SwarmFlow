@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ParseError,
   formatParseError,
+  isPatchParseError,
   parsePatch,
 } from "../../src/tools/exec/edit/apply-patch/parser.js";
 
@@ -127,9 +127,9 @@ describe("apply-patch parser", () => {
       parsePatch("*** Update File: foo.txt\n@@\n-old\n+new\n*** End Patch");
       throw new Error("expected parse failure");
     } catch (error) {
-      expect(error).toBeInstanceOf(ParseError);
-      expect((error as ParseError).kind).toBe("invalid_patch");
-      expect(formatParseError(error as ParseError)).toBe(
+      if (!isPatchParseError(error)) throw error;
+      expect(error.details.kind).toBe("invalid_patch");
+      expect(formatParseError(error)).toBe(
         "Invalid patch: The first line of the patch must be '*** Begin Patch'",
       );
     }
@@ -142,10 +142,10 @@ describe("apply-patch parser", () => {
       );
       throw new Error("expected parse failure");
     } catch (error) {
-      const parseError = error as ParseError;
-      expect(parseError.kind).toBe("invalid_hunk");
-      expect(parseError.lineNumber).toBe(2);
-      expect(formatParseError(parseError)).toBe(
+      if (!isPatchParseError(error)) throw error;
+      expect(error.details.kind).toBe("invalid_hunk");
+      expect(error.details.lineNumber).toBe(2);
+      expect(formatParseError(error)).toBe(
         "Invalid patch hunk on line 2: Update file hunk for path 'foo.txt' is empty",
       );
     }
@@ -158,9 +158,9 @@ describe("apply-patch parser", () => {
       );
       throw new Error("expected parse failure");
     } catch (error) {
-      const parseError = error as ParseError;
-      expect(parseError.kind).toBe("invalid_hunk");
-      expect(parseError.message).toBe("Update hunk does not contain any lines");
+      if (!isPatchParseError(error)) throw error;
+      expect(error.details.kind).toBe("invalid_hunk");
+      expect(error.message).toBe("Update hunk does not contain any lines");
     }
   });
 
@@ -169,9 +169,9 @@ describe("apply-patch parser", () => {
       parsePatch("*** Begin Patch\n*** Frobnicate File: foo\n*** End Patch");
       throw new Error("expected parse failure");
     } catch (error) {
-      const parseError = error as ParseError;
-      expect(parseError.kind).toBe("invalid_hunk");
-      expect(parseError.message).toContain("is not a valid hunk header");
+      if (!isPatchParseError(error)) throw error;
+      expect(error.details.kind).toBe("invalid_hunk");
+      expect(error.message).toContain("is not a valid hunk header");
     }
   });
 });

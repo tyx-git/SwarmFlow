@@ -16,13 +16,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
-import type { ToolResult } from "../../src/providers/response.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 const OVERSIZED_BYTES = 51 * 1024 * 1024;
-
-function text(result: string | ToolResult): string {
-  return typeof result === "string" ? result : result.content;
-}
 
 function makeSparseFile(path: string, sizeBytes: number): void {
   const fd = openSync(path, "w");
@@ -52,36 +49,45 @@ describe("edit 50MB guard", () => {
   });
 
   it("rejects an Update File hunk on an existing file over 50MB", async () => {
-    const result = text(await executeTool("edit", {}, {
-      projectRoot: root,
-      toolPayload: wrap("*** Update File: oversized.txt\n@@\n-x\n+y"),
-    } as never));
-    expect(result).toContain("File too large");
+    const message = toolFailure(
+      await executeTool("edit", {}, {
+        projectRoot: root,
+        toolPayload: wrap("*** Update File: oversized.txt\n@@\n-x\n+y"),
+      } as never),
+      ToolErrorCode.PatchApply,
+    );
+    expect(message).toContain("File too large");
     expect(statSync(oversized).size).toBe(OVERSIZED_BYTES);
   });
 
   it("rejects an Add File overwrite of an existing file over 50MB", async () => {
-    const result = text(await executeTool("edit", {}, {
-      projectRoot: root,
-      toolPayload: wrap("*** Add File: oversized.txt\n+should-not-be-written"),
-    } as never));
-    expect(result).toContain("File too large");
+    const message = toolFailure(
+      await executeTool("edit", {}, {
+        projectRoot: root,
+        toolPayload: wrap("*** Add File: oversized.txt\n+should-not-be-written"),
+      } as never),
+      ToolErrorCode.PatchApply,
+    );
+    expect(message).toContain("File too large");
     expect(statSync(oversized).size).toBe(OVERSIZED_BYTES);
   });
 
   it("uses the same 50MB message for read_file", async () => {
-    const result = text(await executeTool("read_file", { path: "oversized.txt" }, {
-      projectRoot: root,
-    } as never));
-    expect(result).toBe("ERROR: File too large (51.0 MB, limit 50 MB).");
+    const message = toolFailure(
+      await executeTool("read_file", { path: "oversized.txt" }, {
+        projectRoot: root,
+      } as never),
+      ToolErrorCode.ToolArgInvalid,
+    );
+    expect(message).toBe("File too large (51.0 MB, limit 50 MB).");
   });
 
   it("still creates a small new file", async () => {
-    const result = text(await executeTool("edit", {}, {
+    const message = toolSuccess(await executeTool("edit", {}, {
       projectRoot: root,
       toolPayload: wrap("*** Add File: new-small.txt\n+hello"),
     } as never));
-    expect(result).toContain("Success. Updated the following files");
+    expect(message).toContain("Success. Updated the following files");
     expect(readFileSync(join(root, "new-small.txt"), "utf8")).toBe("hello\n");
   });
 });

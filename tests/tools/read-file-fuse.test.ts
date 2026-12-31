@@ -15,11 +15,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
-import type { ToolResult } from "../../src/providers/response.js";
 
-function text(result: string | ToolResult): string {
-  return typeof result === "string" ? result : result.content;
-}
+import { toolSuccess } from "../helpers/tool-result.js";
 
 function numbered(from: number, to: number): string[] {
   return Array.from({ length: to - from + 1 }, (_, index) => `line-${String(from + index).padStart(4, "0")}`);
@@ -63,7 +60,7 @@ describe("read_file 2000-line fuse", () => {
   });
 
   const run = async (args: Record<string, unknown> = {}): Promise<string> =>
-    text(await executeTool("read_file", { path: bigFile, ...args }, { projectRoot: root } as never));
+    toolSuccess(await executeTool("read_file", { path: bigFile, ...args }, { projectRoot: root } as never));
 
   it("caps a default read at 2000 lines and points at the next start_line", async () => {
     const out = await run();
@@ -101,7 +98,7 @@ describe("read_file 2000-line fuse", () => {
     );
     writeFileSync(exact, `${expected.join("\n")}\n`, "utf8");
 
-    const out = text(
+    const out = toolSuccess(
       await executeTool("read_file", { path: exact }, { projectRoot: root } as never),
     );
     expect(parseHeader(out)).toEqual({ start: 1, end: 2000, total: 2000 });

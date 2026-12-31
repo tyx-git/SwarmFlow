@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { AskPendingError, toPendingAskUi, type AgentQuestion } from "../../src/session/ask.js";
+import { askPendingError, isAskPendingError, toPendingAskUi, type AgentQuestion } from "../../src/session/ask.js";
+import { ErrorCode } from "../../src/lib/errors.js";
 import { createEphemeralLogState } from "../../src/context/ephemeral-log.js";
 import { Session } from "../../src/session/session.js";
 import { LogIdAllocator } from "../../src/context/entry/id-allocator.js";
@@ -126,7 +127,7 @@ describe("P3 ask behavior", () => {
       const s = makeSessionLike(root);
       const execAsk = (Session.prototype as any)._execAsk;
 
-      let thrown: AskPendingError | undefined;
+      let thrown: unknown;
       expect(() => {
         try {
           execAsk.call(s, {
@@ -138,15 +139,17 @@ describe("P3 ask behavior", () => {
             ],
           });
         } catch (err) {
-          thrown = err as AskPendingError;
+          thrown = err;
           throw err;
         }
       }
-      ).toThrow(AskPendingError);
+      ).toThrow();
 
-      expect(thrown?.ask?.kind).toBe("agent_question");
+      if (!isAskPendingError(thrown)) throw new Error("expected ask pending error");
+      const pending = thrown.details;
+      expect(pending.ask?.kind).toBe("agent_question");
       expect(s._activeAsk).toBeNull();
-      s._activeAsk = thrown!.ask;
+      s._activeAsk = pending.ask;
       s._activeAsk.payload.toolCallId = "ask-tool-1";
       s._activeAsk.roundIndex = 3;
       s._log.push(createToolCall(
@@ -158,7 +161,7 @@ describe("P3 ask behavior", () => {
         { toolCallId: "ask-tool-1", toolName: "ask", agentName: "Primary", contextId: "ask-ctx-1" },
       ));
 
-      Session.prototype.resolveAgentQuestionAsk.call(s, thrown!.askId, {
+      Session.prototype.resolveAgentQuestionAsk.call(s, pending.askId, {
         answers: [
           {
             questionIndex: 0,
@@ -267,9 +270,9 @@ describe("P3 tool-loop ask propagation", () => {
       toolExecutors: { bash: () => "OK" },
       maxRounds: 1,
       beforeToolExecute: () => {
-        throw new AskPendingError("ask-1");
+        throw askPendingError("ask-1");
       },
-    })).rejects.toBeInstanceOf(AskPendingError);
+    })).rejects.toMatchObject({ code: ErrorCode.AskPending });
   });
 
   it("returns suspendedAsk when beforeToolExecute throws AskPendingError with ask payload", async () => {
@@ -329,7 +332,7 @@ describe("P3 tool-loop ask propagation", () => {
       toolExecutors: { ask: () => "OK" },
       maxRounds: 1,
       beforeToolExecute: () => {
-        throw new AskPendingError(ask);
+        throw askPendingError(ask);
       },
     });
 

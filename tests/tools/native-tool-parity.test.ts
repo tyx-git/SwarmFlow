@@ -14,6 +14,9 @@ import { describe, expect, it } from "vitest";
 
 import { bundledRgArgs, toolGrep, type GrepOptions } from "../../src/tools/exec/search/grep.js";
 import { resolveBundledSearchExecutable } from "../../src/tools/exec/search/native-search.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
+
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 const hasRg = resolveBundledSearchExecutable() !== null;
 
@@ -52,9 +55,10 @@ function grepOptions(root: string, overrides: Partial<GrepOptions> = {}): GrepOp
 
 async function grepPair(root: string, patterns: string[], overrides: Partial<GrepOptions> = {}) {
   const options = grepOptions(root, overrides);
+  // 两条路径都必须成功；再逐字比较它们给模型看的文本。
   return {
-    native: await toolGrep(patterns, root, { ...options, useNative: true }),
-    js: await toolGrep(patterns, root, { ...options, useNative: false }),
+    native: toolSuccess(await toolGrep(patterns, root, { ...options, useNative: true })),
+    js: toolSuccess(await toolGrep(patterns, root, { ...options, useNative: false })),
   };
 }
 
@@ -243,8 +247,10 @@ describe.skipIf(!hasRg)("grep native/JS parity", () => {
         ...grepOptions(root),
         useNative: false,
       });
-      expect(jsExplicit).toBe(nativeExplicit);
-      expect(nativeExplicit).toContain("blocked by default");
+      expect(toolFailure(jsExplicit, ToolErrorCode.CommandDenied))
+        .toBe(toolFailure(nativeExplicit, ToolErrorCode.CommandDenied));
+      expect(toolFailure(nativeExplicit, ToolErrorCode.CommandDenied))
+        .toContain(`Access to sensitive file is blocked by default: ${sensitivePath}`);
       // 防止 unused 变量：显式目录搜索的结果已被上面的 pair 覆盖。
       expect(explicit.native).toContain("notes.txt");
     } finally {

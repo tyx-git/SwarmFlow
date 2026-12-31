@@ -14,11 +14,9 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
-import type { ToolResult } from "../../src/providers/response.js";
+import { ToolErrorCode, type ToolResult } from "../../src/providers/response.js";
 
-function text(result: string | ToolResult): string {
-  return typeof result === "string" ? result : result.content;
-}
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 function numbered(from: number, to: number): string[] {
   return Array.from({ length: to - from + 1 }, (_, index) => `line-${String(from + index).padStart(4, "0")}`);
@@ -57,12 +55,18 @@ describe("read_file window semantics", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  const run = async (file: string, args: Record<string, unknown> = {}): Promise<string> =>
-    text(await executeTool(
+  const runResult = async (
+    file: string,
+    args: Record<string, unknown> = {},
+  ): Promise<ToolResult> =>
+    executeTool(
       "read_file",
       { path: file, ...args },
       { projectRoot: root } as never,
-    ));
+    );
+
+  const run = async (file: string, args: Record<string, unknown> = {}): Promise<string> =>
+    toolSuccess(await runResult(file, args));
 
   it("caps a 2001-line default read at 2000 and emits the exact fuse", async () => {
     const file = join(root, "2001.txt");
@@ -167,10 +171,10 @@ describe("read_file window semantics", () => {
     const file = join(root, "1500-errors.txt");
     writeFileSync(file, `${numbered(1, 1500).join("\n")}\n`, "utf8");
 
-    expect(await run(file, { start_line: 1501 }))
-      .toBe("ERROR: start_line 1501 exceeds total lines (1500).");
-    expect(await run(file, { start_line: 10, end_line: 5 }))
-      .toBe("ERROR: end_line (5) < start_line (10).");
+    expect(toolFailure(await runResult(file, { start_line: 1501 }), ToolErrorCode.ToolArgInvalid))
+      .toBe("start_line 1501 exceeds total lines (1500).");
+    expect(toolFailure(await runResult(file, { start_line: 10, end_line: 5 }), ToolErrorCode.ToolArgInvalid))
+      .toBe("end_line (5) < start_line (10).");
   });
 
   it("stops at the 160,000-character budget on whole lines", async () => {

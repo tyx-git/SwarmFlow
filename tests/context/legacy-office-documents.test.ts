@@ -13,6 +13,8 @@ import {
 import { readAndSummarize } from "../../src/attachments/reader.js";
 import { classifyFile } from "../../src/attachments/file-kinds.js";
 import { toolReadFile } from "../../src/tools/exec/fs/file-read.js";
+import { ToolErrorCode, type ToolResult } from "../../src/providers/response.js";
+import { asToolResult, toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 /**
  * Word/Excel/PowerPoint 97-2003 是 OLE 复合二进制，不是 zip+XML，投影不出来。
@@ -41,9 +43,8 @@ async function writeRealDocx(filePath: string): Promise<void> {
   writeFileSync(filePath, await zip.generateAsync({ type: "nodebuffer" }));
 }
 
-async function readResult(filePath: string): Promise<string> {
-  const value = await toolReadFile(filePath);
-  return typeof value === "string" ? value : JSON.stringify(value);
+async function readResult(filePath: string): Promise<ToolResult> {
+  return asToolResult(await toolReadFile(filePath));
 }
 
 describe("legacy OLE office documents", () => {
@@ -55,13 +56,12 @@ describe("legacy OLE office documents", () => {
     const dir = tempDir();
     try {
       const filePath = writeOleFile(dir, `report${ext}`);
-      const result = await readResult(filePath);
-      expect(result.startsWith("ERROR:")).toBe(true);
-      expect(result).toContain("97-2003");
-      expect(result).toContain("convert");
-      expect(result).toContain(modernExt);
+      const message = toolFailure(await readResult(filePath), ToolErrorCode.ToolArgInvalid);
+      expect(message).toContain("97-2003");
+      expect(message).toContain("convert");
+      expect(message).toContain(modernExt);
       // 不许再把 OLE 字节当文本返回
-      expect(result).not.toContain("Résumé");
+      expect(message).not.toContain("Résumé");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -70,8 +70,12 @@ describe("legacy OLE office documents", () => {
   it("read_file rejects the uppercase extension too", async () => {
     const dir = tempDir();
     try {
-      const result = await readResult(writeOleFile(dir, "REPORT.DOC"));
-      expect(result.startsWith("ERROR:")).toBe(true);
+      const message = toolFailure(
+        await readResult(writeOleFile(dir, "REPORT.DOC")),
+        ToolErrorCode.ToolArgInvalid,
+      );
+      expect(message).toContain("REPORT.DOC");
+      expect(message).toContain("97-2003");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -96,9 +100,8 @@ describe("legacy OLE office documents", () => {
     try {
       const docxPath = join(dir, "report.docx");
       await writeRealDocx(docxPath);
-      const result = await readResult(docxPath);
-      expect(result).not.toContain("ERROR:");
-      expect(result).toContain("modern docx still projects");
+      const message = toolSuccess(await readResult(docxPath));
+      expect(message).toContain("modern docx still projects");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

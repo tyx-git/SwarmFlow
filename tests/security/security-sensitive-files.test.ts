@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import { processFileAttachments } from "../../src/attachments/pipeline.js";
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -22,8 +24,9 @@ describe("sensitive file read guards", () => {
         { path: ".env" },
         { projectRoot: root },
       );
-      expect(readResult.content).toMatch(/sensitive file/i);
-      expect(readResult.content).toMatch(/\.env/);
+      const blocked = toolFailure(readResult, ToolErrorCode.CommandDenied);
+      expect(blocked).toMatch(/sensitive file/i);
+      expect(blocked).toMatch(/\.env/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -45,10 +48,11 @@ describe("sensitive file read guards", () => {
         { projectRoot: root },
       );
 
-      expect(result.content).toContain("notes.txt");
-      expect(result.content).not.toContain("credentials.json");
-      expect(result.content).not.toContain("secret");
-      expect(result.content).toContain("Skipped 1 sensitive file");
+      const message = toolSuccess(result);
+      expect(message).toContain("notes.txt");
+      expect(message).not.toContain("credentials.json");
+      expect(message).not.toContain("secret");
+      expect(message).toContain("Skipped 1 sensitive file");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

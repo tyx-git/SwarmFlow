@@ -108,8 +108,7 @@ describe("归档后的 rewind 与 turn 列表", () => {
           const reversePatch = createPatch(filePath, after, before);
           expectedPatch = reversePatch;
           mutatedPath = filePath;
-          return new ToolResult({
-            content: "OK: edited probe.txt",
+          return ToolResult.success("OK: edited probe.txt", {
             metadata: {
               fileMutation: {
                 path: filePath,
@@ -165,12 +164,13 @@ describe("归档后的 rewind 与 turn 列表", () => {
         { text: "done" },
       ],
       toolExecutorOverrides: {
-        image_tool: () => new ToolResult({
-          content: "image attached",
-          contentBlocks: [
-            { type: "text", text: "caption" },
-            { type: "image", media_type: "image/png", data: base64 },
-          ],
+        image_tool: () => ToolResult.success("image attached", {
+          metadata: {
+            _contentBlocks: [
+              { type: "text", text: "caption" },
+              { type: "image", media_type: "image/png", data: base64 },
+            ],
+          },
         }),
       },
     });

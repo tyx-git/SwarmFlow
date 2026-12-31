@@ -26,7 +26,7 @@ describe("buildToolResultPreview", () => {
   });
 
   it("does not synthesize a preview for errors", () => {
-    const preview = buildToolResultPreview({}, "ERROR: failed", true);
+    const preview = buildToolResultPreview({}, "Error: failed", true);
     expect(preview).toEqual({});
   });
 

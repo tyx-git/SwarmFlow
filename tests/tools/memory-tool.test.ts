@@ -14,6 +14,8 @@ import {
   MEMORY_MAX_LINE_CHARS,
   MEMORY_MAX_LINES,
 } from "../../src/session/memory-flow.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 /**
  * `memory` 工具的行为契约：无正文只读、有正文整体复写，
@@ -54,9 +56,9 @@ describe("memory 工具", () => {
     const home = makeHome();
     const result = await execMemory({ path: "/tmp/MEMORY.md" }, undefined, home);
 
-    expect(result.isError).toBe(true);
-    expect(result.content).toContain("memory takes no arguments");
-    expect(result.content).toContain(BEGIN_MEMORY_MARKER);
+    const message = toolFailure(result, ToolErrorCode.ToolArgInvalid);
+    expect(message).toContain("memory takes no arguments");
+    expect(message).toContain(BEGIN_MEMORY_MARKER);
     expect(existsSync(memoryPath(home))).toBe(false);
   });
 
@@ -64,9 +66,9 @@ describe("memory 工具", () => {
     const home = makeHome();
     const result = await execMemory({}, undefined, home);
 
-    expect(result.isError).toBe(false);
-    expect(result.content).toContain(memoryPath(home));
-    expect(result.content).toContain("does not exist yet");
+    const message = toolSuccess(result);
+    expect(message).toContain(memoryPath(home));
+    expect(message).toContain("does not exist yet");
     expect(existsSync(memoryPath(home))).toBe(false);
     expect(existsSync(`${memoryPath(home)}.bak`)).toBe(false);
   });
@@ -78,8 +80,9 @@ describe("memory 工具", () => {
 
     const result = await execMemory({}, undefined, home);
 
-    expect(result.content).toContain("- 规则甲");
-    expect(result.content).toContain("Rules: 2 / 40");
+    const message = toolSuccess(result);
+    expect(message).toContain("- 规则甲");
+    expect(message).toContain("Rules: 2 / 40");
     expect(readFileSync(memoryPath(home), "utf-8")).toBe(before);
     expect(existsSync(`${memoryPath(home)}.bak`)).toBe(false);
   });
@@ -90,8 +93,8 @@ describe("memory 工具", () => {
 
     const result = await execMemory({}, withBody([]), home);
 
-    expect(result.isError).toBe(true);
-    expect(result.content).toContain("empty memory body");
+    const message = toolFailure(result, ToolErrorCode.ToolArgInvalid);
+    expect(message).toContain("empty memory body");
     expect(readFileSync(memoryPath(home), "utf-8")).toBe("- 保留我\n");
   });
 
@@ -103,9 +106,9 @@ describe("memory 工具", () => {
       home,
     );
 
-    expect(result.isError).toBe(false);
-    expect(result.content).toContain("Global memory rewritten");
-    expect(result.content).toContain("Backup: none (first memory file)");
+    const message = toolSuccess(result);
+    expect(message).toContain("Global memory rewritten");
+    expect(message).toContain("Backup: none (first memory file)");
     expect(readFileSync(memoryPath(home), "utf-8")).toBe(
       "- git提交信息需单行中文，无空格，精简概括\n- 注释用中文，专业词保留英文\n",
     );
@@ -116,7 +119,7 @@ describe("memory 工具", () => {
     await execMemory({}, withBody(["- 旧规则"]), home);
     const second = await execMemory({}, withBody(["- 新规则"]), home);
 
-    expect(second.content).toContain("Backup:");
+    expect(toolSuccess(second)).toContain("Backup:");
     expect(readFileSync(memoryPath(home), "utf-8")).toBe("- 新规则\n");
     expect(readFileSync(`${memoryPath(home)}.bak`, "utf-8")).toBe("- 旧规则\n");
 
@@ -130,9 +133,9 @@ describe("memory 工具", () => {
 
     const result = await execMemory({}, withBody(lines), home);
 
-    expect(result.isError).toBe(true);
-    expect(result.content).toContain(`${MEMORY_MAX_LINES} lines`);
-    expect(result.content).toContain("Merge rules");
+    const message = toolFailure(result, ToolErrorCode.ToolArgInvalid);
+    expect(message).toContain(`${MEMORY_MAX_LINES} lines`);
+    expect(message).toContain("Merge rules");
     expect(existsSync(memoryPath(home))).toBe(false);
   });
 
@@ -142,10 +145,10 @@ describe("memory 工具", () => {
 
     const result = await execMemory({}, withBody(["- 正常行", tooLong]), home);
 
-    expect(result.isError).toBe(true);
-    expect(result.content).toContain("line 2");
-    expect(result.content).toContain("is 122 characters");
-    expect(result.content).toContain(`stay under ${MEMORY_MAX_LINE_CHARS}`);
+    const message = toolFailure(result, ToolErrorCode.ToolArgInvalid);
+    expect(message).toContain("Line 2");
+    expect(message).toContain("is 122 characters");
+    expect(message).toContain(`stay under ${MEMORY_MAX_LINE_CHARS}`);
     expect(existsSync(memoryPath(home))).toBe(false);
   });
 
@@ -158,9 +161,9 @@ describe("memory 工具", () => {
 
     const result = await execMemory({}, body, home);
 
-    expect(result.isError).toBe(true);
-    expect(result.content).toContain("bytes");
-    expect(result.content).toContain(String(MEMORY_MAX_BYTES));
+    const message = toolFailure(result, ToolErrorCode.ToolArgInvalid);
+    expect(message).toContain("bytes");
+    expect(message).toContain(String(MEMORY_MAX_BYTES));
     expect(existsSync(memoryPath(home))).toBe(false);
   });
 });

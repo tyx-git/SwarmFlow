@@ -13,6 +13,8 @@ import { describe, expect, it } from "vitest";
 import { Session } from "../../src/session/session.js";
 import { SubAgentFactory } from "../../src/session/subagent-factory.js";
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 function makeTemplateFactory(artifactsDir: string): SubAgentFactory {
   // Template-path resolution only touches resolveSessionArtifacts; the other
@@ -53,7 +55,7 @@ describe("path security integration", () => {
         { path: "inside.txt" },
         { projectRoot },
       );
-      expect(insideRead.content).toContain("hello");
+      expect(toolSuccess(insideRead)).toContain("hello");
 
       const outsideFile = join(externalRoot, "outside.txt");
       writeFileSync(outsideFile, "outside\n", "utf-8");
@@ -63,21 +65,21 @@ describe("path security integration", () => {
         { path: outsideFile },
         { projectRoot },
       );
-      expect(outsideRead.content).toContain("outside");
+      expect(toolSuccess(outsideRead)).toContain("outside");
 
       const outsideList = await executeTool(
         "list_dir",
         { path: externalRoot },
         { projectRoot },
       );
-      expect(outsideList.content).toContain("outside.txt");
+      expect(toolSuccess(outsideList)).toContain("outside.txt");
 
       const outsideGrep = await executeTool(
         "grep",
         { pattern: "outside", path: externalRoot },
         { projectRoot },
       );
-      expect(outsideGrep.content).toContain("outside.txt");
+      expect(toolSuccess(outsideGrep)).toContain("outside.txt");
 
       const wrap = (body: string): string => `*** Begin Patch\n${body}\n*** End Patch`;
       const deniedPatches = [
@@ -87,7 +89,7 @@ describe("path security integration", () => {
 
       for (const patchPayload of deniedPatches) {
         const result = await executeTool("edit", {}, { projectRoot, toolPayload: patchPayload });
-        expect(result.content).toContain("project root boundary");
+        expect(toolFailure(result, ToolErrorCode.CommandDenied)).toContain("project root boundary");
       }
 
       const allowedWrite = await executeTool("edit", {}, {
@@ -95,7 +97,7 @@ describe("path security integration", () => {
         externalPathAllowlist: [externalRoot],
         toolPayload: wrap(`*** Add File: ${join(externalRoot, "new.txt")}\n+x`),
       });
-      expect(allowedWrite.content).toContain("Success. Updated the following files");
+      expect(toolSuccess(allowedWrite)).toContain("Success. Updated the following files");
     } finally {
       rmSync(projectRoot, { recursive: true, force: true });
       rmSync(externalRoot, { recursive: true, force: true });
@@ -110,7 +112,7 @@ describe("path security integration", () => {
       fakeSession,
       { id: "test-agent", task: "do stuff", mode: "oneshot" },
     );
-    expect(result.content).toContain("must specify either 'template' or 'template_path'");
+    expect(toolFailure(result, ToolErrorCode.ToolArgInvalid)).toContain("must specify either 'template' or 'template_path'");
   });
 
   it("rejects spawn with both template and template_path", async () => {
@@ -121,7 +123,7 @@ describe("path security integration", () => {
       fakeSession,
       { id: "test-agent", template: "scout", template_path: "custom/", task: "do stuff", mode: "oneshot" },
     );
-    expect(result.content).toContain("cannot specify both");
+    expect(toolFailure(result, ToolErrorCode.ToolArgInvalid)).toContain("cannot specify both");
   });
 
   it("enforces SESSION_ARTIFACTS boundary for template_path (including symlink escapes)", () => {

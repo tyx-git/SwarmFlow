@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_INCOMPLETE_TURN_RETRIES,
   TURN_INCOMPLETE_ERROR_CODE,
-  TurnIncompleteError,
+  turnIncompleteError,
   computeIncompleteRetryDelay,
   isRetryableNetworkError,
   isTurnIncompleteError,
@@ -52,9 +52,9 @@ describe("normalizeStopReason", () => {
   });
 });
 
-describe("TurnIncompleteError", () => {
+describe("turnIncompleteError", () => {
   it("is recognised by the shared retry classifier", () => {
-    const err = new TurnIncompleteError("Provider returned an empty response; the turn did not complete.");
+    const err = turnIncompleteError("Provider returned an empty response; the turn did not complete.");
     expect(err.code).toBe(TURN_INCOMPLETE_ERROR_CODE);
     expect(isTurnIncompleteError(err)).toBe(true);
     // 复用现成退避环的前提：isRetryableNetworkError 也认它。

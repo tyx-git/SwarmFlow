@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { ApprovalRequest } from "../../src/session/ask.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
 import {
   ScriptedProvider,
   makeScriptedAgentObject,
@@ -24,6 +25,7 @@ import {
   waitFor,
   type SessionHarness,
 } from "../helpers/session-harness.js";
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 /** Stage a one-shot approval gate on a child session (same shape as stageApprovalGate). */
 function stageApprovalOnChild(childSession: any, agentId: string, toolName: string): { ask: ApprovalRequest | null } {
@@ -84,7 +86,8 @@ async function makeBlockedChild(): Promise<ChildSetup & { holder: { ask: Approva
   (setup.handle.session as any)._toolExecutors["slow_tool"] = async () => "ok";
   const holder = stageApprovalOnChild(setup.handle.session, "worker-1", "slow_tool");
   const sent = await setup.h.internals._execSend({ to: "worker-1", content: "please run the slow tool" });
-  if (!String(sent.content).includes("sent")) throw new Error(`send failed: ${sent.content}`);
+  const sentText = toolSuccess(sent);
+  if (!sentText.includes("sent")) throw new Error(`send failed: ${sentText}`);
   await waitFor(() => setup.handle.lifecycle === "blocked");
   return { ...setup, holder };
 }
@@ -268,8 +271,8 @@ describe("child approval routing", () => {
     try {
       const result = await h.internals._execSend({ to: "worker-1", content: "new info" });
 
-      expect(String(result.content)).toMatch(/^ERROR:/);
-      expect(String(result.content)).toContain("waiting for user approval");
+      const message = toolFailure(result, ToolErrorCode.CommandDenied);
+      expect(message).toContain("waiting for user approval");
       expect(childProvider.sawUserText("new info")).toBe(false);
     } finally {
       h.dispose();
@@ -322,7 +325,7 @@ describe("child approval routing", () => {
     const { h, handle } = makeParentWithChild([{ text: "child says done" }]);
     try {
       const sent = await h.internals._execSend({ to: "worker-1", content: "report status" });
-      expect(String(sent.content)).toContain("sent");
+      expect(toolSuccess(sent)).toContain("sent");
 
       await waitFor(() => handle.lastOutcome === "completed");
       const agentResult = h.session.log.find((e) => e.type === "agent_result");
@@ -348,7 +351,7 @@ describe("child approval routing", () => {
         return "slow done";
       };
       const sent = await h.internals._execSend({ to: "worker-1", content: "start slow work" });
-      expect(String(sent.content)).toContain("sent");
+      expect(toolSuccess(sent)).toContain("sent");
       expect(handle.lifecycle).toBe("running");
 
       h.session.interruptAllChildAgents();

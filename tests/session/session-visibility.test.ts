@@ -23,6 +23,7 @@ import {
   waitFor,
   type SessionHarness,
 } from "../helpers/session-harness.js";
+import { toolSuccess } from "../helpers/tool-result.js";
 
 // 网络重试的真实退避是 5/10/20/40/80 秒；本文件的断言只关心日志条目，
 // 不关心等待时长，因此把睡眠替换为空实现，避免一条用例阻塞两分半。
@@ -417,7 +418,7 @@ describe("ask subscription", () => {
       h.session.subscribeAsk(() => seen.push(h.session.getPendingAsk()?.id ?? null));
 
       const sent = await h.internals._execSend({ to: "worker-1", content: "write it" });
-      expect(String(sent.content)).toContain("sent");
+      expect(toolSuccess(sent)).toContain("sent");
       await waitFor(() => seen.includes("approval-child"));
       expect(h.session.getPendingAsk()?.id).toBe("approval-child");
     } finally {

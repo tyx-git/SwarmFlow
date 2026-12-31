@@ -8,6 +8,7 @@ import JSZip from "jszip";
 import { Session } from "../../src/session/session.js";
 import { resolveImageRef, extractAndSaveImages } from "../../src/attachments/image-store.js";
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
+import { toolSuccess } from "../helpers/tool-result.js";
 
 // All four document formats below are real minimal files run through the real
 // converters. No module mock here: the test runner loads every test file's top level
@@ -293,12 +294,13 @@ describe("Session file attachment integration", () => {
         { path: pdfPath, start_line: 1, end_line: 5 },
         { projectRoot: dir, sessionArtifactsDir: artifactsDir },
       );
-      expect(readResult.content).toContain("Auto-extracted Markdown view");
-      expect(readResult.content).toContain(pdfPath);
-      expect(readResult.content).toContain("This is converted PDF body line 1.");
+      const readText = toolSuccess(readResult);
+      expect(readText).toContain("Auto-extracted Markdown view");
+      expect(readText).toContain(pdfPath);
+      expect(readText).toContain("This is converted PDF body line 1.");
       // Line structure must survive projection: 300 source lines, not one blob.
-      expect(readResult.content).toContain("line 2.");
-      expect(readResult.content).not.toContain("line 1. This is converted PDF body line 2.");
+      expect(readText).toContain("line 2.");
+      expect(readText).not.toContain("line 1. This is converted PDF body line 2.");
     } finally {
       rmSync(dir, { recursive: true, force: true });
       rmSync(artifactsDir, { recursive: true, force: true });
@@ -323,16 +325,18 @@ describe("Session file attachment integration", () => {
         { path: docxPath, start_line: 1, end_line: 4 },
         { projectRoot: dir, sessionArtifactsDir: artifactsDir },
       );
-      expect(docxResult.content).toContain("DOCX source");
-      expect(docxResult.content).toContain("Docx body text");
+      const docxText = toolSuccess(docxResult);
+      expect(docxText).toContain("DOCX source");
+      expect(docxText).toContain("Docx body text");
 
       const xlsxResult = await executeTool(
         "read_file",
         { path: xlsxPath, start_line: 1, end_line: 6 },
         { projectRoot: dir, sessionArtifactsDir: artifactsDir },
       );
-      expect(xlsxResult.content).toContain("XLSX source");
-      expect(xlsxResult.content).toContain("| alpha | 1 |");
+      const xlsxText = toolSuccess(xlsxResult);
+      expect(xlsxText).toContain("XLSX source");
+      expect(xlsxText).toContain("| alpha | 1 |");
     } finally {
       rmSync(dir, { recursive: true, force: true });
       rmSync(artifactsDir, { recursive: true, force: true });
@@ -355,11 +359,12 @@ describe("Session file attachment integration", () => {
         { projectRoot: dir, sessionArtifactsDir: artifactsDir },
       );
 
-      expect(result.content).toContain("PPTX source");
-      expect(result.content).toContain("## Slide 1");
-      expect(result.content).toContain("Roadmap overview");
-      expect(result.content).toContain("## Slide 2");
-      expect(result.content).toContain("Risks and mitigations");
+      const text = toolSuccess(result);
+      expect(text).toContain("PPTX source");
+      expect(text).toContain("## Slide 1");
+      expect(text).toContain("Roadmap overview");
+      expect(text).toContain("## Slide 2");
+      expect(text).toContain("Risks and mitigations");
     } finally {
       rmSync(dir, { recursive: true, force: true });
       rmSync(artifactsDir, { recursive: true, force: true });

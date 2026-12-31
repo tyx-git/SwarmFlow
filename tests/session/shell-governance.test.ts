@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { shell } from "../../src/platform/index.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 import { makeSession, makeTempDir } from "./minimal-session.js";
 
 describe("shell governance", () => {
@@ -19,8 +21,9 @@ describe("shell governance", () => {
         { command, timeout: 30 },
         { projectRoot: root },
       );
-      expect(result.content).toContain("ERROR: Command exited with code 7");
-      expect(result.content).toContain("EXIT CODE: 7");
+      const message = toolFailure(result, ToolErrorCode.BashNonZeroExit);
+      expect(message).toContain("EXIT CODE: 7");
+      expect(message).not.toContain("ERROR: Command exited with code");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -38,8 +41,9 @@ describe("shell governance", () => {
         { command, timeout: 30 },
         { projectRoot: process.cwd() },
       );
-      expect(result.content).not.toContain("super-secret-value");
-      expect(result.content).toContain("EXIT CODE: 0");
+      const message = toolSuccess(result);
+      expect(message).not.toContain("super-secret-value");
+      expect(message).toContain("EXIT CODE: 0");
     } finally {
       if (prev === undefined) {
         delete process.env["AGENTFLOW_TEST_SECRET"];
@@ -58,9 +62,10 @@ describe("shell governance", () => {
         { command: "pwd", cwd: externalRoot, timeout: 30 },
         { projectRoot },
       );
-      expect(result.content).toContain("STDOUT:");
-      expect(result.content).toContain(externalRoot);
-      expect(result.content).toContain("EXIT CODE: 0");
+      const message = toolSuccess(result);
+      expect(message).toContain("STDOUT:");
+      expect(message).toContain(externalRoot);
+      expect(message).toContain("EXIT CODE: 0");
     } finally {
       rmSync(projectRoot, { recursive: true, force: true });
       rmSync(externalRoot, { recursive: true, force: true });

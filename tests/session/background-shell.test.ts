@@ -202,16 +202,16 @@ describe("background shell tools", () => {
         id: "demo",
         command: `${printCommand("hello")}; ${sleepCommand(0.2)}; ${printCommand("done")}`,
       }) as ToolResult;
-      expect(started.content).toContain("Started background shell 'demo'");
-      expect(started.content).toContain("read_file");
-      expect(started.content).toContain("tail_lines=200");
+      expect(started.message).toContain("Started background shell 'demo'");
+      expect(started.message).toContain("read_file");
+      expect(started.message).toContain("tail_lines=200");
 
       const waited = await (session as any)._execAwaitEvent() as ToolResult;
       // await_event wakes on system_notice (shell exit) and/or shell-state racers; shell lines use
       // _buildShellReport() contains the shell status without a separate banner.
-      expect(waited.content).toMatch(/Waited for \d+s —/);
-      expect(waited.content).toContain("[demo]");
-      expect(waited.content).toContain("exited");
+      expect(waited.message).toMatch(/Waited for \d+s —/);
+      expect(waited.message).toContain("[demo]");
+      expect(waited.message).toContain("exited");
 
       const entry = (session as any)._shellManager.getShellEntry("demo") as { logPath: string } | null;
       expect(entry).toBeTruthy();
@@ -278,7 +278,7 @@ describe("background shell tools", () => {
       await new Promise((r) => setTimeout(r, 200));
 
       const killed = (await sm.execKillShell({ ids: ["treekill"] })) as ToolResult;
-      expect(killed.content).toContain("killed");
+      expect(killed.message).toContain("killed");
 
       // After kill, status must be "killed" — confirms `close` actually
       // fired (or the synchronous flip held). Either way: no zombie.
@@ -304,8 +304,8 @@ describe("background shell tools", () => {
         id: "dev-server",
         command: printCommand("v2"),
       }) as ToolResult;
-      expect(restarted.content).toContain("Started background shell 'dev-server'");
-      expect(restarted.content).toContain("previous log (id was reused):");
+      expect(restarted.message).toContain("Started background shell 'dev-server'");
+      expect(restarted.message).toContain("previous log (id was reused):");
 
       // Verify an archived file actually exists on disk.
       const entry = sm.getShellEntry("dev-server");
@@ -331,8 +331,8 @@ describe("background shell tools", () => {
         id: "long",
         command: "echo other",
       }) as ToolResult;
-      expect(conflict.content).toContain("already tracked and running");
-      expect(conflict.content).toContain("kill_shell");
+      expect(conflict.message).toContain("already tracked and running");
+      expect(conflict.message).toContain("kill_shell");
     } finally {
       await killShellAndWait((session as any)._shellManager, ["long"]);
       await session.close();
@@ -463,7 +463,7 @@ describe("background shell tools", () => {
         { path: entry!.logPath, tail_lines: 200 },
         { projectRoot: root, sessionArtifactsDir: artifacts },
       ) as ToolResult;
-      const tailLines = tail.content.split("\n");
+      const tailLines = tail.message.split("\n");
       expect(tailLines[0]).toMatch(/^\[Lines 1301-1500 of 1500 \| mtime_ms=\d+ \| size_bytes=\d+\]$/);
       expect(tailLines.slice(1)).toEqual(
         Array.from({ length: 200 }, (_, index) => `big-${String(1301 + index).padStart(4, "0")}`),
@@ -474,7 +474,7 @@ describe("background shell tools", () => {
         { path: entry!.logPath },
         { projectRoot: root, sessionArtifactsDir: artifacts },
       ) as ToolResult;
-      const headLines = head.content.split("\n");
+      const headLines = head.message.split("\n");
       expect(headLines[0]).toMatch(/^\[Lines 1-1500 of 1500 \| mtime_ms=\d+ \| size_bytes=\d+\]$/);
       expect(headLines.slice(1)).toEqual(
         Array.from({ length: 1500 }, (_, index) => `big-${String(index + 1).padStart(4, "0")}`),
@@ -581,7 +581,7 @@ describe("background shell tools", () => {
           return { id: entry.id, logPath: entry.logPath };
         },
       });
-      const text = typeof result === "string" ? result : (result as ToolResult).content;
+      const text = typeof result === "string" ? result : (result as ToolResult).message;
 
       expect(text).toContain("MOVED TO BACKGROUND");
       expect(text).toContain("shell-1");
@@ -617,7 +617,7 @@ describe("background shell tools", () => {
         id: "stubborn",
         command: 'trap "" TERM; printf armed; while :; do sleep 0.2; done',
       }) as ToolResult;
-      expect(started.content).toContain("Started background shell 'stubborn'");
+      expect(started.message).toContain("Started background shell 'stubborn'");
 
       const entry = sm.getShellEntry("stubborn")!;
       const child = entry.process;
@@ -688,7 +688,7 @@ describe("await_event blocking semantics", () => {
       const result = (await (session as any)._execAwaitEvent()) as ToolResult;
       const elapsedMs = Date.now() - started;
 
-      expect(result.content).toContain("Returned immediately — nothing is running");
+      expect(result.message).toContain("Returned immediately — nothing is running");
       // 没有可等对象时绝不能进入阻塞：这是防止对着已结束的子 agent 空等的熔断。
       expect(elapsedMs).toBeLessThan(1000);
     } finally {
@@ -712,7 +712,7 @@ describe("await_event blocking semantics", () => {
 
       // 必须真的阻塞到 shell 退出，而不是立刻超时返回。
       expect(elapsedMs).toBeGreaterThanOrEqual(350);
-      expect(result.content).toMatch(/Waited for \d+s —new message arrived\./);
+      expect(result.message).toMatch(/Waited for \d+s —new message arrived\./);
     } finally {
       await session.close();
       removeTempDir(root);
@@ -732,7 +732,7 @@ describe("await_event blocking semantics", () => {
       expect(session.deliverMessage("user", "urgent instruction")).toEqual({ accepted: true });
 
       const result = await pending;
-      expect(result.content).toMatch(/new message arrived/);
+      expect(result.message).toMatch(/new message arrived/);
     } finally {
       await killShellAndWait((session as any)._shellManager, ["holder"]);
       await session.close();
@@ -755,8 +755,8 @@ describe("await_event blocking semantics", () => {
 
       expect(elapsedMs).toBeGreaterThanOrEqual(350);
       expect(elapsedMs).toBeLessThan(3000);
-      expect(result.content).toMatch(/ceiling reached/);
-      expect(result.content).toContain("still no events");
+      expect(result.message).toMatch(/ceiling reached/);
+      expect(result.message).toContain("still no events");
     } finally {
       await killShellAndWait((session as any)._shellManager, ["stuck"]);
       await session.close();

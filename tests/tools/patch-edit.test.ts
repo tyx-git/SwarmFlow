@@ -10,8 +10,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { ToolErrorCode } from "../../src/providers/response.js";
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
 import { buildToolExecutors } from "../../src/tools/runtime/runtime.js";
+import { asToolResult, toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 const cleanup: string[] = [];
 
@@ -46,19 +48,19 @@ describe("edit patch tool", () => {
       root,
       wrap("*** Add File: nested/new.txt\n+hello\n+world"),
     );
-    expect(result.content).toBe(
+    expect(toolSuccess(result)).toBe(
       "Success. Updated the following files:\nA nested/new.txt",
     );
     expect(readFileSync(join(root, "nested", "new.txt"), "utf8")).toBe(
       "hello\nworld\n",
     );
-    expect(result.metadata["changedPaths"]).toEqual([
+    expect(asToolResult(result).metadata["changedPaths"]).toEqual([
       resolve(root, "nested", "new.txt"),
     ]);
-    expect(result.metadata["patchFiles"]).toEqual([
+    expect(asToolResult(result).metadata["patchFiles"]).toEqual([
       { kind: "A", path: "nested/new.txt" },
     ]);
-    expect(result.metadata["fileModifyDataList"]).toHaveLength(1);
+    expect(asToolResult(result).metadata["fileModifyDataList"]).toHaveLength(1);
   });
 
   it("updates a CRLF file while preserving its line endings", async () => {
@@ -70,7 +72,7 @@ describe("edit patch tool", () => {
       wrap("*** Update File: lines.txt\n@@\n one\n-two\n+TWO\n three"),
     );
     expect(readFileSync(file, "utf8")).toBe("one\r\nTWO\r\nthree\r\n");
-    expect(result.content).toBe(
+    expect(toolSuccess(result)).toBe(
       "Success. Updated the following files:\nM lines.txt",
     );
   });
@@ -93,7 +95,7 @@ describe("edit patch tool", () => {
       ].join("\n")),
     );
 
-    expect(result.content).toBe(
+    expect(toolSuccess(result)).toBe(
       [
         "Success. Updated the following files:",
         "A nested/new.txt",
@@ -128,17 +130,17 @@ describe("edit patch tool", () => {
     expect(readFileSync(join(root, "renamed", "dir", "name.txt"), "utf8")).toBe(
       "new content\n",
     );
-    expect(result.content).toBe(
+    expect(toolSuccess(result)).toBe(
       "Success. Updated the following files:\nM renamed/dir/name.txt",
     );
-    expect(result.metadata["patchFiles"]).toEqual([
+    expect(asToolResult(result).metadata["patchFiles"]).toEqual([
       { kind: "M", path: "renamed/dir/name.txt", from: "old/name.txt" },
     ]);
-    expect(result.metadata["changedPaths"]).toEqual(expect.arrayContaining([
+    expect(asToolResult(result).metadata["changedPaths"]).toEqual(expect.arrayContaining([
       resolve(root, "old", "name.txt"),
       resolve(root, "renamed", "dir", "name.txt"),
     ]));
-    expect(result.metadata["fileModifyDataList"]).toMatchObject([{
+    expect(asToolResult(result).metadata["fileModifyDataList"]).toMatchObject([{
       filePath: resolve(root, "renamed", "dir", "name.txt"),
       mode: "replace",
       hunks: [{ additions: ["new content"] }],
@@ -161,13 +163,13 @@ describe("edit patch tool", () => {
       ),
     );
 
-    expect(result.content).toContain("Failed to read file to update");
-    expect(result.content).toContain("Applied before the failure:");
-    expect(result.content).toContain("created.txt");
-    expect(result.metadata["patchFiles"]).toEqual([
+    expect(toolFailure(result, ToolErrorCode.PatchApply)).toContain("Failed to read file to update");
+    expect(toolFailure(result, ToolErrorCode.PatchApply)).toContain("Applied before the failure:");
+    expect(toolFailure(result, ToolErrorCode.PatchApply)).toContain("created.txt");
+    expect(asToolResult(result).metadata["patchFiles"]).toEqual([
       { kind: "A", path: "created.txt" },
     ]);
-    expect(result.metadata["changedPaths"]).toEqual([
+    expect(asToolResult(result).metadata["changedPaths"]).toEqual([
       resolve(root, "created.txt"),
     ]);
     expect(readFileSync(join(root, "created.txt"), "utf8")).toBe("hello\n");
@@ -176,7 +178,7 @@ describe("edit patch tool", () => {
   it("rejects a call without a patch payload", async () => {
     const root = makeRoot();
     const result = await executeTool("edit", {}, { projectRoot: root });
-    expect(result.content).toContain("edit requires a patch");
+    expect(toolFailure(result, ToolErrorCode.ToolArgInvalid)).toContain("edit requires a patch");
   });
 
   it("rejects patch arguments instead of reading them from JSON", async () => {
@@ -186,15 +188,15 @@ describe("edit patch tool", () => {
       wrap("*** Add File: a.txt\n+hello"),
       { patch: "*** Begin Patch\n*** End Patch" },
     );
-    expect(result.content).toContain("edit takes no arguments");
+    expect(toolFailure(result, ToolErrorCode.ToolArgInvalid)).toContain("edit takes no arguments");
     expect(existsSync(join(root, "a.txt"))).toBe(false);
   });
 
   it("returns a parse error for a malformed patch", async () => {
     const root = makeRoot();
     const result = await runPatch(root, "not a patch");
-    expect(result.content).toBe(
-      "ERROR: Invalid patch: The first line of the patch must be '*** Begin Patch'",
+    expect(toolFailure(result, ToolErrorCode.PatchParse)).toBe(
+      "Invalid patch: The first line of the patch must be '*** Begin Patch'",
     );
   });
 
@@ -204,7 +206,7 @@ describe("edit patch tool", () => {
       root,
       wrap("*** Add File: ../outside.txt\n+nope"),
     );
-    expect(result.content).toContain("outside the project root boundary");
+    expect(toolFailure(result, ToolErrorCode.CommandDenied)).toContain("outside the project root boundary");
     expect(existsSync(join(root, "..", "outside.txt"))).toBe(false);
   });
 
@@ -214,7 +216,7 @@ describe("edit patch tool", () => {
       root,
       wrap("*** Add File: binary.txt\n+abc\0def"),
     );
-    expect(result.content).toContain("binary file");
+    expect(toolFailure(result, ToolErrorCode.PatchApply)).toContain("binary file");
     expect(existsSync(join(root, "binary.txt"))).toBe(false);
   });
 
@@ -233,7 +235,7 @@ describe("edit patch tool", () => {
         ].join("\n"),
       ),
     );
-    expect(result.content).toContain("Move target is the same as source");
+    expect(toolFailure(result, ToolErrorCode.PatchParse)).toContain("Move target is the same as source");
     expect(readFileSync(join(root, "same.txt"), "utf8")).toBe("old\n");
   });
 
@@ -251,7 +253,9 @@ describe("edit patch tool", () => {
     const result = await executors["edit"]!({}, {
       toolPayload: wrap("*** Add File: reload.txt\n+hello"),
     });
-    expect(typeof result).not.toBe("string");
+    expect(toolSuccess(result)).toBe(
+      "Success. Updated the following files:\nA reload.txt",
+    );
     expect(touched).toEqual([resolve(root, "reload.txt")]);
   });
 });
@@ -263,7 +267,7 @@ describe("edit missing update target", () => {
       root,
       wrap("*** Update File: missing.txt\n@@\n-x\n+y"),
     );
-    expect(result.content).toContain("Failed to read file to update");
-    expect(result.content).toContain("missing.txt");
+    expect(toolFailure(result, ToolErrorCode.PatchApply)).toContain("Failed to read file to update");
+    expect(toolFailure(result, ToolErrorCode.PatchApply)).toContain("missing.txt");
   });
 });

@@ -16,6 +16,10 @@ function toolResultsOf(call: Array<Record<string, unknown>>) {
     .map((m) => ({ id: String(m["tool_call_id"]), content: String(m["content"]) }));
 }
 
+function toolResultMessages(call: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
+  return call.filter((m) => m["role"] === "tool_result");
+}
+
 function assistantToolCallIds(call: Array<Record<string, unknown>>): string[] {
   const ids: string[] = [];
   for (const m of call) {
@@ -55,8 +59,11 @@ describe("batch tool results reach the model context", () => {
       expect(results.map((r) => r.id)).toEqual(["call-a", "call-b", "call-c"]);
       expect(results[0]).toEqual({ id: "call-a", content: "OUTPUT-OF:echo ALPHA" });
       expect(results[1]).toEqual({ id: "call-b", content: "OUTPUT-OF:echo BETA" });
-      expect(results[2]?.content.startsWith("ERROR:")).toBe(true);
+      expect(results[2]?.content.startsWith("Error: ")).toBe(true);
       expect(results[2]?.content).toContain("boom");
+      // 结构化失败标志与文案前缀必须一致：前缀只由日志工厂加一次。
+      expect(toolResultMessages(secondRequest)[2]?.["is_error"]).toBe(true);
+      expect(toolResultMessages(secondRequest)[0]?.["is_error"]).toBe(false);
     } finally {
       h.dispose();
     }

@@ -10,7 +10,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { SafePathError, safePath } from "../../src/security/path.js";
+import { isSafePathError, safePath, type SafePathErrorDetails } from "../../src/security/path.js";
+import type { SystemError } from "../../src/lib/errors.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -18,14 +19,14 @@ function makeTempDir(prefix: string): string {
 
 function expectSafePathError(
   fn: () => unknown,
-  code: SafePathError["code"],
-): SafePathError {
+  code: SafePathErrorDetails["reason"],
+): SystemError & { details: SafePathErrorDetails } {
   try {
     fn();
   } catch (e) {
-    expect(e).toBeInstanceOf(SafePathError);
-    expect((e as SafePathError).code).toBe(code);
-    return e as SafePathError;
+    if (!isSafePathError(e)) throw e;
+    expect(e.details.reason).toBe(code);
+    return e;
   }
   throw new Error(`Expected SafePathError(${code}) but no error was thrown`);
 }

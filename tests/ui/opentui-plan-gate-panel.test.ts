@@ -9,7 +9,7 @@ import { createRoot, flushSync } from "@opentui/react";
 import { createTestRenderer } from "@opentui/core/testing";
 import type { InputRenderable } from "@opentui/core";
 
-import { AskPendingError, toPendingAskUi, type AgentQuestion, type PendingAskUi } from "../../src/session/ask.js";
+import { isAskPendingError, toPendingAskUi, type AgentQuestion, type PendingAskUi } from "../../src/session/ask.js";
 import { execPresentPlan } from "../../src/session/ask-flow.js";
 import { createDisplayTheme } from "../../external/opentui/display/theme/default-theme.js";
 import { AskPanelView } from "../../external/opentui/display/panels/ask-panel.js";
@@ -32,8 +32,8 @@ function openPlanAsk(): AgentQuestion {
   } catch (error) {
     thrown = error;
   }
-  expect(thrown).toBeInstanceOf(AskPendingError);
-  return (thrown as AskPendingError).ask as AgentQuestion;
+  expect(isAskPendingError(thrown)).toBe(true);
+  return (thrown as { details: { ask: AgentQuestion } }).details.ask;
 }
 
 async function renderGate(language: "zh" | "en", selectedIndex: number) {

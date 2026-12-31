@@ -8,6 +8,8 @@ import {
   type ArgRepairKind,
 } from "../../src/tools/runtime/arg-repair.js";
 import { argRequiredStringArray, argOptionalPath } from "../../src/tools/runtime/arg-validation.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
+import { toolFailure } from "../helpers/tool-result.js";
 
 describe("repairToStringArray — the four shape repairs", () => {
   it("parses a stringified JSON array", () => {
@@ -74,7 +76,7 @@ describe("repairToStringArray — the four shape repairs", () => {
   it("argRequiredStringArray still errors on unrepairable input", () => {
     const r = argRequiredStringArray("kill_shell", { ids: 5 }, "ids");
     expect(Array.isArray(r)).toBe(false);
-    expect((r as { content?: string }).content ?? "").toContain("must be an array of strings");
+    expect(toolFailure(r, ToolErrorCode.ToolArgInvalid)).toBe("Invalid arguments for kill_shell: 'ids' must be an array of strings.");
   });
 });
 
@@ -120,7 +122,7 @@ describe("argOptionalPath", () => {
   });
   it("errors on a non-string path", () => {
     const r = argOptionalPath("spawn", { template_path: 7 }, "template_path");
-    expect((r as { content?: string }).content ?? "").toContain("must be a string");
+    expect(toolFailure(r, ToolErrorCode.ToolArgInvalid)).toBe("Invalid arguments for spawn: 'template_path' must be a string.");
   });
 });
 

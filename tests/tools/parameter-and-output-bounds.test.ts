@@ -14,15 +14,27 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { executeTool } from "../../src/tools/runtime/dispatch.js";
+import { executeTool, type ExecuteToolContext } from "../../src/tools/runtime/dispatch.js";
 import { shell } from "../../src/platform/index.js";
 import { truncateMiddle } from "../../src/tools/runtime/output-truncation.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
+
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
 const isPowerShell = shell.kind === "pwsh" || shell.kind === "powershell";
+
+/** 这些用例断言的都是成功路径：执行工具后取出给模型看的文本。 */
+async function runTool(
+  name: string,
+  args: Record<string, unknown>,
+  ctx: ExecuteToolContext,
+): Promise<string> {
+  return toolSuccess(await executeTool(name, args, ctx));
+}
 
 describe("read_file improvements", () => {
   it("accepts offset/limit aliases for start_line/end_line", async () => {
@@ -31,15 +43,15 @@ describe("read_file improvements", () => {
       const lines = Array.from({ length: 30 }, (_, i) => `line${i + 1}`).join("\n");
       writeFileSync(join(root, "a.txt"), lines, "utf-8");
 
-      const r = await executeTool(
+      const r = await runTool(
         "read_file",
         { path: "a.txt", offset: 5, limit: 3 },
         { projectRoot: root },
       );
-      expect(r.content).toContain("line5");
-      expect(r.content).toContain("line6");
-      expect(r.content).toContain("line7");
-      expect(r.content).not.toContain("line8");
+      expect(r).toContain("line5");
+      expect(r).toContain("line6");
+      expect(r).toContain("line7");
+      expect(r).not.toContain("line8");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -50,13 +62,13 @@ describe("read_file improvements", () => {
     try {
       const huge = "x".repeat(6000);
       writeFileSync(join(root, "big.txt"), `before\n${huge}\nafter\n`, "utf-8");
-      const r = await executeTool("read_file", { path: "big.txt" }, { projectRoot: root });
-      expect(r.content).toContain("line truncated at 5000 chars");
-      expect(r.content).toContain("1 line exceeded 5000 chars");
-      expect(r.content).toContain("(longest 6000)");
-      expect(r.content).toContain("max_line_chars=6000");
-      expect(r.content).toContain("before");
-      expect(r.content).toContain("after");
+      const r = await runTool("read_file", { path: "big.txt" }, { projectRoot: root });
+      expect(r).toContain("line truncated at 5000 chars");
+      expect(r).toContain("1 line exceeded 5000 chars");
+      expect(r).toContain("(longest 6000)");
+      expect(r).toContain("max_line_chars=6000");
+      expect(r).toContain("before");
+      expect(r).toContain("after");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -67,9 +79,9 @@ describe("read_file improvements", () => {
     try {
       const line = "y".repeat(3500);
       writeFileSync(join(root, "mid.txt"), `${line}\n`, "utf-8");
-      const r = await executeTool("read_file", { path: "mid.txt" }, { projectRoot: root });
-      expect(r.content).toContain(line);
-      expect(r.content).not.toContain("truncated");
+      const r = await runTool("read_file", { path: "mid.txt" }, { projectRoot: root });
+      expect(r).toContain(line);
+      expect(r).not.toContain("truncated");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -80,13 +92,13 @@ describe("read_file improvements", () => {
     try {
       const huge = "z".repeat(6000);
       writeFileSync(join(root, "big.txt"), `before\n${huge}\nafter\n`, "utf-8");
-      const r = await executeTool(
+      const r = await runTool(
         "read_file",
         { path: "big.txt", max_line_chars: 6000 },
         { projectRoot: root },
       );
-      expect(r.content).toContain(huge);
-      expect(r.content).not.toContain("truncated");
+      expect(r).toContain(huge);
+      expect(r).not.toContain("truncated");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -101,13 +113,13 @@ describe("list_dir improvements", () => {
       for (let i = 0; i < 12; i++) {
         writeFileSync(join(root, `f${i}.txt`), "hi", "utf-8");
       }
-      const r = await executeTool(
+      const r = await runTool(
         "list_dir",
         { path: ".", max_entries: 5 },
         { projectRoot: root },
       );
-      expect(r.content).toContain("[2 B]"); // size suffix
-      expect(r.content).toMatch(/Output truncated at 5 entries/);
+      expect(r).toContain("[2 B]"); // size suffix
+      expect(r).toMatch(/Output truncated at 5 entries/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -120,17 +132,17 @@ describe("list_dir improvements", () => {
       writeFileSync(join(root, "node_modules", "pkg.json"), "{}", "utf-8");
       writeFileSync(join(root, "main.ts"), "// hi", "utf-8");
 
-      const skipped = await executeTool("list_dir", { path: "." }, { projectRoot: root });
-      expect(skipped.content).toContain("main.ts");
-      expect(skipped.content).not.toContain("pkg.json");
-      expect(skipped.content).toMatch(/Skipped \d+ excluded/);
+      const skipped = await runTool("list_dir", { path: "." }, { projectRoot: root });
+      expect(skipped).toContain("main.ts");
+      expect(skipped).not.toContain("pkg.json");
+      expect(skipped).toMatch(/Skipped \d+ excluded/);
 
-      const explicit = await executeTool(
+      const explicit = await runTool(
         "list_dir",
         { path: "node_modules" },
         { projectRoot: root },
       );
-      expect(explicit.content).toContain("pkg.json");
+      expect(explicit).toContain("pkg.json");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -145,15 +157,15 @@ describe("glob improvements", () => {
       writeFileSync(join(root, "nested", "deep.ts"), "//", "utf-8");
       writeFileSync(join(root, "top.ts"), "//", "utf-8");
 
-      const r = await executeTool(
+      const r = await runTool(
         "glob",
         { pattern: "*.ts" },
         { projectRoot: root },
       );
       // Both files should match because the slashless `*.ts` is auto-prefixed
       // with `**/` to match anywhere in the tree.
-      expect(r.content).toContain("top.ts");
-      expect(r.content).toContain("deep.ts");
+      expect(r).toContain("top.ts");
+      expect(r).toContain("deep.ts");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -165,12 +177,12 @@ describe("glob improvements", () => {
       for (let i = 0; i < 6; i++) {
         writeFileSync(join(root, `f${i}.md`), "x", "utf-8");
       }
-      const r = await executeTool(
+      const r = await runTool(
         "glob",
         { pattern: "*.md", limit: 3 },
         { projectRoot: root },
       );
-      expect(r.content).toMatch(/Showing 3 of 6 matches/);
+      expect(r).toMatch(/Showing 3 of 6 matches/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -186,7 +198,7 @@ describe("grep improvements", () => {
         "loadUser()\nload_user()\nLoadUser()\nunrelated()\n",
         "utf-8",
       );
-      const r = await executeTool(
+      const r = await runTool(
         "grep",
         {
           pattern: ["loadUser", "load_user", "LoadUser"],
@@ -195,10 +207,10 @@ describe("grep improvements", () => {
         },
         { projectRoot: root },
       );
-      expect(r.content).toContain("loadUser()");
-      expect(r.content).toContain("load_user()");
-      expect(r.content).toContain("LoadUser()");
-      expect(r.content).not.toContain("unrelated()");
+      expect(r).toContain("loadUser()");
+      expect(r).toContain("load_user()");
+      expect(r).toContain("LoadUser()");
+      expect(r).not.toContain("unrelated()");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -208,13 +220,13 @@ describe("grep improvements", () => {
     const root = makeTempDir("swarmflow-grep-smartcase-");
     try {
       writeFileSync(join(root, "a.ts"), "FooBar\nfoobar\n", "utf-8");
-      const r = await executeTool(
+      const r = await runTool(
         "grep",
         { pattern: "foobar", path: ".", output_mode: "content" },
         { projectRoot: root },
       );
-      expect(r.content).toContain("FooBar");
-      expect(r.content).toContain("foobar");
+      expect(r).toContain("FooBar");
+      expect(r).toContain("foobar");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -224,13 +236,13 @@ describe("grep improvements", () => {
     const root = makeTempDir("swarmflow-grep-icase-off-");
     try {
       writeFileSync(join(root, "a.ts"), "FooBar\nfoobar\n", "utf-8");
-      const r = await executeTool(
+      const r = await runTool(
         "grep",
         { pattern: "foobar", path: ".", output_mode: "content", "-i": false },
         { projectRoot: root },
       );
-      expect(r.content).toContain("foobar");
-      expect(r.content).not.toContain("FooBar");
+      expect(r).toContain("foobar");
+      expect(r).not.toContain("FooBar");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -241,7 +253,7 @@ describe("grep improvements", () => {
     try {
       const lines = Array.from({ length: 30 }, () => "needle").join("\n");
       writeFileSync(join(root, "a.ts"), lines, "utf-8");
-      const r = await executeTool(
+      const r = await runTool(
         "grep",
         {
           pattern: "needle",
@@ -251,7 +263,7 @@ describe("grep improvements", () => {
         },
         { projectRoot: root },
       );
-      expect(r.content).toContain("more matches in this file");
+      expect(r).toContain("more matches in this file");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -267,16 +279,16 @@ describe("bash spill", () => {
       const cmd = isPowerShell
         ? 'Write-Output ("X" * 250000)'
         : "yes 'X' | head -n 130000";
-      const r = await executeTool(
+      const r = await runTool(
         "bash",
         { command: cmd, timeout: 30 },
         { projectRoot: root, sessionArtifactsDir: artifacts },
       );
-      expect(r.content).toContain("EXIT CODE: 0");
-      expect(r.content).toContain("[truncated");
-      expect(r.content).toMatch(/Full untruncated output saved to: .+\.log/);
+      expect(r).toContain("EXIT CODE: 0");
+      expect(r).toContain("[truncated");
+      expect(r).toMatch(/Full untruncated output saved to: .+\.log/);
       // The spill file should exist and contain the full output.
-      const spillMatch = r.content.match(/saved to: (.+\.log)/);
+      const spillMatch = r.match(/saved to: (.+\.log)/);
       expect(spillMatch).not.toBeNull();
       const spillPath = spillMatch![1];
       const spilled = readFileSync(spillPath, "utf-8");
@@ -305,15 +317,15 @@ describe("EXCLUDE_DIRS regression: regular files should not be hidden", () => {
       mkdirSync(join(root, "node_modules"));
       writeFileSync(join(root, "node_modules", "should-not-appear.ts"), "//", "utf-8");
 
-      const r = await executeTool(
+      const r = await runTool(
         "glob",
         { pattern: "*" },
         { projectRoot: root },
       );
       // glob 统一使用二进制路径格式（Windows 下也是正斜杠）。
-      expect(r.content).toContain(join(root, "build").replace(/\\/g, "/"));
-      expect(r.content).toContain("main.ts");
-      expect(r.content).not.toContain("should-not-appear.ts");
+      expect(r).toContain(join(root, "build").replace(/\\/g, "/"));
+      expect(r).toContain("main.ts");
+      expect(r).not.toContain("should-not-appear.ts");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -325,10 +337,10 @@ describe("EXCLUDE_DIRS regression: regular files should not be hidden", () => {
       writeFileSync(join(root, "dist"), "binary stub", "utf-8");
       mkdirSync(join(root, "node_modules"));
 
-      const r = await executeTool("list_dir", { path: "." }, { projectRoot: root });
-      expect(r.content).toContain("dist");
+      const r = await runTool("list_dir", { path: "." }, { projectRoot: root });
+      expect(r).toContain("dist");
       // node_modules should still be excluded
-      expect(r.content).toContain("Skipped 1 excluded");
+      expect(r).toContain("Skipped 1 excluded");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -339,13 +351,13 @@ describe("EXCLUDE_DIRS regression: regular files should not be hidden", () => {
     try {
       writeFileSync(join(root, "vendor"), "needle\n", "utf-8");
 
-      const r = await executeTool(
+      const r = await runTool(
         "grep",
         { pattern: "needle", path: ".", output_mode: "files_with_matches" },
         { projectRoot: root },
       );
-      expect(r.content).toContain(join(root, "vendor"));
-      expect(r.content).not.toContain("No matches found");
+      expect(r).toContain(join(root, "vendor"));
+      expect(r).not.toContain("No matches found");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -364,14 +376,14 @@ describe("glob depth guard against circular symlinks", () => {
       writeFileSync(join(root, "a", "real.ts"), "// hi", "utf-8");
 
       const start = Date.now();
-      const r = await executeTool(
+      const r = await runTool(
         "glob",
         { pattern: "*.ts" },
         { projectRoot: root },
       );
       // Must return promptly (depth guard kicks in) and find the real file.
       expect(Date.now() - start).toBeLessThan(5000);
-      expect(r.content).toContain("real.ts");
+      expect(r).toContain("real.ts");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -391,15 +403,20 @@ describe("bash timeout spill threshold", () => {
       const cmd = isPowerShell
         ? '[Console]::Out.Write(("X" * 120000)); [Console]::Out.Flush(); Start-Sleep -Seconds 3'
         : "yes 'X' | head -n 60000 && sleep 3";
-      const r = await executeTool(
-        "bash",
-        { command: cmd, timeout: 1 },
-        { projectRoot: root, sessionArtifactsDir: artifacts },
+      // A timeout is an error result (src/tools/runtime/dispatch.ts:89-98), but
+      // the partial output must still be spilled and announced.
+      const r = toolFailure(
+        await executeTool(
+          "bash",
+          { command: cmd, timeout: 1 },
+          { projectRoot: root, sessionArtifactsDir: artifacts },
+        ),
+        ToolErrorCode.Unknown,
       );
-      expect(r.content).toContain("timed out");
-      expect(r.content).toMatch(/Full untruncated output saved to: .+\.log/);
+      expect(r).toContain("timed out");
+      expect(r).toMatch(/Full untruncated output saved to: .+\.log/);
 
-      const spillMatch = r.content.match(/saved to: (.+\.log)/);
+      const spillMatch = r.match(/saved to: (.+\.log)/);
       expect(spillMatch).not.toBeNull();
       const spilled = readFileSync(spillMatch![1], "utf-8");
       expect(spilled.length).toBeGreaterThan(100_000);
@@ -418,17 +435,17 @@ describe("read_file: offset/limit semantics", () => {
       writeFileSync(join(root, "a.txt"), lines, "utf-8");
 
       // offset=10, limit=3 => lines 10, 11, 12 (NOT 10..3)
-      const r = await executeTool(
+      const r = await runTool(
         "read_file",
         { path: "a.txt", offset: 10, limit: 3 },
         { projectRoot: root },
       );
-      expect(r.content).toContain("L10");
-      expect(r.content).toContain("L11");
-      expect(r.content).toContain("L12");
-      expect(r.content).not.toContain("L13");
+      expect(r).toContain("L10");
+      expect(r).toContain("L11");
+      expect(r).toContain("L12");
+      expect(r).not.toContain("L13");
       // Verify the header reports lines 10-12, not 10-3
-      expect(r.content).toMatch(/Lines 10-12 of 30/);
+      expect(r).toMatch(/Lines 10-12 of 30/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -440,13 +457,12 @@ describe("dispatcher rejects non-positive limit/count args", () => {
     const root = makeTempDir("swarmflow-fix-glob-zero-");
     try {
       writeFileSync(join(root, "a.ts"), "//", "utf-8");
-      const r = await executeTool(
-        "glob",
-        { pattern: "*.ts", limit: 0 },
-        { projectRoot: root },
+      const r = toolFailure(
+        await executeTool("glob", { pattern: "*.ts", limit: 0 }, { projectRoot: root }),
+        ToolErrorCode.ToolArgInvalid,
       );
-      expect(r.content).toContain("Invalid arguments for glob");
-      expect(r.content).toContain("'limit' must be >= 1");
+      expect(r).toContain("Invalid arguments for glob");
+      expect(r).toContain("'limit' must be >= 1");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -455,13 +471,12 @@ describe("dispatcher rejects non-positive limit/count args", () => {
   it("list_dir max_entries=-5 rejected", async () => {
     const root = makeTempDir("swarmflow-fix-list-neg-");
     try {
-      const r = await executeTool(
-        "list_dir",
-        { path: ".", max_entries: -5 },
-        { projectRoot: root },
+      const r = toolFailure(
+        await executeTool("list_dir", { path: ".", max_entries: -5 }, { projectRoot: root }),
+        ToolErrorCode.ToolArgInvalid,
       );
-      expect(r.content).toContain("Invalid arguments for list_dir");
-      expect(r.content).toContain("'max_entries' must be >= 1");
+      expect(r).toContain("Invalid arguments for list_dir");
+      expect(r).toContain("'max_entries' must be >= 1");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -471,13 +486,16 @@ describe("dispatcher rejects non-positive limit/count args", () => {
     const root = makeTempDir("swarmflow-fix-grep-zero-");
     try {
       writeFileSync(join(root, "a.ts"), "needle\n", "utf-8");
-      const r = await executeTool(
-        "grep",
-        { pattern: "needle", path: ".", head_limit: 0 },
-        { projectRoot: root },
+      const r = toolFailure(
+        await executeTool(
+          "grep",
+          { pattern: "needle", path: ".", head_limit: 0 },
+          { projectRoot: root },
+        ),
+        ToolErrorCode.ToolArgInvalid,
       );
-      expect(r.content).toContain("Invalid arguments for grep");
-      expect(r.content).toContain("'head_limit' must be >= 1");
+      expect(r).toContain("Invalid arguments for grep");
+      expect(r).toContain("'head_limit' must be >= 1");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -491,16 +509,16 @@ describe("read_file long-line escape hatch", () => {
     const root = makeTempDir("swarmflow-fix-read-longline-hint-");
     try {
       writeFileSync(join(root, "big.txt"), "before\n" + "x".repeat(170_000) + "\nafter\n", "utf-8");
-      const r = await executeTool("read_file", { path: "big.txt" }, { projectRoot: root });
+      const r = await runTool("read_file", { path: "big.txt" }, { projectRoot: root });
       if (isPowerShell) {
-        expect(r.content).toContain("@(Get-Content");
-        expect(r.content).toContain("may prompt for approval");
+        expect(r).toContain("@(Get-Content");
+        expect(r).toContain("may prompt for approval");
       } else {
-        expect(r.content).toContain("head -n LINE_NUM");
-        expect(r.content).toContain("cut -c FROM-TO");
-        expect(r.content).toContain("pre-approved");
+        expect(r).toContain("head -n LINE_NUM");
+        expect(r).toContain("cut -c FROM-TO");
+        expect(r).toContain("pre-approved");
       }
-      expect(r.content).not.toContain("max_line_chars=");
+      expect(r).not.toContain("max_line_chars=");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -514,17 +532,17 @@ describe("read_file long-line escape hatch", () => {
       const filePath = join(root, "deep", "nested", "big.txt");
       writeFileSync(filePath, "before\n" + "x".repeat(170_000) + "\nafter\n", "utf-8");
 
-      const r = await executeTool(
+      const r = await runTool(
         "read_file",
         { path: "deep/nested/big.txt" },
         { projectRoot: root },
       );
       // Must reference the absolute file path, not just `big.txt`, otherwise
       // the model running the hint from the project root would miss the file.
-      expect(r.content).toContain(filePath);
+      expect(r).toContain(filePath);
       // And the hint should single-quote the path so spaces in the path
       // wouldn't break the command.
-      expect(r.content).toContain(`'${filePath}'`);
+      expect(r).toContain(`'${filePath}'`);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

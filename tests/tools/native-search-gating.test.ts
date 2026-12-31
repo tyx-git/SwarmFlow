@@ -12,13 +12,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
 import { resolveBundledSearchExecutable } from "../../src/tools/exec/search/native-search.js";
-import type { ToolResult } from "../../src/providers/response.js";
+
+import { toolSuccess } from "../helpers/tool-result.js";
 
 const hasRg = resolveBundledSearchExecutable() !== null;
-
-function text(result: string | ToolResult): string {
-  return typeof result === "string" ? result : result.content;
-}
 
 describe("grep with the bundled binary", () => {
   let root: string;
@@ -40,7 +37,7 @@ describe("grep with the bundled binary", () => {
   });
 
   const run = async (args: Record<string, unknown>): Promise<string> =>
-    text(await executeTool("grep", { path: root, ...args }, { projectRoot: root } as never));
+    toolSuccess(await executeTool("grep", { path: root, ...args }, { projectRoot: root } as never));
 
   it("caps matches per file at the default limit_per_file", async () => {
     const out = await run({ pattern: "MATCH", output_mode: "content" });

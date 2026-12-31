@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   resolveRoleModel,
-  RoleModelResolutionError,
 } from "../../src/session/role-model-resolver.js";
+import { ErrorCode } from "../../src/lib/errors.js";
 
 const QUEEN_MODEL = {
   name: "queen-model",
@@ -86,7 +86,7 @@ describe("unified role model resolver", () => {
           thinking_level: "high",
         },
       },
-    })).toThrow(RoleModelResolutionError);
+    })).toThrow(expect.objectContaining({ code: ErrorCode.RoleModelResolution }));
   });
 
   it("uses the child session's persisted model and thinking depth during history restore", () => {

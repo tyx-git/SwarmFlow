@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { TurnIncompleteError } from "../../src/lib/retry.js";
+import { turnIncompleteError } from "../../src/lib/retry.js";
 import { Usage, ProviderResponse } from "../../src/providers/response.js";
 import { EDIT_PATCH } from "../../src/tools/catalog/definitions.js";
 import { makeScriptedSession } from "../helpers/session-harness.js";
@@ -26,7 +26,7 @@ describe("edit retry stream reset", () => {
         (h.provider.calls as unknown[][]).push(structuredClone(messages));
         if (attempt === 1) {
           options?.onTextChunk?.(partial);
-          throw new TurnIncompleteError("stream cut");
+          throw turnIncompleteError("stream cut");
         }
         if (attempt === 2) {
           options?.onToolCallClosed?.({

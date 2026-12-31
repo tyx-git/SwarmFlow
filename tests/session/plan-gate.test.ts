@@ -12,13 +12,15 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  AskPendingError,
+  isAskPendingError,
   toPendingAskUi,
   type AgentQuestion,
   type AgentQuestionDecision,
   type AgentQuestionItem,
 } from "../../src/session/ask.js";
 import { sessionDirName } from "../../src/session/plan-artifact.js";
+import { ToolErrorCode } from "../../src/providers/response.js";
+import { toolFailure } from "../helpers/tool-result.js";
 import { makeSession, makeTempDir } from "./minimal-session.js";
 
 const PLAN_BODY = "*** Begin Plan\n# 计划\n- [ ] 阶段一\n*** End Plan";
@@ -35,8 +37,8 @@ function openGate(session: ReturnType<typeof makeSession>): AgentQuestion {
   } catch (error) {
     thrown = error;
   }
-  expect(thrown).toBeInstanceOf(AskPendingError);
-  return (thrown as AskPendingError).ask as AgentQuestion;
+  expect(isAskPendingError(thrown)).toBe(true);
+  return (thrown as { details: { ask: AgentQuestion } }).details.ask;
 }
 
 describe("present_plan 的入参与状态校验", () => {
@@ -47,20 +49,17 @@ describe("present_plan 的入参与状态校验", () => {
       session.enterPlanMode("把收尾门做实");
 
       const withArgs = (session as any)._execPresentPlan({ content: "# 计划" }, PLAN_BODY);
-      expect(withArgs.isError).toBe(true);
-      expect(withArgs.content).toContain("takes no arguments");
+      expect(toolFailure(withArgs, ToolErrorCode.ToolArgInvalid)).toContain("takes no arguments");
 
       const noPayload = (session as any)._execPresentPlan({}, undefined);
-      expect(noPayload.isError).toBe(true);
-      expect(noPayload.content).toContain("'*** Begin Plan'");
+      expect(toolFailure(noPayload, ToolErrorCode.ToolArgInvalid)).toContain("'*** Begin Plan'");
 
       const blankPayload = (session as any)._execPresentPlan({}, "*** Begin Plan\n   \n*** End Plan");
-      expect(blankPayload.isError).toBe(true);
+      expect(toolFailure(blankPayload, ToolErrorCode.ToolArgInvalid)).toContain("empty plan body");
 
       session.exitPlanMode();
       const outsidePlan = (session as any)._execPresentPlan({}, PLAN_BODY);
-      expect(outsidePlan.isError).toBe(true);
-      expect(outsidePlan.content).toContain("/plan");
+      expect(toolFailure(outsidePlan, ToolErrorCode.CommandDenied)).toContain("/plan");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

@@ -1441,7 +1441,8 @@ describe("session storage lifecycle", () => {
       expect(session.hasPendingTurnToResume()).toBe(false);
       const log = session.log as any[];
       const denied = log.find((entry) => entry.type === "tool_result" && entry.meta?.toolCallId === "approval-call");
-      expect(denied?.content.content).toBe("ERROR: Tool execution denied by user.");
+      expect(denied?.content.content).toBe("Error: Tool execution denied by user.");
+      expect(denied?.meta.isError).toBe(true);
       const interruptedSibling = log.find((entry) => entry.type === "tool_result" && entry.meta?.toolCallId === "bash-call");
       expect(interruptedSibling?.content.content).toContain("partial effects");
       expect(interruptedSibling?.meta.interrupt.partialEffectsPossible).toBe(true);
@@ -1493,7 +1494,8 @@ describe("session storage lifecycle", () => {
       expect(session.hasPendingTurnToResume()).toBe(false);
       const log = session.log as any[];
       const declined = log.find((entry) => entry.type === "tool_result" && entry.meta?.toolCallId === "ask-call");
-      expect(declined?.content.content).toBe("ERROR: User declined to answer the question.");
+      expect(declined?.content.content).toBe("Error: User declined to answer the question.");
+      expect(declined?.meta.isError).toBe(true);
       const workEnd = log.find((entry) => entry.type === "work_end");
       expect(workEnd?.meta.status).toBe("interrupted");
     } finally {

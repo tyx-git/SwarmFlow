@@ -9,8 +9,10 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { ToolErrorCode } from "../../src/providers/response.js";
 import { Session } from "../../src/session/session.js";
 import { executeTool } from "../../src/tools/runtime/dispatch.js";
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -21,16 +23,18 @@ describe("Phase 2 tool validation and grep limits", () => {
     const root = makeTempDir("swarmflow-phase2-basic-");
     try {
       const readBad = await executeTool("read_file", { path: 123 as unknown as string }, { projectRoot: root });
-      expect(readBad.content).toContain("Invalid arguments for read_file");
-      expect(readBad.content).toContain("'path' must be a string");
+      const readBadMessage = toolFailure(readBad, ToolErrorCode.ToolArgInvalid);
+      expect(readBadMessage).toContain("Invalid arguments for read_file");
+      expect(readBadMessage).toContain("'path' must be a string");
 
       const bashBad = await executeTool(
         "bash",
         { command: "echo hi", timeout: 1.5 as unknown as number },
         { projectRoot: root },
       );
-      expect(bashBad.content).toContain("Invalid arguments for bash");
-      expect(bashBad.content).toContain("'timeout' must be an integer");
+      const bashBadMessage = toolFailure(bashBad, ToolErrorCode.ToolArgInvalid);
+      expect(bashBadMessage).toContain("Invalid arguments for bash");
+      expect(bashBadMessage).toContain("'timeout' must be an integer");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -40,10 +44,11 @@ describe("Phase 2 tool validation and grep limits", () => {
     const root = makeTempDir("swarmflow-phase2-time-tool-");
     try {
       const result = await executeTool("time", {}, { projectRoot: root });
-      expect(result.content).toContain("Current local time:");
-      expect(result.content).toContain("Timezone:");
-      expect(result.content).toContain("ISO 8601:");
-      expect(result.content).toMatch(/UTC[+-]\d{2}:\d{2}/);
+      const timeText = toolSuccess(result);
+      expect(timeText).toContain("Current local time:");
+      expect(timeText).toContain("Timezone:");
+      expect(timeText).toContain("ISO 8601:");
+      expect(timeText).toMatch(/UTC[+-]\d{2}:\d{2}/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -59,15 +64,19 @@ describe("Phase 2 tool validation and grep limits", () => {
         { pattern: "a".repeat(301), path: "." },
         { projectRoot: root },
       );
-      expect(tooLong.content).toContain("Invalid arguments for grep");
-      expect(tooLong.content).toContain("max length");
+      const tooLongMessage = toolFailure(tooLong, ToolErrorCode.ToolArgInvalid);
+      // grep 的 pattern 自校验（grep.ts）直接给出裸文案，不经 toolArgError 的
+      // "Invalid arguments for <tool>: " 前缀，故这里断言实际文案而非前缀。
+      expect(tooLongMessage).toBe("'pattern' exceeds max length (301 chars, limit 300).");
 
       const risky = await executeTool(
         "grep",
         { pattern: "(a+)+$", path: "." },
         { projectRoot: root },
       );
-      expect(risky.content).toContain("Regex appears too complex/risky");
+      expect(toolFailure(risky, ToolErrorCode.ToolArgInvalid)).toBe(
+        "Regex appears too complex/risky (nested quantified group).",
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -97,9 +106,10 @@ describe("Phase 2 tool validation and grep limits", () => {
       // 因此无匹配即证明两条限制都生效。
       // native 路径（rg --max-depth / --max-filesize）实施同样的限制，但不报告
       // 跳过的文件数量，故不再断言 JS 实现特有的计数提示。
-      expect(result.content).toContain("No matches found.");
-      expect(result.content).not.toContain("too-deep.txt");
-      expect(result.content).not.toContain("large.txt");
+      const grepText = toolSuccess(result);
+      expect(grepText).toContain("No matches found.");
+      expect(grepText).not.toContain("too-deep.txt");
+      expect(grepText).not.toContain("large.txt");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -116,11 +126,13 @@ describe("Phase 2 tool validation and grep limits", () => {
     // arg-repair.ts), so use a genuinely unrepairable value to hit the error
     // path. Bare-string→array repair is covered in arg-repair.test.ts.
     const killBad = Session.prototype["_execKillAgent"].call(fake, { ids: 5 });
-    expect(killBad.content).toContain("invalid arguments for kill_agent");
-    expect(killBad.isError).toBe(true);
+    expect(toolFailure(killBad, ToolErrorCode.ToolArgInvalid)).toContain(
+      "Invalid arguments for kill_agent",
+    );
 
     const askBad = Session.prototype["_execAsk"].call(fake, { questions: "bad" });
-    expect(askBad.content).toContain("Error: 'questions' must be an array of 1-4 items.");
-    expect(askBad.isError).toBe(true);
+    expect(toolFailure(askBad, ToolErrorCode.ToolArgInvalid)).toBe(
+      "'questions' must be an array of 1-4 items.",
+    );
   });
 });

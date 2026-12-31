@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ToolErrorCode } from "../../src/providers/response.js";
 import { toolWebFetch } from "../../src/tools/exec/web/web-fetch.js";
+import { toolFailure, toolSuccess } from "../helpers/tool-result.js";
 
 describe("toolWebFetch", () => {
   const originalFetch = globalThis.fetch;
@@ -20,7 +22,7 @@ describe("toolWebFetch", () => {
 
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const result = await toolWebFetch("https://example.com");
+    const result = toolSuccess(await toolWebFetch("https://example.com"));
 
     expect(result).toContain("# Content from https://example.com/");
     expect(result).toContain("Hello from Jina");
@@ -56,7 +58,7 @@ describe("toolWebFetch", () => {
 
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const result = await toolWebFetch("https://example.com", "docs");
+    const result = toolSuccess(await toolWebFetch("https://example.com", "docs"));
 
     expect(result).toContain("# Content from https://example.com/");
     expect(result).toContain("# Title");
@@ -74,7 +76,9 @@ describe("toolWebFetch", () => {
 
     const result = await toolWebFetch("http://localhost:3000");
 
-    expect(result).toContain("ERROR: Refusing to fetch local hostname");
+    expect(toolFailure(result, ToolErrorCode.CommandDenied)).toBe(
+      "Refusing to fetch local hostname: localhost",
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -97,8 +101,9 @@ describe("toolWebFetch", () => {
 
     const result = await toolWebFetch("https://example.com");
 
-    expect(result).toContain("ERROR: Redirect target rejected");
-    expect(result).toContain("private IP address");
+    const message = toolFailure(result, ToolErrorCode.Unknown);
+    expect(message).toContain("Redirect target rejected");
+    expect(message).toContain("private IP address");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
