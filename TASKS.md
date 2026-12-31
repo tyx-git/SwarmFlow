@@ -45,4 +45,5 @@ resume 期修复不落盘（每次加载重新推导，确定性）、迁移 + �
 - 每轮收尾：`npm run typecheck`、`npm run typecheck:tui`、`npm test`、`npm run test:node`、`npm run build`；改到写侧格式或打包清单再跑 `npm run build:exe` 并对 `release/SwarmFlow-win32-x64/SwarmFlow.exe` 冒烟。
 - 行尾：`src/**`、`tests/**`、`*.md` 用 CRLF（`tests` 不带 BOM；`src/session/session.ts` 带 BOM），`scripts/*.mjs` 用 LF。
 - 路径深度：`src/<module>/` 是一层的模块目录，`index.ts` 是模块对外唯一入口；模块内可按子目录分类（如 `tools/exec/*`、`storage/*`）。运行期文件环和目录聚合环由 `scripts/check-module-graph.mjs` 守住，新增跨模块入口必须通过对应 barrel。
+- 错误：分两层。throw 层统一用 `src/lib/errors.ts` 的 `SystemError`——错误码只在 `ErrorCode` 定义一次、载荷放 `details`、判定写 `err.code === ErrorCode.X`，禁止派生子类；data 层（工具结果、MCP/子代理回执）用 `ToolResult`（`status`/`message`/`code`/`cause`/`metadata`），不改成抛异常；失败文案的 `Error: ` 前缀只在日志条目工厂加一次、只在历史消息导入边界读一次。消息提取只用 `errorMessage()`；这些规则由 `tests/architecture/error-conventions.test.ts` 守住。
 - `tsconfig.json` 只编译 `src/**/*.ts`：测试辅助文件不要放进 `src/`。

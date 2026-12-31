@@ -141,7 +141,7 @@ src/
 ├── platform/         # 跨平台能力（浏览器、剪贴板、shell、代理）
 ├── ui/               # TUI 共享契约、选择器与文案
 ├── hooks/            # 生命周期钩子
-├── lib/              # 通用纯函数（路径、文件哈希、JSONC、行窗口、UTF-8/扫描规则）
+├── lib/              # 通用纯函数与错误基类（路径、哈希、JSONC、行窗口、UTF-8、SystemError）
 ├── logging/          # 日志、进度与环境快照
 ├── security/         # 敏感文件与脱敏
 ├── tasks/            # 任务列表快照
@@ -156,7 +156,9 @@ scripts/              # 构建与安装脚本（SEA 打包、install.sh/ps1）
 external/             # opentui（fork 的 TUI 渲染核心）等
 ```
 
-每个模块目录都有 `index.ts` 作为对外唯一出口：模块之间只通过 `<模块>/index.js` 引用，模块内部文件不跨模块直连（type-only import 除外）。运行期文件环和目录聚合环由 `node scripts/check-module-graph.mjs` 检查，新增跨模块入口必须通过对应 barrel。
+每个模块目录都有 `index.ts` 作为对外唯一出口：模块之间只通过 `<模块>/index.js` 引用，模块内部文件不跨模块直连。运行期文件环和目录聚合环由 `node scripts/check-module-graph.mjs` 检查，新增跨模块入口必须通过对应 barrel。
+
+错误分两层。throw 层统一走 `src/lib/errors.ts` 的 `SystemError`：错误码只在 `ErrorCode` 定义一次，载荷放进 `details`，判定写 `err.code === ErrorCode.X`，不再派生任何子类，消息提取只用 `errorMessage()`。data 层（工具结果、MCP 回执、子代理状态）继续返回结构化失败，不改成抛异常：`src/providers/response.ts` 的 `ToolResult` 用 `status` 表达成败、`code`（`ToolErrorCode`）表达类别、`message` 直接回传模型且不带前缀、`metadata` 承载回滚与多模态载荷；失败文案的 `Error: ` 前缀只在日志条目工厂加一次。
 
 ## 构建
 
