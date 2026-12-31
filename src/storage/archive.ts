@@ -9,6 +9,7 @@
  * 供 listTurns 在不加载全文的情况下恢复 turnKind/preview。
  */
 
+import { SystemError, ErrorCode, errorMessage } from "../lib/index.js";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { LogEntry } from "../context/index.js";
@@ -238,9 +239,10 @@ function archivePath(dir: string, archiveName: string): string {
   return join(archiveDir(dir), archiveName);
 }
 
-function archiveReadError(name: string, error: unknown): Error {
-  return new Error(
-    `Archive '${name}' is corrupt or unreadable (${error instanceof Error ? error.message : String(error)}).`,
+function archiveReadError(name: string, error: unknown): SystemError {
+  return new SystemError(
+    `Archive '${name}' is corrupt or unreadable (${errorMessage(error)}).`,
+    { code: ErrorCode.ArchiveRead, cause: error },
   );
 }
 

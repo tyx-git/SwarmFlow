@@ -2,6 +2,7 @@
 
 
 import { type CommandContext, type CommandOption, type CommandOptionsContext } from "../types.js";
+import { errorMessage } from "../../lib/index.js";
 
 function formatRewindDetail(target: {
   fileCount: number;
@@ -124,7 +125,7 @@ export async function cmdRewind(ctx: CommandContext, args: string): Promise<void
   try {
     plan = await session.planRewind(turnIndex);
   } catch (error) {
-    ctx.showMessage(`Rewind failed: ${error instanceof Error ? error.message : String(error)}`);
+    ctx.showMessage(`Rewind failed: ${errorMessage(error)}`);
     return;
   }
   const hasFiles = plan.applicable.length + plan.warnings.length > 0;
@@ -204,7 +205,7 @@ export async function cmdRewind(ctx: CommandContext, args: string): Promise<void
   try {
     session.finalizeRewindJournal?.();
   } catch (error) {
-    ctx.showHint?.(`Rewind recovery journal retained: ${error instanceof Error ? error.message : String(error)}`);
+    ctx.showHint?.(`Rewind recovery journal retained: ${errorMessage(error)}`);
   }
 }
 

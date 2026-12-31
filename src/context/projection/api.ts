@@ -9,6 +9,7 @@ import type { LogEntry } from "../entry/types.js";
 import { mergeConsecutiveSameRole } from "../message-merging.js";
 import { buildActiveContextView, flattenActiveContextEntries } from "../active-context.js";
 import { normalizeThinkingArtifact } from "../../providers/index.js";
+import { SystemError } from "../../lib/index.js";
 
 // ------------------------------------------------------------------
 // API 投影
@@ -120,6 +121,8 @@ export function projectToApiMessages(
       tool_name: entry.meta.toolName,
       content: contentBlocks ? resolveImageRefs(contentBlocks, options?.resolveImageRef) : trContent,
       tool_summary: resultContent.toolSummary,
+      // 结构化失败标志是唯一语义来源；支持该字段的 provider 直传，其余靠文案前缀。
+      is_error: (entry.meta as Record<string, unknown>)["isError"] === true,
     };
     if (trCtxId !== undefined) trMsg["_context_id"] = trCtxId;
     messages.push(trMsg);
@@ -257,7 +260,7 @@ function validateToolCallProtocol(messages: InternalMessage[]): void {
       cursor++;
     }
     if (missing.size > 0) {
-      throw new Error(
+      throw new SystemError(
         "Invalid API projection: assistant tool_calls must be followed by matching tool_result messages. " +
         `Missing tool_call_id(s): ${[...missing].join(", ")}.`,
       );

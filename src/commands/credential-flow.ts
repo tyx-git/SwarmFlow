@@ -3,6 +3,7 @@ import { resolveCredentialSlot, currentCredentialKey, isCredentialConfigured, ma
 import type { InputAreaPickerConfig } from "../ui/index.js";
 import { createUiText, type UiText } from "../ui/index.js";
 import { getUiLanguage } from "../config/index.js";
+import { SystemError } from "../lib/index.js";
 
 export interface PromptChoice {
   label: string;
@@ -115,7 +116,7 @@ export async function ensureProviderCredential(
   const t = createUiText(getUiLanguage(options.homeDir));
   const slot = resolveCredentialSlot(providerId, { label: options.label });
   if (!slot) {
-    throw new Error(`Provider '${providerId}' does not use a manageable API key.`);
+    throw new SystemError(`Provider '${providerId}' does not use a manageable API key.`);
   }
 
   const cancelLabel = options.mode === "init"
@@ -170,7 +171,7 @@ export async function runCredentialManageFlow(
   const t = createUiText(getUiLanguage(opts?.homeDir));
   const slot = resolveCredentialSlot(providerId, { label: opts?.label });
   if (!slot) {
-    throw new Error(`Provider '${providerId}' does not use a manageable API key.`);
+    throw new SystemError(`Provider '${providerId}' does not use a manageable API key.`);
   }
 
   const configured = isCredentialConfigured(slot);

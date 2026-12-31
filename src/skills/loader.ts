@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Skill 发现和加载。
  *
  * Skills 是可重用的提示扩展，定义为带有 YAML frontmatter + markdown
@@ -19,6 +19,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as yaml from "js-yaml";
+import { errorMessage } from "../lib/index.js";
 
 // ------------------------------------------------------------------
 // 类型
@@ -77,7 +78,7 @@ export function ensureBuiltinSkills(globalSkillsRoot: string): void {
     // 家目录只读不应阻止运行时启动；即使 skill 文件没能落盘，
     // 受保护的命令仍然可用。
     console.warn(
-      `Unable to initialize built-in skills: ${error instanceof Error ? error.message : String(error)}`,
+      `Unable to initialize built-in skills: ${errorMessage(error)}`,
     );
   }
 }
@@ -203,7 +204,7 @@ export function loadSkills(skillsRoot: string): Map<string, SkillMeta> {
       });
     } catch (e) {
       console.warn(
-        `Skill "${entry}": failed to load SKILL.md: ${e instanceof Error ? e.message : e}`,
+        `Skill "${entry}": failed to load SKILL.md: ${errorMessage(e)}`,
       );
     }
   }

@@ -8,6 +8,7 @@ import { launchDesignHelper } from "../../browser-preview/index.js";
 import { type CommandContext } from "../types.js";
 import { getSessionId } from "./session-files.js";
 import { PROJECT_MEMORY } from "../../env.js";
+import { errorMessage } from "../../lib/index.js";
 
 export async function cmdInit(ctx: CommandContext, _args: string): Promise<void> {
   const agentsPath = join(process.cwd(), PROJECT_MEMORY);
@@ -68,7 +69,7 @@ export async function cmdPlan(ctx: CommandContext, args: string): Promise<void> 
           cwd: process.cwd(),
         });
       } catch (e) {
-        ctx.showMessage(`Failed to open design assistant: ${e instanceof Error ? e.message : String(e)}`);
+        ctx.showMessage(`Failed to open design assistant: ${errorMessage(e)}`);
       }
     }
   }

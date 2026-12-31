@@ -25,8 +25,7 @@ import {
   SKILLS_LISTING_BUDGET_BYTES,
   SYSTEM_CONTEXT_BUDGET_BYTES,
 } from "../env.js";
-import { truncateUtf8, truncateUtf8Plain } from "../lib/index.js";
-import { getSwarmflowHomeDir } from "../lib/index.js";
+import { errorMessage, getSwarmflowHomeDir, truncateUtf8, truncateUtf8Plain } from "../lib/index.js";
 
 export {
   GLOBAL_MEMORY_BUDGET_BYTES,
@@ -101,7 +100,7 @@ export function ensureGlobalMemoryFile(homeDir: string = getSwarmflowHomeDir()):
     const code = (error as NodeJS.ErrnoException | undefined)?.code;
     if (code === "EEXIST") return;
     console.warn(
-      `Unable to initialize global memory at ${path}: ${error instanceof Error ? error.message : String(error)}`,
+      `Unable to initialize global memory at ${path}: ${errorMessage(error)}`,
     );
   }
 }

@@ -1,4 +1,5 @@
-/**
+
+import { SystemError } from "../../../../lib/index.js";/**
  * Ported from OpenAI Codex `codex-rs/apply-patch` (Apache-2.0).
  * Upstream: external/codex/codex-rs/apply-patch/src/text_file.rs
  * Modified for SwarmFlow: TypeScript port.
@@ -86,7 +87,7 @@ export class SourceFile {
 
     for (const [startIndex, oldLength, newSegment] of replacements) {
       if (startIndex < sourceIndex) {
-        throw new Error(
+        throw new SystemError(
           `overlapping replacements: start ${startIndex} is before ${sourceIndex}`,
         );
       }

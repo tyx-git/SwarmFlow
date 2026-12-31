@@ -10,6 +10,7 @@ import {
   type CommandOptionsContext,
   type SemanticColor,
 } from "../types.js";
+import { errorMessage } from "../../lib/index.js";
 
 /**
  * 从设置中读取完整的 MCP 服务器列表（含已禁用项）。
@@ -177,7 +178,7 @@ export async function cmdMcp(ctx: CommandContext, args: string): Promise<void> {
       const report = await reloadMcpLocked("the user reloaded MCP configuration");
       hint(report);
     } catch (err) {
-      hint(`Reload failed: ${err instanceof Error ? err.message : String(err)}`);
+      hint(`Reload failed: ${errorMessage(err)}`);
     }
     return;
   }
@@ -216,7 +217,7 @@ export async function cmdMcp(ctx: CommandContext, args: string): Promise<void> {
           );
           hint(`${serverName}: ${disabled ? "disabled" : "enabled"} (${report})`);
         } catch (err) {
-          hint(`${serverName}: ${disabled ? "disabled" : "enabled"} (reload failed: ${err instanceof Error ? err.message : String(err)})`);
+          hint(`${serverName}: ${disabled ? "disabled" : "enabled"} (reload failed: ${errorMessage(err)})`);
         }
       } else {
         hint(`Server "${serverName}" not found in settings.`);

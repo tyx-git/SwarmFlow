@@ -35,6 +35,7 @@ import type { Config } from "../config/index.js";
 import type { ToolDef } from "../providers/index.js";
 import { resolveMcpTools, resolveTools, validateTemplateTools } from "../tools/index.js";
 import type { MCPClientManager } from "../mcp/index.js";
+import { SystemError } from "../lib/index.js";
 
 // ------------------------------------------------------------------
 // 常量
@@ -189,14 +190,14 @@ export function loadTemplate(
 ): Agent {
   const yamlPath = join(templateDir, AGENT_YAML);
   if (!existsSync(yamlPath)) {
-    throw new Error(`找不到模板配置：${yamlPath}`);
+    throw new SystemError(`找不到模板配置：${yamlPath}`);
   }
 
   const raw = readFileSync(yamlPath, "utf-8");
   const spec = (yaml.load(raw) as Record<string, unknown>) ?? {};
   const typeError = validateTemplateType(spec);
   if (typeError) {
-    throw new Error(typeError);
+    throw new SystemError(typeError);
   }
 
   const name =
@@ -256,7 +257,7 @@ export function loadTemplates(
   fallbackModel?: string,
 ): Record<string, Agent> {
   if (!existsSync(bundledRoot) || !statSync(bundledRoot).isDirectory()) {
-    throw new Error(`捆绑模板根目录不存在：${bundledRoot}`);
+    throw new SystemError(`捆绑模板根目录不存在：${bundledRoot}`);
   }
 
   // 第一遍：捆绑模板（基础层）
@@ -413,7 +414,7 @@ function resolveSystemPrompt(
   if (typeof spec["system_prompt_file"] === "string") {
     const promptPath = join(templateDir, spec["system_prompt_file"]);
     if (!existsSync(promptPath)) {
-      throw new Error(`system_prompt_file 未找到：${promptPath}`);
+      throw new SystemError(`system_prompt_file 未找到：${promptPath}`);
     }
     return readFileSync(promptPath, "utf-8");
   }
@@ -456,16 +457,16 @@ function buildAgent(
 ): Agent {
   const typeError = validateTemplateType(spec);
   if (typeError) {
-    throw new Error(typeError);
+    throw new SystemError(typeError);
   }
   const maxRoundsError = validateTemplateMaxToolRounds(spec);
   if (maxRoundsError) {
-    throw new Error(maxRoundsError);
+    throw new SystemError(maxRoundsError);
   }
 
   const resolvedModel = model ?? config.defaultModel;
   if (!resolvedModel) {
-    throw new Error(
+    throw new SystemError(
       `模板 '${name}' 未指定模型，且配置中没有默认模型。`,
     );
   }

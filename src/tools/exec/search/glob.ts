@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { isExcludedDirName, isHiddenName } from "../../../lib/index.js";
+import { ToolErrorCode, ToolResult } from "../../../providers/index.js";
 
 import { GitIgnoreStack } from "../fs/gitignore.js";
 
@@ -251,9 +252,13 @@ export function matchesGlobType(
   });
 }
 
-export async function toolGlob(pattern: string, searchPath: string, options: GlobOptions): Promise<string> {
+export async function toolGlob(
+  pattern: string,
+  searchPath: string,
+  options: GlobOptions,
+): Promise<string | ToolResult> {
   if (!existsSync(searchPath)) {
-    return `ERROR: Path not found: ${searchPath}`;
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Path not found: ${searchPath}`);
   }
   const cap = Math.min(Math.max(1, options.limit), GLOB_MAX_LIMIT);
 

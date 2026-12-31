@@ -1,6 +1,6 @@
 {
   "name": "SwarmFlow",
-  "version": "0.4.21",
+  "version": "0.4.25",
   "author": "tyx-git",
   "updateNotice": "",
   "description": "SwarmFlow — A multi-agent AI coding assistant with swarm orchestration, parallel sub-agents, and adaptive context management",
@@ -46,6 +46,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.61.0",
+    "@fastify/error": "^4.3.0",
     "@inquirer/prompts": "^8.3.0",
     "@jimp/plugin-print": "1.6.1",
     "@joplin/turndown-plugin-gfm": "^1.0.67",

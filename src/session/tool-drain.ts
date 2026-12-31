@@ -17,7 +17,7 @@ import type { AskRequest } from "./ask.js";
 import { createAskRequest, createToolResult as createToolResultEntry } from "../context/index.js";
 import type { LogEntry } from "../context/index.js";
 import type { PermissionAdvisor } from "../permissions/index.js";
-import { ToolResult } from "../providers/index.js";
+import { ToolResult, ToolErrorCode } from "../providers/index.js";
 import type { Agent } from "../agents/index.js";
 import type { DrainPendingToolCallsResult } from "./turn-types.js";
 import type { SessionLog } from "./log.js";
@@ -25,7 +25,8 @@ import type { SessionLog } from "./log.js";
 import type { ProgressReporter } from "../logging/index.js";
 import { buildToolResultPreview } from "../tools/index.js";
 import { resolvePayloadFromToolCallLog } from "../tools/index.js";
-import { formatParseError, parsePatch, ParseError } from "../tools/index.js";
+import { formatParseError, isPatchParseError, parsePatch } from "../tools/index.js";
+import { errorMessage } from "../lib/index.js";
 
 /** 工具排空所需的会话侧成员（B 策略下由 Session 公开）。 */
 export interface ToolDrainHost {
@@ -202,13 +203,10 @@ export async function drainPendingToolCalls(host: ToolDrainHost, signal?: AbortS
     const contextId = host._findToolCallContextId(next.toolCallId, next.roundIndex)
       ?? host._allocateContextId();
     const execStartMs = Date.now();
-    let resultContent = "";
-    let isError = false;
-    let toolMetadata: Record<string, unknown> = {};
+    let outcome: ToolResult;
 
     if (denyMessage) {
-      resultContent = `ERROR: ${denyMessage}`;
-      isError = true;
+      outcome = ToolResult.error(ToolErrorCode.CommandDenied, denyMessage);
     } else {
       const executor = host._toolExecutors[next.toolName];
       try {
@@ -217,8 +215,10 @@ export async function drainPendingToolCalls(host: ToolDrainHost, signal?: AbortS
           return { kind: "interrupted" };
         }
         if (!executor) {
-          resultContent = `ERROR: No executor for tool '${next.toolName}'`;
-          isError = true;
+          outcome = ToolResult.error(
+            ToolErrorCode.NoExecutor,
+            `No executor for tool '${next.toolName}'`,
+          );
         } else {
           const result = await executor(next.toolArgs, {
             signal,
@@ -227,26 +227,19 @@ export async function drainPendingToolCalls(host: ToolDrainHost, signal?: AbortS
           // 这里保持 toolExecState 为 "running"——_completeMissingToolResultsFromLog
           // 靠它区分“跑了但被中断”（可能有部分副作用）和“从未执行”。
           if (signal?.aborted) return { kind: "interrupted" };
-          const resolved = typeof result === "string"
-            ? new ToolResult({ content: result })
-            : result instanceof ToolResult
-              ? result
-              : new ToolResult({ content: String(result) });
-          resultContent = resolved.content;
-          toolMetadata = { ...resolved.metadata };
-          if (resolved.contentBlocks) {
-            toolMetadata._contentBlocks = resolved.contentBlocks;
-          }
-          isError = resolved.isError;
+          outcome = ToolResult.from(result);
         }
       } catch (e) {
         if (signal?.aborted) {
           return { kind: "interrupted" };
         }
-        resultContent = `ERROR: ${e instanceof Error ? e.message : String(e)}`;
-        isError = true;
+        outcome = ToolResult.error(ToolErrorCode.Unknown, errorMessage(e), { cause: e });
       }
     }
+
+    const isError = outcome.status === "error";
+    const toolMetadata = outcome.metadata;
+    const resultContent = outcome.message;
 
     // 执行（或拒绝）完成后补丁正文不再需要，避免内存/归档继续携带。
     const executedEntry = host._logStore.findToolCallByCallId(next.toolCallId);
@@ -390,7 +383,7 @@ export async function beforeToolExecute(
     } catch (error) {
       return {
         kind: "deny",
-        message: error instanceof ParseError ? formatParseError(error) : String(error),
+        message: isPatchParseError(error) ? formatParseError(error) : String(error),
       };
     }
   }

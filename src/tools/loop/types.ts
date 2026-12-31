@@ -206,8 +206,8 @@ export interface ToolLoopOptions {
   beforeToolExecute?: BeforeToolExecuteCallback;
   /**
    * 压缩阶段置 true：任何需要审批/挂起的工具调用都被就地降级为
-   * ERROR tool_result，而不是挂起等待用户。压缩是纯总结操作，
-   * 挂起会把压缩变成投影校验错误并静默吞掉审批。
+   * 失败 tool_result（`ToolErrorCode.CommandDenied`），而不是挂起等待用户。
+   * 压缩是纯总结操作，挂起会把压缩变成投影校验错误并静默吞掉审批。
    */
   suppressAsks?: boolean;
   /** 返回要追加到 tool_result 内容的通知字符串，无则返回 null。 */

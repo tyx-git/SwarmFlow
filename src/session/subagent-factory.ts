@@ -11,9 +11,10 @@ import { join } from "node:path";
 import { Agent } from "../agents/index.js";
 import type { Config } from "../config/index.js";
 import type { MCPClientManager } from "../mcp/index.js";
-import { SafePathError, safePath } from "../security/index.js";
+import { isSafePathError, safePath } from "../security/index.js";
 import { loadTemplate, validateTemplate } from "../prompts/index.js";
 import type { PersistedRoleModelSelection, ResolvedRoleModel } from "./role-model-resolver.js";
+import { SystemError } from "../lib/index.js";
 
 /**
  * 子会话不允许拥有的工具（send 等由 child Session 单独管理）。
@@ -64,7 +65,7 @@ export class SubAgentFactory {
     const templateAgent = templates[templateName];
     if (!templateAgent) {
       const available = Object.keys(templates).sort();
-      throw new Error(
+      throw new SystemError(
         `Unknown template '${templateName}'. Available: ${available.join(", ") || "(none)"}`,
       );
     }
@@ -133,21 +134,21 @@ export class SubAgentFactory {
         accessKind: "template",
       }).safePath!;
     } catch (e) {
-      if (e instanceof SafePathError) {
-        if (e.code === "PATH_OUTSIDE_SCOPE") {
-          throw new Error("Template path must be within SESSION_ARTIFACTS");
+      if (isSafePathError(e)) {
+        if (e.details.reason === "PATH_OUTSIDE_SCOPE") {
+          throw new SystemError("Template path must be within SESSION_ARTIFACTS");
         }
-        if (e.code === "PATH_SYMLINK_ESCAPES_SCOPE") {
-          throw new Error("Template path escapes SESSION_ARTIFACTS via a symbolic link");
+        if (e.details.reason === "PATH_SYMLINK_ESCAPES_SCOPE") {
+          throw new SystemError("Template path escapes SESSION_ARTIFACTS via a symbolic link");
         }
-        throw new Error(e.message);
+        throw new SystemError(e.message);
       }
       throw e;
     }
 
     const validationError = validateTemplate(absPath);
     if (validationError) {
-      throw new Error(`Template validation failed: ${validationError}`);
+      throw new SystemError(`Template validation failed: ${validationError}`);
     }
 
     return absPath;

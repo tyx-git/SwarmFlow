@@ -16,6 +16,7 @@ import {
   finishWorkInLog,
   type LogSurgery,
 } from "./log-surgery.js";
+import { errorMessage } from "../lib/index.js";
 
 /** 轮次簿记所需的会话侧成员（B 策略下由 Session 公开）。 */
 export interface RoundTrackingHost {
@@ -71,7 +72,7 @@ export function maybeRunIdleGc(host: RoundTrackingHost): void {
     gc();
     getLogger("session").debug("idleGc:ran");
   } catch (err) {
-    getLogger("session").warn("idleGc:failed", { err: err instanceof Error ? err.message : String(err) });
+    getLogger("session").warn("idleGc:failed", { err: errorMessage(err) });
   }
 }
 

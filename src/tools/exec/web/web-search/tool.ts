@@ -1,8 +1,10 @@
 /** web_search 工具定义、直通车处理器与主执行器。 */
 import type { ToolDef } from "../../../../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../../../../providers/index.js";
 import { resolveBackend, searchBrave, searchDuckDuckGo, searchExaApi, searchExaFreeMcp, searchParallelFreeMcp, searchSerper, searchTavily } from "./engines.js";
 import { formatResults } from "./results.js";
 import { WEB_SEARCH_TIMEOUT_MS as SEARCH_TIMEOUT_MS } from "../../../../env.js";
+import { SystemError, errorMessage } from "../../../../lib/index.js";
 
 // ------------------------------------------------------------------
 // 工具定义
@@ -50,12 +52,12 @@ export async function toolWebSearch(
   query: string,
   numResults?: number,
   opts: { signal?: AbortSignal } = {},
-): Promise<string> {
+): Promise<string | ToolResult> {
   const max = Math.min(Math.max(numResults ?? 5, 1), 20);
   const backend = resolveBackend();
 
   if (opts.signal?.aborted) {
-    return "ERROR: web_search was interrupted.";
+    return ToolResult.error(ToolErrorCode.Unknown, "web_search was interrupted.");
   }
 
   const controller = new AbortController();
@@ -81,7 +83,7 @@ export async function toolWebSearch(
       const results = await searchExaFreeMcp(query, max, signal);
       return formatResults(results, query);
     } catch {
-      if (signal.aborted) throw new Error("aborted");
+      if (signal.aborted) throw new SystemError("aborted");
     }
 
     // 3. Parallel 免费 Web Search MCP
@@ -89,7 +91,7 @@ export async function toolWebSearch(
       const results = await searchParallelFreeMcp(query, max, signal);
       return formatResults(results, query);
     } catch {
-      if (signal.aborted) throw new Error("aborted");
+      if (signal.aborted) throw new SystemError("aborted");
     }
 
     // 4. DuckDuckGo lite
@@ -97,20 +99,23 @@ export async function toolWebSearch(
       const results = await searchDuckDuckGo(query, max, signal);
       if (results.length > 0) return formatResults(results, query);
     } catch {
-      if (signal.aborted) throw new Error("aborted");
+      if (signal.aborted) throw new SystemError("aborted");
     }
 
-    return (
+    return ToolResult.error(
+      ToolErrorCode.Unknown,
       "Web search failed —no results from any backend.\n\n" +
       "For more reliable search, add one of these keys to ~/.swarmflow/.env (run 'swarmflow init'):\n" +
       "  SERPER_API_KEY (serper.dev —2,500 free queries/month)\n" +
       "  TAVILY_API_KEY (tavily.com —1,000 free queries/month)\n" +
       "  EXA_API_KEY (exa.ai —2,000 free queries one-time)\n" +
-      "  BRAVE_API_KEY (brave.com/search/api)"
+        "  BRAVE_API_KEY (brave.com/search/api)",
     );
   } catch (e) {
-    if (opts.signal?.aborted) return "ERROR: web_search was interrupted.";
-    return `ERROR: Web search failed: ${e instanceof Error ? e.message : String(e)}`;
+    if (opts.signal?.aborted) {
+      return ToolResult.error(ToolErrorCode.Unknown, "web_search was interrupted.");
+    }
+    return ToolResult.error(ToolErrorCode.Unknown, `Web search failed: ${errorMessage(e)}`, { cause: e });
   } finally {
     clearTimeout(timer);
     opts.signal?.removeEventListener("abort", onExternal);

@@ -11,9 +11,9 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { payloadBlockBody } from "../tools/index.js";
-import { getSwarmflowHomeDir } from "../lib/index.js";
+import { getSwarmflowHomeDir, errorMessage } from "../lib/index.js";
 import { globalMemoryPath } from "../prompts/index.js";
-import { ToolResult } from "../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../providers/index.js";
 import { atomicWriteTextFile, withFileWriteLock } from "../tools/index.js";
 import { expectArgsObject } from "../tools/index.js";
 import { MEMORY_MAX_BYTES, MEMORY_MAX_LINE_CHARS, MEMORY_MAX_LINES } from "../env.js";
@@ -36,7 +36,7 @@ function validateMemoryBody(body: string): string | null {
   const lines = countNonEmptyLines(body);
   if (lines.length > MEMORY_MAX_LINES) {
     return (
-      `ERROR: global memory would hold ${lines.length} rules; the limit is ${MEMORY_MAX_LINES} lines. ` +
+      `Global memory would hold ${lines.length} rules; the limit is ${MEMORY_MAX_LINES} lines. ` +
       "Merge rules that state the same preference and drop ones that only applied to this session — " +
       "keep one short rule per line."
     );
@@ -47,7 +47,7 @@ function validateMemoryBody(body: string): string | null {
     const line = allLines[index]!;
     if (line.length > MEMORY_MAX_LINE_CHARS) {
       return (
-        `ERROR: line ${index + 1} is ${line.length} characters; every line must stay under ` +
+        `Line ${index + 1} is ${line.length} characters; every line must stay under ` +
         `${MEMORY_MAX_LINE_CHARS}. Rewrite it as one clause, or split it into two rules.`
       );
     }
@@ -56,7 +56,7 @@ function validateMemoryBody(body: string): string | null {
   const bytes = Buffer.byteLength(body, "utf8");
   if (bytes > MEMORY_MAX_BYTES) {
     return (
-      `ERROR: global memory is ${bytes} bytes; the limit is ${MEMORY_MAX_BYTES} so it is never ` +
+      `Global memory is ${bytes} bytes; the limit is ${MEMORY_MAX_BYTES} so it is never ` +
       "truncated when injected into the system prompt. Shorten the rules until they fit."
     );
   }
@@ -68,12 +68,12 @@ function describeRead(memoryPath: string, content: string, exists: boolean): Too
   const lines = countNonEmptyLines(content).length;
   const header = `Global memory: ${memoryPath}\nRules: ${lines} / ${MEMORY_MAX_LINES} lines`;
   if (!exists) {
-    return new ToolResult({ content: `${header}\n(file does not exist yet — rewrite it to create it)` });
+    return ToolResult.success(`${header}\n(file does not exist yet — rewrite it to create it)`);
   }
   if (lines === 0) {
-    return new ToolResult({ content: `${header}\n(empty; no rules stored yet)` });
+    return ToolResult.success(`${header}\n(empty; no rules stored yet)`);
   }
-  return new ToolResult({ content: `${header}\n\n${content}` });
+  return ToolResult.success(`${header}\n\n${content}`);
 }
 
 /**
@@ -92,12 +92,14 @@ export async function execMemory(
     normalized = expectArgsObject("memory", args);
   } catch (error) {
     return ToolResult.error(
-      `ERROR: invalid arguments for memory: ${error instanceof Error ? error.message : String(error)} ${READ_HINT}`,
+      ToolErrorCode.ToolArgInvalid,
+      `Invalid arguments for memory: ${errorMessage(error)} ${READ_HINT}`,
     );
   }
   if (Object.keys(normalized).length > 0) {
     return ToolResult.error(
-      "ERROR: memory takes no arguments. " + READ_HINT,
+      ToolErrorCode.ToolArgInvalid,
+      "memory takes no arguments. " + READ_HINT,
     );
   }
 
@@ -112,13 +114,14 @@ export async function execMemory(
   const body = payloadBlockBody(toolPayload);
   if (body.length === 0) {
     return ToolResult.error(
-      "ERROR: memory received an empty memory body between '*** Begin Memory' and '*** End Memory'. " +
+      ToolErrorCode.ToolArgInvalid,
+      "memory received an empty memory body between '*** Begin Memory' and '*** End Memory'. " +
         "Write the complete new file, or call memory with no body to read the current one.",
     );
   }
 
   const violation = validateMemoryBody(body);
-  if (violation) return ToolResult.error(violation);
+  if (violation) return ToolResult.error(ToolErrorCode.ToolArgInvalid, violation);
 
   const content = `${body}\n`;
   mkdirSync(dirname(memoryPath), { recursive: true });
@@ -131,11 +134,10 @@ export async function execMemory(
 
   const lines = countNonEmptyLines(body).length;
   const bytes = Buffer.byteLength(content, "utf-8");
-  return new ToolResult({
-    content:
-      `Global memory rewritten: ${memoryPath}\n` +
+  return ToolResult.success(
+    `Global memory rewritten: ${memoryPath}\n` +
       `Rules: ${lines} / ${MEMORY_MAX_LINES} lines, ${bytes} / ${MEMORY_MAX_BYTES} bytes\n` +
       `Backup: ${hadPrevious ? `${memoryPath}.bak` : "none (first memory file)"}\n\n` +
       content.trimEnd(),
-  });
+  );
 }

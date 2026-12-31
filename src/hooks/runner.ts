@@ -9,6 +9,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { osCapabilities } from "../platform/index.js";
 import type { HookManifest, HookPayload, HookOutput } from "./types.js";
 import { HOOK_DEFAULT_TIMEOUT_MS as DEFAULT_TIMEOUT_MS } from "../env.js";
+import { errorMessage } from "../lib/index.js";
 
 export interface HookRunResult {
   success: boolean;
@@ -71,7 +72,7 @@ export async function runHookCommand(
       resolve({
         success: false,
         output: {},
-        error: `Failed to spawn: ${e instanceof Error ? e.message : String(e)}`,
+        error: `Failed to spawn: ${errorMessage(e)}`,
         durationMs: Date.now() - startMs,
       });
       return;

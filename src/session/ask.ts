@@ -1,3 +1,4 @@
+import { SystemError, ErrorCode } from "../lib/index.js";
 /**
  * Ask 协议——Agent 在执行过程中向用户提问的标准化机制。
  *
@@ -6,7 +7,7 @@
  *   - approval：工具执行前的权限审批（批准/拒绝/永久规则）
  *
  * 协议流程：
- *   1. Agent 调用 ask 工具，tool-loop 捕获到 AskPendingError 暂停执行
+ *   1. Agent 调用 ask 工具，tool-loop 捕获到 Ask 挂起错误后暂停执行
  *   2. Session 将 ask 路由到 TUI 显示给用户
  *   3. 用户选择后，Session 将答案注入日志并恢复 tool-loop
  *   4. ask 结果记录在审计日志（AskAuditRecord）中
@@ -176,28 +177,37 @@ export interface PendingTurnState {
 /**
  * Ask 暂停错误——从 tool-loop 抛出，Session 捕获并路由到 TUI。
  *
- * 实现了 AskPendingError 名称的 duck-typing 检查，
- * 以便在跨边界（如 postMessage）传输后仍能识别。
+ * 类别由 `ErrorCode.AskPending` 表达；`details.askId` / `details.ask`
+ * 承载挂起请求。跨边界（如 postMessage）传输后 `instanceof` 失效，
+ * {@link isAskPendingError} 会退化为按 `code` 判定。
  */
-export class AskPendingError extends Error {
+export interface AskPendingErrorDetails {
   askId: string;
   ask?: AskRequest;
-
-  constructor(askOrId: string | AskRequest) {
-    const askId = typeof askOrId === "string" ? askOrId : askOrId.id;
-    super(`Ask request pending resolution (${askId})`);
-    this.name = "AskPendingError";
-    this.askId = askId;
-    if (typeof askOrId !== "string") {
-      this.ask = askOrId;
-    }
-  }
 }
 
-/** 判断是否为 AskPendingError（支持跨边界传输后的 duck-typing）。 */
-export function isAskPendingError(err: unknown): err is AskPendingError {
-  return err instanceof AskPendingError ||
-    ((err as any)?.name === "AskPendingError" && typeof (err as any)?.askId === "string");
+/** 构造"等待用户作答"的挂起错误。 */
+export function askPendingError(askOrId: string | AskRequest): SystemError {
+  const askId = typeof askOrId === "string" ? askOrId : askOrId.id;
+  return new SystemError(`Ask request pending resolution (${askId})`, {
+    code: ErrorCode.AskPending,
+    details: typeof askOrId === "string" ? { askId } : { askId, ask: askOrId },
+  });
+}
+
+/**
+ * 判定 Ask 挂起。
+ *
+ * 结构化克隆 / postMessage 之后 `instanceof` 不再成立，因此再按 `code`
+ * 兜一次：`code` 是自有可枚举属性，会随对象一起被克隆。
+ */
+export function isAskPendingError(
+  err: unknown,
+): err is SystemError & { details: AskPendingErrorDetails } {
+  if (err instanceof SystemError) return err.code === ErrorCode.AskPending;
+  const candidate = err as { code?: unknown; details?: unknown } | null;
+  return candidate?.code === ErrorCode.AskPending
+    && typeof (candidate.details as { askId?: unknown } | undefined)?.askId === "string";
 }
 
 /** 将 AskRequest 转换为 TUI 展示用的 PendingAskUi。 */

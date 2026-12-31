@@ -3,7 +3,7 @@
 
 import path from "node:path";
 
-import { safePath, SafePathError, type PathAccessKind } from "../../security/index.js";
+import { safePath, isSafePathError, type PathAccessKind } from "../../security/index.js";
 
 import { ExecuteToolContext } from "./dispatch.js";
 
@@ -39,8 +39,8 @@ export function scopedPath(
   try {
     return attempt(baseDir);
   } catch (err) {
-    if (!(err instanceof SafePathError)) throw err;
-    if (err.code !== "PATH_OUTSIDE_SCOPE" && err.code !== "PATH_SYMLINK_ESCAPES_SCOPE") {
+    if (!isSafePathError(err)) throw err;
+    if (err.details.reason !== "PATH_OUTSIDE_SCOPE" && err.details.reason !== "PATH_SYMLINK_ESCAPES_SCOPE") {
       throw err;
     }
 
@@ -49,8 +49,9 @@ export function scopedPath(
       try {
         return attempt(allowedRoot);
       } catch (inner) {
-        if (inner instanceof SafePathError &&
-            (inner.code === "PATH_OUTSIDE_SCOPE" || inner.code === "PATH_SYMLINK_ESCAPES_SCOPE")) {
+        if (isSafePathError(inner) &&
+            (inner.details.reason === "PATH_OUTSIDE_SCOPE"
+              || inner.details.reason === "PATH_SYMLINK_ESCAPES_SCOPE")) {
           continue;
         }
         throw inner;

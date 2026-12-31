@@ -7,6 +7,7 @@
 
 import { EventEmitter } from "node:events";
 import { USAGE_POLL_INTERVAL_MS as DEFAULT_POLL_INTERVAL_MS, USAGE_REQUEST_TIMEOUT_MS } from "../env.js";
+import { errorMessage, SystemError } from "../lib/index.js";
 
 // ------------------------------------------------------------------
 // 类型
@@ -97,7 +98,7 @@ export async function fetchCodexUsage(token: string): Promise<UsageSnapshot> {
   } catch (err) {
     return {
       windows: [],
-      error: `fetch failed: ${err instanceof Error ? err.message : String(err)}`,
+      error: `fetch failed: ${errorMessage(err)}`,
       fetchedAt: now,
     };
   }
@@ -254,7 +255,7 @@ export class UsagePoller extends EventEmitter {
       this._snapshot = snapshot;
       this.emit("update", snapshot);
     } catch (err) {
-      this.emit("error", err instanceof Error ? err : new Error(String(err)));
+      this.emit("error", err instanceof Error ? err : new SystemError(String(err)));
     }
   }
 }

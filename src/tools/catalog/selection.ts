@@ -8,6 +8,7 @@
 import type { ToolDef } from "../../providers/index.js";
 import type { MCPClientManager } from "../../mcp/index.js";
 import { BASIC_TOOLS, BASIC_TOOLS_MAP } from "./definitions.js";
+import { SystemError } from "../../lib/index.js";
 
 /**
  * 工具包 — 相关工具的命名组。
@@ -46,7 +47,7 @@ export function resolveToolTier(spec: Record<string, unknown>): ToolTier | null 
   const raw = spec["tool_tier"];
   if (raw === undefined) return null;
   if (raw === "read_only" || raw === "reversible" || raw === "all") return raw;
-  throw new Error(
+  throw new SystemError(
     `无效的 tool_tier '${String(raw)}'。必须是以下之一：${Object.keys(TOOL_TIER_TOOLS).join(", ")}`,
   );
 }
@@ -146,10 +147,10 @@ export function resolveTools(spec: Record<string, unknown>): ToolDef[] {
     const resolved: ToolDef[] = [];
     for (const name of toolNames) {
       const removed = removedToolMessage(name);
-      if (removed) throw new Error(removed);
+      if (removed) throw new SystemError(removed);
       const tool = BASIC_TOOLS_MAP[name];
       if (!tool) {
-        throw new Error(
+        throw new SystemError(
           `未知工具 '${name}'。可用：${Object.keys(BASIC_TOOLS_MAP).join(", ")}，包：${Object.keys(TOOL_PACKS).join(", ")}`,
         );
       }
@@ -158,7 +159,7 @@ export function resolveTools(spec: Record<string, unknown>): ToolDef[] {
     return resolved;
   }
 
-  throw new Error(`无效的 tools 规格：${JSON.stringify(toolsSpec)}`);
+  throw new SystemError(`无效的 tools 规格：${JSON.stringify(toolsSpec)}`);
 }
 
 /**

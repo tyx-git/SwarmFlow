@@ -1,5 +1,6 @@
 /** provider 统一响应的值对象：用量、响应体、工具执行结果。 */
 
+import { ErrorCode } from "../lib/index.js";
 import type { ThinkingArtifact } from "./artifact.js";
 
 import { type StopReason } from "./stop-reason.js";
@@ -77,55 +78,129 @@ export class ProviderResponse {
   }
 }
 
-/** 工具执行结果的可选字段。 */
-export interface ToolResultOptions {
-  content: string;
-  /**
-   * 显式错误标志；省略时按内容前缀 `ERROR:` 识别。
-   * 运行期错误状态以该字段为准，内容前缀只作文案。
-   */
-  isError?: boolean;
-  actionHint?: string;
-  tags?: string[];
-  metadata?: Record<string, unknown>;
-  contentBlocks?: Array<Record<string, unknown>>;
+// ------------------------------------------------------------------
+// 工具执行结果（data 层）
+// ------------------------------------------------------------------
+
+/**
+ * data 层工具结果的状态码。
+ *
+ * data 层不出异常：工具执行失败、命令被拒、bash 非零退出、MCP 返回错误、
+ * hook 拒绝都以"结果"的形式回传给模型，用这里的码区分原因。
+ * 需要 throw 的失败（配置缺失、审批挂起等）走 `src/lib/errors.ts` 的
+ * `SystemError`；两层边界的判定标准见该模块头注释。
+ */
+export enum ToolErrorCode {
+  /** 工具参数校验失败；`metadata` 带 `toolName` / `field`。与 throw 层同码同值。 */
+  ToolArgInvalid = ErrorCode.ToolArgInvalid,
+  /** 命令在真正执行前被审批或权限策略拒绝。 */
+  CommandDenied = "COMMAND_DENIED",
+  /** hook 返回 deny，或 fail-closed 的 hook 自己失败导致调用被拒。 */
+  HookDenied = "HOOK_DENIED",
+  /** bash 以非零退出码结束；stdout/stderr 仍原样留在 message 里。 */
+  BashNonZeroExit = "BASH_NONZERO_EXIT",
+  /** 补丁解析失败；`metadata` 带 `kind` / `lineNumber`。与 throw 层同码同值。 */
+  PatchParse = ErrorCode.PatchParse,
+  /** 补丁应用失败；部分文件可能已写入，partial 摘要留在 `metadata` 里。 */
+  PatchApply = ErrorCode.PatchApply,
+  /** 写入前发现文件版本已变化；`metadata` 带 `path` / `expectedVersion` / `actualVersion`。 */
+  FileVersionConflict = ErrorCode.FileVersionConflict,
+  /** MCP 工具返回了 `CallToolResult.isError`。 */
+  McpFailure = "MCP_FAILURE",
+  /** 找不到该工具的执行器（工具已注册但当前宿主未提供实现）。 */
+  NoExecutor = "NO_EXECUTOR",
+  /** 未归类的失败。新增失败原因时应先在这里加码，而不是塞进 message 文案。 */
+  Unknown = "UNKNOWN",
 }
 
-/** 带可选元数据的扩展工具执行结果。 */
+/** 成功态初始化参数。 */
+export interface ToolSuccessInit {
+  status: "success";
+  /** 回传给模型的内容；永不以 `Error: ` 开头。 */
+  message: string;
+  metadata?: Record<string, unknown>;
+}
+
+/** 失败态初始化参数。 */
+export interface ToolErrorInit {
+  status: "error";
+  /** 回传给模型的错误说明；永不以 `Error: ` 开头。 */
+  message: string;
+  /** 失败原因；必填，迫使每个失败点归类。 */
+  code: ToolErrorCode;
+  /** 原始错误对象，供日志与调试读取；不参与序列化。 */
+  cause?: unknown;
+  metadata?: Record<string, unknown>;
+}
+
+export type ToolResultInit = ToolSuccessInit | ToolErrorInit;
+
+export type ToolResultStatus = ToolResultInit["status"];
+
+/**
+ * 一次工具调用的结果：成功与失败由同一个类承载。
+ *
+ * 五个字段的语义：
+ * - `status`：是否成功，**唯一**的判定依据；
+ * - `message`：回传给模型的内容（失败时是错误说明），不带 `Error: ` 前缀；
+ * - `code`：失败原因，成功时为 `null`；
+ * - `cause`：原始错误，仅供日志与调试；
+ * - `metadata`：结构化载荷（`bashMutation` 回滚信息、`_contentBlocks`
+ *   多模态块、patch delta 等），不进模型可见文案。
+ *
+ * 三条不变量：
+ * 1. `message` 永不以 `Error: ` 开头 —— 前缀只在日志条目工厂里加一次；
+ * 2. 任何地方都不得用 `message` 的前缀反推 `status`；
+ * 3. 投影到 provider 时按 `status` 判定，只有失败才发 `is_error`。
+ *
+ * 结构化载荷一律进 `metadata`（与 `bashMutation`、`_contentBlocks` 同一容器），
+ * 本类**没有子类**：失败类别由 `code` 表达，细节由 `metadata` 表达。
+ */
 export class ToolResult {
-  content: string;
-  /** 运行期唯一的错误信号；前缀不再参与分类。 */
-  readonly isError: boolean;
-  actionHint?: string;
-  tags: string[];
-  metadata: Record<string, unknown>;
-  /**
-   * 支持多模态的提供者可使用的可选多模态内容块
-   *（例如带图像块的 Anthropic tool_result）。
-   * 存在时，提供者应使用这些块而不是 `content` 字符串。
-   * `content` 字符串仍作为文本回退 / TUI 显示。
-   */
-  contentBlocks?: Array<Record<string, unknown>>;
+  readonly status: ToolResultStatus;
+  readonly message: string;
+  readonly code: ToolErrorCode | null;
+  readonly cause?: unknown;
+  readonly metadata: Record<string, unknown>;
 
-  constructor(opts: ToolResultOptions) {
-    this.content = opts.content;
-    this.isError = opts.isError ?? opts.content.startsWith("ERROR:");
-    this.actionHint = opts.actionHint;
-    this.tags = opts.tags ?? [];
-    this.metadata = opts.metadata ?? {};
-    this.contentBlocks = opts.contentBlocks;
+  constructor(init: ToolResultInit) {
+    this.status = init.status;
+    this.message = init.message;
+    this.metadata = init.metadata ?? {};
+    if (init.status === "error") {
+      this.code = init.code;
+      if (init.cause !== undefined) this.cause = init.cause;
+    } else {
+      this.code = null;
+    }
   }
 
-  /** 显式错误结果：新代码与小写 `Error:` 文案统一走这里。 */
+  /** 成功结果。 */
+  static success(message: string, opts: { metadata?: Record<string, unknown> } = {}): ToolResult {
+    return new ToolResult({ status: "success", message, ...opts });
+  }
+
+  /** 失败结果；`code` 必填，避免"未分类失败"扩散。 */
   static error(
-    content: string,
-    opts: Omit<ToolResultOptions, "content" | "isError"> = {},
+    code: ToolErrorCode,
+    message: string,
+    opts: { cause?: unknown; metadata?: Record<string, unknown> } = {},
   ): ToolResult {
-    return new ToolResult({ ...opts, content, isError: true });
+    return new ToolResult({ status: "error", message, code, ...opts });
   }
 
+  /** 把执行器的任意返回值归一化成本类实例；字符串按成功结果处理。 */
+  static from(value: unknown): ToolResult {
+    if (value instanceof ToolResult) return value;
+    return new ToolResult({
+      status: "success",
+      message: typeof value === "string" ? value : String(value),
+    });
+  }
+
+  /** TUI / 日志回退展示用的文本。 */
   toString(): string {
-    return this.content;
+    return this.message;
   }
 }
 

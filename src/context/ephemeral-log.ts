@@ -1,6 +1,6 @@
-﻿import type { LogEntry } from "./entry/types.js";
+import type { LogEntry } from "./entry/types.js";
 import { LogIdAllocator } from "./entry/id-allocator.js";
-import { createAssistantText, createNoReply, createReasoning, createSystemPrompt, createToolCall, createToolResult, createUserMessage } from "./entry/factories.js";
+import { TOOL_ERROR_PREFIX, createAssistantText, createNoReply, createReasoning, createSystemPrompt, createToolCall, createToolResult, createUserMessage } from "./entry/factories.js";
 import { allocateContextId, stripContextTags } from "./context-tags.js";
 import { projectToApiMessages, type InternalMessage } from "./projection/api.js";
 
@@ -190,6 +190,9 @@ export function createEphemeralLogState(
 
     if (role === "tool_result") {
       const content = normalizeTextContent(msg["content"]);
+      // 历史 API 消息没有结构化标志，这里是唯一的导入边界解码：
+      // 失败文案以 `Error: ` 开头，读入后剥掉前缀，交给工厂重新生成。
+      const isError = content.startsWith(TOOL_ERROR_PREFIX);
       appendImportedEntry(createToolResult(
         idAllocator.next("tool_result"),
         turnIndex,
@@ -197,12 +200,11 @@ export function createEphemeralLogState(
         {
           toolCallId: String(msg["tool_call_id"] ?? ""),
           toolName: String(msg["tool_name"] ?? ""),
-          content,
+          content: isError ? content.slice(TOOL_ERROR_PREFIX.length) : content,
           toolSummary: String(msg["tool_summary"] ?? msg["tool_name"] ?? ""),
         },
         {
-          // 历史 API 消息没有结构化标志，这里是唯一的导入边界解码。
-          isError: content.startsWith("ERROR:") || content.startsWith("Error:"),
+          isError,
           contextId: trackContextId(msg["_context_id"]),
         },
       ));

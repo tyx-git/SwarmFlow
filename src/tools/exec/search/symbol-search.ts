@@ -12,6 +12,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import type { ToolDef } from "../../../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../../../providers/index.js";
 import { getSensitiveFileReadReason } from "../../../security/index.js";
 import { isExcludedDirName, isHiddenName } from "../../../lib/index.js";
 import { truncateLine } from "../../runtime/output-truncation.js";
@@ -414,16 +415,23 @@ async function collectFiles(
 
 export async function toolFindSymbol(
   options: SymbolSearchOptions,
-): Promise<string> {
+): Promise<string | ToolResult> {
   const query = options.query.trim();
   if (query.length > SYMBOL_SEARCH_MAX_PATTERN_LENGTH) {
-    return `ERROR: find_symbol query exceeds max length (${query.length} chars, limit ${SYMBOL_SEARCH_MAX_PATTERN_LENGTH}).`;
+    return ToolResult.error(
+      ToolErrorCode.ToolArgInvalid,
+      `find_symbol query exceeds max length (${query.length} chars, limit ${SYMBOL_SEARCH_MAX_PATTERN_LENGTH}).`,
+    );
   }
-  if (!existsSync(options.path)) return `ERROR: Path not found: ${options.path}`;
+  if (!existsSync(options.path)) {
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Path not found: ${options.path}`);
+  }
   const files = await collectFiles(options.path, options);
   const output: string[] = [];
   for (const filePath of files) {
-    if (options.signal?.aborted) return "ERROR: Symbol search was cancelled.";
+    if (options.signal?.aborted) {
+      return ToolResult.error(ToolErrorCode.Unknown, "Symbol search was cancelled.");
+    }
     if (output.length >= options.maxResults) break;
     if (getSensitiveFileReadReason(filePath)) continue;
     try {
@@ -443,7 +451,9 @@ export async function toolFindSymbol(
     }
     const declarations = parseDeclarations(text, spec, query, options.kind, options.caseInsensitive);
     for (const declaration of declarations) {
-      if (options.signal?.aborted) return "ERROR: Symbol search was cancelled.";
+      if (options.signal?.aborted) {
+        return ToolResult.error(ToolErrorCode.Unknown, "Symbol search was cancelled.");
+      }
       if (output.length >= options.maxResults) break;
       output.push(`${filePath}:${declaration.line}:${declaration.column}: ${declaration.kind} ${declaration.name}  ${declaration.signature}`);
     }

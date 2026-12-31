@@ -13,6 +13,7 @@ import {
   type ThinkingEncryption,
   type TransportProtocol,
 } from "./artifact.js";
+import { SystemError } from "../lib/index.js";
 
 export const PROVIDER_REGISTRY_SCHEMA_VERSION = 1;
 
@@ -93,7 +94,7 @@ export function loadProviderSpecs(raw: unknown): ProviderSpec[] {
   const reg = raw as RawProviderRegistry;
 
   if (!reg || typeof reg !== "object" || !Array.isArray(reg.providers)) {
-    throw new Error("provider registry: expected { schemaVersion, providers: [...] }");
+    throw new SystemError("provider registry: expected { schemaVersion, providers: [...] }");
   }
   if (reg.schemaVersion !== PROVIDER_REGISTRY_SCHEMA_VERSION) {
     problems.push(`schemaVersion ${reg.schemaVersion} != expected ${PROVIDER_REGISTRY_SCHEMA_VERSION}`);
@@ -124,7 +125,7 @@ export function loadProviderSpecs(raw: unknown): ProviderSpec[] {
   }
 
   if (problems.length > 0) {
-    throw new Error(`provider registry invalid:\n  - ${problems.join("\n  - ")}`);
+    throw new SystemError(`provider registry invalid:\n  - ${problems.join("\n  - ")}`);
   }
   return reg.providers;
 }

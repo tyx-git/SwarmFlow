@@ -59,12 +59,32 @@ export function spillOutputToFile(
   }
 }
 
+/** 同步 bash 的失败类别；调用方据此选工具错误码。 */
+export type BashFailure = "nonzero_exit" | "timeout" | "interrupted" | "spawn_error" | "bad_cwd";
+
+/**
+ * 同步 bash 的执行事实。
+ *
+ * `exitCode` 只在进程正常结束时非空；`backgrounded` 表示超时后进程仍在跑
+ * （已移交后台 shell 管理器），此时既不是成功也不是失败。
+ */
+export interface BashOutcome {
+  /** 模型可见的输出文本；不带 `Error: ` 前缀（前缀由日志条目工厂加）。 */
+  text: string;
+  /** 进程退出码；未拿到退出码（移交后台 / 超时 / 中断 / 起进程失败）时为 null。 */
+  exitCode: number | null;
+  /** 超时后移交后台时为 true：命令仍在运行，结果未定。 */
+  backgrounded: boolean;
+  /** 失败类别；成功与移交后台时缺省。 */
+  failure?: BashFailure;
+}
+
 export async function toolBash(
   command: string,
   timeout: number,
   cwd = "",
   opts: { signal?: AbortSignal; spillDir?: string; adoptShell?: AdoptShellFn; hasTools?: (name: string) => boolean } = {},
-): Promise<string> {
+): Promise<BashOutcome> {
   // 防御性地收紧超时（调度器已校验存在性与整数性）。
   timeout = Math.min(Math.max(1, timeout), BASH_MAX_TIMEOUT);
 
@@ -72,12 +92,17 @@ export async function toolBash(
   let runCwd: string | undefined;
   if (cwd) {
     if (!existsSync(cwd) || !statSync(cwd).isDirectory()) {
-      return `ERROR: Working directory does not exist or is not a directory: ${cwd}`;
+      return {
+        text: `Working directory does not exist or is not a directory: ${cwd}`,
+        exitCode: null,
+        backgrounded: false,
+        failure: "bad_cwd",
+      };
     }
     runCwd = cwd;
   }
 
-  return new Promise<string>((resolve) => {
+  return new Promise<BashOutcome>((resolve) => {
     // shell 选择、环境变量过滤与进程组设置都在 src/platform/shell。
     // `killTree` 会收掉整棵子孙进程树，`npm run dev` 下的 vite 这类
     // 长跑的孙进程才不会泄漏成孤儿。
@@ -124,7 +149,11 @@ export async function toolBash(
       return parts.join("\n");
     };
 
-    const finish = (text: string, keepStdio = false) => {
+    const finish = (
+      text: string,
+      outcome: { exitCode?: number | null; backgrounded?: boolean; failure?: BashFailure } = {},
+      keepStdio = false,
+    ): void => {
       if (resolved) return;
       resolved = true;
       clearTimeout(timer);
@@ -137,7 +166,12 @@ export async function toolBash(
         try { child.stderr?.destroy(); } catch {}
         try { child.stdin?.destroy(); } catch {}
       }
-      resolve(text);
+      resolve({
+        text,
+        exitCode: outcome.exitCode ?? null,
+        backgrounded: outcome.backgrounded ?? false,
+        ...(outcome.failure === undefined ? {} : { failure: outcome.failure }),
+      });
     };
 
     // 超时移交：不杀命令，让它继续作为被追踪的后台 shell 运行。已捕获的
@@ -185,7 +219,7 @@ export async function toolBash(
           ? `\nIf the partial output below suggests the command was stuck or waiting for interactive input, ` +
             `remember to kill_shell it rather than leaving a zombie shell behind.`
           : "");
-      finish(partial ? `${header}\n\n${partial}` : header, /* keepStdio */ true);
+      finish(partial ? `${header}\n\n${partial}` : header, { backgrounded: true }, /* keepStdio */ true);
       return true;
     };
 
@@ -193,12 +227,14 @@ export async function toolBash(
       const partial = collectPartial();
       const header =
         cause === "timeout"
-          ? `ERROR: Command timed out after ${timeout}s and was killed (SIGKILL on process group; ` +
-            `background hand-off was unavailable). NOTE: a timeout is NOT automatically a failure —` +
-            `for mutating commands, side effects up to the kill point may have completed. Inspect the ` +
+          ? `Command timed out after ${timeout}s and was killed (SIGKILL on process group; ` +
+            `background hand-off was unavailable). NOTE: the kill point is not a clean stop —` +
+            `for mutating commands, side effects up to that point may have completed. Inspect the ` +
             `partial output and resulting filesystem / state before deciding to retry.`
-          : `ERROR: Command was interrupted and killed (SIGKILL on process group) before completing.`;
-      finish(partial ? `${header}\n\n${partial}` : header);
+          : `Command was interrupted and killed (SIGKILL on process group) before completing.`;
+      finish(partial ? `${header}\n\n${partial}` : header, {
+        failure: cause === "timeout" ? "timeout" : "interrupted",
+      });
     };
 
     const onAbort = () => {
@@ -257,11 +293,7 @@ export async function toolBash(
         parts.push(`STDERR:\n${truncateMiddle(stderr, BASH_MAX_OUTPUT_CHARS)}`);
       }
       const exitCode = code ?? 1;
-      if (exitCode !== 0) {
-        // 数字退出码留给模型，同时把结果标成一等公民的工具失败，
-        // 免得 agent loop 与 TUI 把命令失败当成普通的成功结果。
-        parts.unshift(`ERROR: Command exited with code ${exitCode}`);
-      }
+      // 退出码既留给模型，也决定调用方是否把结果标成工具失败。
       parts.push(`EXIT CODE: ${exitCode}`);
 
       // 输出被截断且给了溢出目录时，把完整输出落盘，
@@ -278,12 +310,15 @@ export async function toolBash(
           );
         }
       }
-      finish(parts.join("\n"));
+      finish(
+        parts.join("\n"),
+        exitCode === 0 ? { exitCode } : { exitCode, failure: "nonzero_exit" },
+      );
     });
 
     child.on("error", (err) => {
       cause = "error";
-      finish(`ERROR: ${err.message}`);
+      finish(err.message, { failure: "spawn_error" });
     });
   });
 }

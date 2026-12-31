@@ -6,6 +6,7 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { isExcludedDirName, isHiddenName } from "../../../lib/index.js";
+import { ToolErrorCode, ToolResult } from "../../../providers/index.js";
 
 import {
   LIST_MAX_DEPTH_DEFAULT,
@@ -27,7 +28,7 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-export async function toolListDir(dirPath = ".", opts?: Partial<ListDirOptions>): Promise<string> {
+export async function toolListDir(dirPath = ".", opts?: Partial<ListDirOptions>): Promise<string | ToolResult> {
   const options: ListDirOptions = {
     maxDepth: Math.min(Math.max(opts?.maxDepth ?? LIST_MAX_DEPTH_DEFAULT, 1), LIST_MAX_DEPTH_CAP),
     maxEntries: Math.min(Math.max(opts?.maxEntries ?? LIST_MAX_ENTRIES_DEFAULT, 1), LIST_MAX_ENTRIES_CAP),
@@ -35,11 +36,11 @@ export async function toolListDir(dirPath = ".", opts?: Partial<ListDirOptions>)
   };
 
   if (!existsSync(dirPath)) {
-    return `ERROR: Directory not found: ${dirPath}`;
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Directory not found: ${dirPath}`);
   }
   const stat = statSync(dirPath);
   if (!stat.isDirectory()) {
-    return `ERROR: Not a directory: ${dirPath}`;
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Not a directory: ${dirPath}`);
   }
 
   const lines: string[] = [];

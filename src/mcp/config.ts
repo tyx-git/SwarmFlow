@@ -13,6 +13,7 @@ import { join } from "node:path";
 import type { MCPServerConfig } from "../config/index.js";
 import { getDotenvKey } from "../config/index.js";
 import { MCP } from "../env.js";
+import { SystemError, errorMessage } from "../lib/index.js";
 
 /** 解析 ${ENV_VAR} 形式的环境变量占位符；密钥只从 ~/.swarmflow/.env 读取。 */
 function resolveEnv(value: string): string {
@@ -20,7 +21,7 @@ function resolveEnv(value: string): string {
     const envName = value.slice(2, -1);
     const resolved = getDotenvKey(envName);
     if (resolved === undefined) {
-      throw new Error(`Environment variable '${envName}' is not set in ~/.swarmflow/.env`);
+      throw new SystemError(`Environment variable '${envName}' is not set in ~/.swarmflow/.env`);
     }
     return resolved;
   }
@@ -63,7 +64,7 @@ function parseMcpFile(filePath: string): MCPServerConfig[] {
         try {
           env[k] = resolveEnv(String(v));
         } catch (e) {
-          console.warn(`MCP server "${name}": env var resolution failed for ${k}: ${e instanceof Error ? e.message : e}`);
+          console.warn(`MCP server "${name}": env var resolution failed for ${k}: ${errorMessage(e)}`);
         }
       }
     }

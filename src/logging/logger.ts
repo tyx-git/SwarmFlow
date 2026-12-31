@@ -12,6 +12,7 @@
 
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { SystemError } from "../lib/index.js";
 
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal";
 
@@ -106,7 +107,11 @@ function formatLine(level: LogLevel, bindings: LogFields, msg: string, fields?: 
 
   // 始终输出单行 JSON，便于 grep/解析。
   try {
-    return JSON.stringify(merged, (_k, v) => (v instanceof Error ? { name: v.name, message: v.message, stack: v.stack } : v));
+    return JSON.stringify(merged, (_k, v) => {
+      if (!(v instanceof Error)) return v;
+      const extra = typeof (v as { code?: unknown }).code === "string" ? { code: (v as unknown as { code: string }).code } : {};
+      return { name: v.name, message: v.message, stack: v.stack, ...extra };
+    });
   } catch {
     return `${merged.t} ${level} ${msg}`;
   }
@@ -149,7 +154,7 @@ export function initLogger(): void {
     });
     process.on("unhandledRejection", (reason) => {
       try {
-        const err = reason instanceof Error ? reason : new Error(String(reason));
+        const err = reason instanceof Error ? reason : new SystemError(String(reason));
         writeLine("fatal", formatLine("fatal", { kind: "unhandledRejection" }, err.message, { stack: err.stack }));
       } catch {
         /* swallow */

@@ -8,6 +8,7 @@
 
 import { isIP } from "node:net";
 import type { ToolDef } from "../../../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../../../providers/index.js";
 import { truncateMiddle } from "../../runtime/output-truncation.js";
 
 // ------------------------------------------------------------------
@@ -21,6 +22,7 @@ import {
   WEB_FETCH_OUTPUT_MAX_CHARS as OUTPUT_MAX_CHARS,
   WEB_FETCH_TIMEOUT_MS as FETCH_TIMEOUT_MS,
 } from "../../../env.js";
+import { SystemError, errorMessage } from "../../../lib/index.js";
 
 // ------------------------------------------------------------------
 // 工具定义
@@ -203,23 +205,23 @@ export async function toolWebFetch(
   url: string,
   _prompt?: string,
   opts: { signal?: AbortSignal } = {},
-): Promise<string> {
+): Promise<string | ToolResult> {
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
-    return `ERROR: Invalid URL: ${url}`;
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Invalid URL: ${url}`);
   }
 
   const validationError = validateFetchUrl(parsed);
   if (validationError) {
-    return `ERROR: ${validationError}`;
+    return ToolResult.error(ToolErrorCode.CommandDenied, validationError);
   }
 
   const normalizedUrl = parsed.toString();
 
   if (opts.signal?.aborted) {
-    return "error: web_fetch was interrupted.";
+    return ToolResult.error(ToolErrorCode.Unknown, "web_fetch was interrupted.");
   }
 
   try {
@@ -230,7 +232,7 @@ export async function toolWebFetch(
   }
 
   if (opts.signal?.aborted) {
-    return "ERROR: web_fetch was interrupted.";
+    return ToolResult.error(ToolErrorCode.Unknown, "web_fetch was interrupted.");
   }
 
   return fetchLocally(normalizedUrl, opts.signal);
@@ -264,11 +266,11 @@ async function fetchWithTimeout(
 
   const timer = setTimeout(() => {
     timedOut = true;
-    controller.abort(new Error("fetch-timeout"));
+    controller.abort(new SystemError("fetch-timeout"));
   }, FETCH_TIMEOUT_MS);
   const onExternalAbort = () => {
     externalAborted = true;
-    controller.abort(new Error("external-abort"));
+    controller.abort(new SystemError("external-abort"));
   };
   externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
 
@@ -329,7 +331,7 @@ function stripJinaMetadata(text: string): string {
 async function fetchViaJina(
   url: string,
   externalSignal?: AbortSignal,
-): Promise<string | null> {
+): Promise<string | ToolResult | null> {
   const response = await fetchWithTimeout(JINA_READER_PREFIX + url, {
     headers: {
       "User-Agent": "swarmflow/1.0 (web_fetch tool)",
@@ -348,7 +350,10 @@ async function fetchViaJina(
     ) {
       return null;
     }
-    return `ERROR: HTTP ${response.status} ${response.statusText} for ${url}`;
+    return ToolResult.error(
+      ToolErrorCode.Unknown,
+      `HTTP ${response.status} ${response.statusText} for ${url}`,
+    );
   }
 
   const body = normalizeOutput(stripJinaMetadata(await response.text()));
@@ -407,7 +412,7 @@ async function fetchLocallyWithRedirects(
 async function fetchLocally(
   url: string,
   externalSignal?: AbortSignal,
-): Promise<string> {
+): Promise<string | ToolResult> {
   let response: Response;
   let finalUrl = url;
   try {
@@ -416,27 +421,35 @@ async function fetchLocally(
     finalUrl = fetched.finalUrl;
   } catch (e) {
     if (isFetchFailure(e)) {
-      if (e.kind === "interrupted") return `ERROR: ${e.message}`;
-      if (e.kind === "timeout") return `ERROR: ${e.message}`;
-      return `ERROR: ${e.message}`;
+      return ToolResult.error(ToolErrorCode.Unknown, e.message);
     }
-    return `ERROR: Fetch failed: ${e instanceof Error ? e.message : String(e)}`;
+    return ToolResult.error(ToolErrorCode.Unknown, `Fetch failed: ${errorMessage(e)}`, { cause: e });
   }
 
   if (!response.ok) {
-    return `ERROR: HTTP ${response.status} ${response.statusText} for ${finalUrl}`;
+    return ToolResult.error(
+      ToolErrorCode.Unknown,
+      `HTTP ${response.status} ${response.statusText} for ${finalUrl}`,
+    );
   }
 
   const contentLength = response.headers.get("content-length");
   if (contentLength && parseInt(contentLength, 10) > FETCH_MAX_CONTENT_LENGTH) {
-    return `ERROR: Response is too large (${Math.round(parseInt(contentLength, 10) / 1024 / 1024)} MB; limit ${FETCH_MAX_CONTENT_LENGTH / 1024 / 1024} MB).`;
+    return ToolResult.error(
+      ToolErrorCode.ToolArgInvalid,
+      `Response is too large (${Math.round(parseInt(contentLength, 10) / 1024 / 1024)} MB; limit ${FETCH_MAX_CONTENT_LENGTH / 1024 / 1024} MB).`,
+    );
   }
 
   let body: string;
   try {
     body = await response.text();
   } catch (e) {
-    return `ERROR: Failed to read the response body: ${e instanceof Error ? e.message : String(e)}`;
+    return ToolResult.error(
+      ToolErrorCode.Unknown,
+      `Failed to read the response body: ${errorMessage(e)}`,
+      { cause: e },
+    );
   }
 
   if (body.length > FETCH_MAX_CONTENT_LENGTH) {

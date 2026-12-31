@@ -12,6 +12,7 @@ import { join, resolve, sep } from "node:path";
 
 import { readGzipJson, writeGzipJson } from "./gzip-json.js";
 import { SEALED_DIR, SEALED_INLINE_BUDGET_BYTES, SEALED_SUFFIX } from "../env.js";
+import { SystemError } from "../lib/index.js";
 
 export { SEALED_DIR, SEALED_INLINE_BUDGET_BYTES, SEALED_SUFFIX } from "../env.js";
 
@@ -34,7 +35,7 @@ export function isSealedRef(value: unknown): value is SealedRef {
 
 function sealedFileName(entryId: string): string {
   if (!/^[A-Za-z0-9_-]+$/.test(entryId)) {
-    throw new Error(`Unsafe entry id for sealed sidecar: ${entryId}`);
+    throw new SystemError(`Unsafe entry id for sealed sidecar: ${entryId}`);
   }
   return `${entryId}${SEALED_SUFFIX}`;
 }

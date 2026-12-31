@@ -10,6 +10,7 @@
  *   - 80%：回合中 compact
  */
 
+import { SystemError, ErrorCode } from "../lib/index.js";
 import type { ModelConfig } from "../config/index.js";
 import {
   type ContextThresholds,
@@ -24,15 +25,6 @@ export interface ContextManagerDeps {
   canAutoCompact(): boolean;
   /** provider 没有返回 usage 时，用本地估算的活动窗口 + 静态前缀 token 数。 */
   estimateContextTokens(): number;
-}
-
-export class ContextBudgetUnavailableError extends Error {
-  readonly code = "E_CONTEXT_BUDGET_INVALID";
-
-  constructor(budget: number) {
-    super(`Automatic compaction is unavailable because the effective context budget is ${budget}.`);
-    this.name = "ContextBudgetUnavailableError";
-  }
 }
 
 export class ContextManager {
@@ -75,7 +67,12 @@ export class ContextManager {
   assertBudgetAvailable(): void {
     if (!this.deps.canAutoCompact() || this.deps.isCompactInProgress()) return;
     const { budget } = this.budgetInfo();
-    if (budget <= 0) throw new ContextBudgetUnavailableError(budget);
+    if (budget <= 0) {
+      throw new SystemError(
+        `Automatic compaction is unavailable because the effective context budget is ${budget}.`,
+        { code: ErrorCode.ContextBudgetInvalid },
+      );
+    }
   }
 
   /**

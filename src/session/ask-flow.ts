@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  AskPendingError,
+  askPendingError,
   toPendingAskUi,
   type AgentQuestion,
   type AgentQuestionDecision,
@@ -26,10 +26,11 @@ import { getUiLanguage } from "../config/index.js";
 import type { LogEntry } from "../context/index.js";
 import type { ApprovalOffer, PermissionAdvisor, PermissionRule } from "../permissions/index.js";
 import { type ProgressLevel, type ProgressReporter } from "../logging/index.js";
-import { ToolResult } from "../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../providers/index.js";
 import type { Agent } from "../agents/index.js";
 import type { ChildSessionHandle } from "./children/types.js";
 import type { ChildSessionManager } from "./children/manager.js";
+import { SystemError } from "../lib/index.js";
 
 /** ask 流程所需的会话侧成员（B 策略下由 Session 公开）。 */
 export interface AskHost {
@@ -149,7 +150,7 @@ export function denyPendingAsk(host: AskHost): boolean {
     {
       toolCallId,
       toolName: "ask",
-      content: "ERROR: User declined to answer the question.",
+      content: "User declined to answer the question.",
       toolSummary: "ask declined",
     },
     { isError: true, contextId },
@@ -281,24 +282,24 @@ export function execAsk(host: AskHost, args: Record<string, unknown>): ToolResul
   // 校验参数
   const questions = args["questions"];
   if (!Array.isArray(questions) || questions.length === 0 || questions.length > 4) {
-    return ToolResult.error("Error: 'questions' must be an array of 1-4 items.");
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, "'questions' must be an array of 1-4 items.");
   }
   const labels = askOptionLabels();
   const parsedQuestions: AgentQuestionItem[] = [];
   for (let i = 0; i < questions.length; i++) {
     const q = questions[i] as Record<string, unknown>;
     if (!q || typeof q["question"] !== "string") {
-      return ToolResult.error(`Error: questions[${i}].question must be a string.`);
+      return ToolResult.error(ToolErrorCode.ToolArgInvalid, `questions[${i}].question must be a string.`);
     }
     const opts = q["options"];
     if (!Array.isArray(opts) || opts.length === 0 || opts.length > 4) {
-      return ToolResult.error(`Error: questions[${i}].options must be an array of 1-4 items.`);
+      return ToolResult.error(ToolErrorCode.ToolArgInvalid, `questions[${i}].options must be an array of 1-4 items.`);
     }
     const parsedOpts = [];
     for (let j = 0; j < opts.length; j++) {
       const o = opts[j] as Record<string, unknown>;
       if (!o || typeof o["label"] !== "string") {
-        return ToolResult.error(`Error: questions[${i}].options[${j}].label must be a string.`);
+        return ToolResult.error(ToolErrorCode.ToolArgInvalid, `questions[${i}].options[${j}].label must be a string.`);
       }
       parsedOpts.push({
         label: o["label"] as string,
@@ -336,7 +337,7 @@ export function execAsk(host: AskHost, args: Record<string, unknown>): ToolResul
     payload: { questions: parsedQuestions, toolCallId: "", toolName: "ask" },
     options: [], // 每个问题的选项放在 payload 里
   };
-  throw new AskPendingError(ask);
+  throw askPendingError(ask);
 }
 
 /**
@@ -351,24 +352,28 @@ export function execPresentPlan(
   const a = expectArgsObject("present_plan", args);
   if (Object.keys(a).length > 0) {
     return ToolResult.error(
-      "ERROR: present_plan takes no arguments; put the plan in the assistant message body between '*** Begin Plan' and '*** End Plan'.",
+      ToolErrorCode.ToolArgInvalid,
+      "present_plan takes no arguments; put the plan in the assistant message body between '*** Begin Plan' and '*** End Plan'.",
     );
   }
   if (!host.isPlanModeActive()) {
     return ToolResult.error(
-      "ERROR: present_plan is only available while plan mode is active. Enter it with /plan.",
+      ToolErrorCode.CommandDenied,
+      "present_plan is only available while plan mode is active. Enter it with /plan.",
     );
   }
   if (typeof toolPayload !== "string" || toolPayload.trim().length === 0) {
     return ToolResult.error(
-      "ERROR: present_plan requires the plan body in the assistant message body ('*** Begin Plan' ... '*** End Plan') and no tool arguments.",
+      ToolErrorCode.ToolArgInvalid,
+      "present_plan requires the plan body in the assistant message body ('*** Begin Plan' ... '*** End Plan') and no tool arguments.",
     );
   }
 
   const planContent = payloadBlockBody(toolPayload);
   if (planContent.length === 0) {
     return ToolResult.error(
-      "ERROR: present_plan received an empty plan body. Write the plan between '*** Begin Plan' and '*** End Plan'.",
+      ToolErrorCode.ToolArgInvalid,
+      "present_plan received an empty plan body. Write the plan between '*** Begin Plan' and '*** End Plan'.",
     );
   }
 
@@ -399,7 +404,7 @@ export function execPresentPlan(
     },
     options: [],
   };
-  throw new AskPendingError(ask);
+  throw askPendingError(ask);
 }
 
 export function resolveAgentQuestionAsk(host: AskHost, 
@@ -416,7 +421,7 @@ export function resolveAgentQuestionAsk(host: AskHost,
 export function resolveOwnAgentQuestionAsk(host: AskHost, askId: string, decision: AgentQuestionDecision): void {
   const ask = host._activeAsk!;
   if (ask.kind !== "agent_question") {
-    throw new Error(`Ask kind mismatch (active=${ask.kind}, expected=agent_question).`);
+    throw new SystemError(`Ask kind mismatch (active=${ask.kind}, expected=agent_question).`);
   }
 
   const toolCallId = ask.payload.toolCallId || "ask";
@@ -440,7 +445,7 @@ export function resolveOwnAgentQuestionAsk(host: AskHost, askId: string, decisio
     ? host._settlePlanMode(ask, decision)
     : [];
   const settledResult = planLines.length > 0
-    ? new ToolResult({ content: `${toolResult.content}\n\n${planLines.join("\n")}` })
+    ? ToolResult.success(`${toolResult.message}\n\n${planLines.join("\n")}`)
     : toolResult;
   const previewText = host._buildAgentQuestionPreview(
     ask.payload.questions,
@@ -456,7 +461,7 @@ export function resolveOwnAgentQuestionAsk(host: AskHost, askId: string, decisio
     {
       toolCallId,
       toolName: ask.payload.toolName ?? "ask",
-      content: settledResult.content,
+      content: settledResult.message,
       toolSummary: "ask resolved",
     },
     {
@@ -500,7 +505,7 @@ export function resolveApprovalAsk(host: AskHost, askId: string, choiceIndex: nu
 
 export function resolveOwnApprovalAsk(host: AskHost, askId: string, choiceIndex: number): void {
   const ask = host._activeAsk!;
-  if (ask.kind !== "approval") throw new Error(`Ask kind mismatch (active=${ask.kind}, expected=approval).`);
+  if (ask.kind !== "approval") throw new SystemError(`Ask kind mismatch (active=${ask.kind}, expected=approval).`);
 
   const payload = ask.payload as ApprovalRequest["payload"];
   const choiceLabel = ask.options[choiceIndex] ?? "Deny";
@@ -530,7 +535,7 @@ export function resolveOwnApprovalAsk(host: AskHost, askId: string, choiceIndex:
       {
         toolCallId,
         toolName: payload.toolName,
-        content: `ERROR: Tool execution denied by user.`,
+        content: "Tool execution denied by user.",
         toolSummary: `${payload.toolName} denied`,
       },
       { isError: true, contextId },
@@ -582,7 +587,7 @@ export function withAskRouting<T>(host: AskHost,
 ): T {
   if (host._activeAsk?.id === askId) return onSelf();
   const child = host._findChildWithPendingAsk(askId);
-  if (!child) throw new Error("No active ask to resolve.");
+  if (!child) throw new SystemError("No active ask to resolve.");
   const result = onChild(child);
   host._resumeChildPendingTurn(child);
   host._notifyLogListeners();

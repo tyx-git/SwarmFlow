@@ -193,6 +193,7 @@ export abstract class BaseAnthropicProvider extends BaseProvider {
               type: "tool_result",
               tool_use_id: m["tool_call_id"],
               content: m["content"],
+              is_error: m["is_error"] === true,
             },
           ],
         });

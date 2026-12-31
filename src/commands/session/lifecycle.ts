@@ -10,6 +10,7 @@ import type { Session } from "../../session/index.js";
 import { reRegisterSkillCommands } from "../ecosystem/skills.js";
 import { type CommandContext } from "../types.js";
 import { LOG_JSONL } from "../../env.js";
+import { errorMessage } from "../../lib/index.js";
 
 export async function cmdNew(ctx: CommandContext, _args: string): Promise<void> {
   if (ctx.restartRuntimeForNewSession) {
@@ -57,7 +58,7 @@ export async function cmdHistory(ctx: CommandContext, args: string): Promise<voi
       return;
     }
   } catch (error) {
-    ctx.showMessage(`Failed to load earlier history: ${error instanceof Error ? error.message : String(error)}`);
+    ctx.showMessage(`Failed to load earlier history: ${errorMessage(error)}`);
     return;
   }
   if (result.loaded === 0) {
@@ -190,7 +191,7 @@ export async function cmdFork(ctx: CommandContext): Promise<void> {
   try {
     forked = forkSessionDirectory(sourceDir);
   } catch (e) {
-    ctx.showMessage(`Fork failed: ${e instanceof Error ? e.message : String(e)}`);
+    ctx.showMessage(`Fork failed: ${errorMessage(e)}`);
     return;
   }
   const newDir = forked.sessionDir;

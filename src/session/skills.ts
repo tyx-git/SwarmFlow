@@ -5,7 +5,7 @@
  */
 
 import type { Agent } from "../agents/index.js";
-import { ToolResult } from "../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../providers/index.js";
 import { ensureSkillTool } from "../tools/index.js";
 import { loadSkillsMulti, resolveSkillContent, type SkillMeta } from "../skills/index.js";
 import type { SessionCapabilities } from "./capabilities.js";
@@ -113,26 +113,25 @@ export function execSkill(host: SkillsHost,
 ): ToolResult {
   const name = ((args["name"] as string) ?? "").replace(/\uFEFF/g, "").trim();
   if (!name) {
-    return ToolResult.error("Error: 'name' parameter is required.");
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, "'name' parameter is required.");
   }
 
   const skill = host._skills.get(name);
   if (!skill) {
     const available = [...host._skills.keys()].join(", ");
-    return ToolResult.error(`Error: Unknown skill "${name}". Available: ${available || "(none)"}`);
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Unknown skill "${name}". Available: ${available || "(none)"}`);
   }
 
   if (skill.disableModelInvocation) {
-    return ToolResult.error(`Error: Skill "${name}" can only be invoked by the user via /${name}.`);
+    return ToolResult.error(ToolErrorCode.CommandDenied, `Skill "${name}" can only be invoked by the user via /${name}.`);
   }
 
   const skillArgs = ((args["arguments"] as string) ?? "").trim();
   const content = resolveSkillContent(skill, skillArgs);
 
-  return new ToolResult({
-    content:
-      `[SKILL: ${skill.name}]\n` +
+  return ToolResult.success(
+    `[SKILL: ${skill.name}]\n` +
       `Skill directory: ${skill.dir}\n\n` +
       content,
-  });
+  );
 }

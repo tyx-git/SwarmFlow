@@ -17,6 +17,7 @@ import { loadArchivedContentIds } from "../storage/index.js";
 import { loadLogJsonl, writeLogJsonlSnapshot } from "../storage/index.js";
 import type { LogEntry } from "../context/index.js";
 import { deleteTurnIndex } from "./turn-index.js";
+import { errorMessage } from "../lib/index.js";
 
 export interface PruneSessionOptions {
   dryRun?: boolean;
@@ -87,7 +88,7 @@ export function pruneSessionDirectory(
   try {
     loaded = loadLogJsonl(dir);
   } catch (error) {
-    return { ok: false, error: `无法读取会话日志：${error instanceof Error ? error.message : String(error)}` };
+    return { ok: false, error: `无法读取会话日志：${errorMessage(error)}` };
   }
   const entries = loaded.entries;
   const logPath = join(dir, LOG_JSONL);
@@ -157,7 +158,7 @@ export function pruneSessionDirectory(
   try {
     writeLogJsonlSnapshot(dir, loaded.meta, kept);
   } catch (error) {
-    return { ok: false, error: `重写日志失败：${error instanceof Error ? error.message : String(error)}` };
+    return { ok: false, error: `重写日志失败：${errorMessage(error)}` };
   }
   deleteTurnIndex(dir);
   return {

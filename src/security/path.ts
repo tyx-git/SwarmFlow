@@ -8,6 +8,7 @@
  * - 通过验证最近的现有祖先来支持创建路径
  */
 
+import { SystemError, ErrorCode, errorMessage } from "../lib/index.js";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -66,7 +67,7 @@ export interface SafePathResult {
   crossedSymlinkBoundary?: boolean;
 }
 
-type SafePathErrorCode =
+type SafePathDenyReason =
   | "PATH_OUTSIDE_SCOPE"
   | "PATH_SYMLINK_ESCAPES_SCOPE"
   | "PATH_NOT_FOUND"
@@ -74,20 +75,16 @@ type SafePathErrorCode =
   | "PATH_NOT_DIRECTORY"
   | "PATH_INVALID_INPUT";
 
-export class SafePathError extends Error {
-  code: SafePathErrorCode;
-  details: SafePathResult;
+/** `SafePath` 错误的 `details`：拒绝原因 + 完整的路径判定结果。 */
+export interface SafePathErrorDetails extends SafePathResult {
+  reason: SafePathDenyReason;
+}
 
-  constructor(
-    code: SafePathErrorCode,
-    message: string,
-    details: SafePathResult,
-  ) {
-    super(message);
-    this.name = "SafePathError";
-    this.code = code;
-    this.details = details;
-  }
+/** 判定安全路径拒绝；`details` 已类型化，可直接读 `reason` / `resolvedPath`。 */
+export function isSafePathError(
+  err: unknown,
+): err is SystemError & { details: SafePathErrorDetails } {
+  return err instanceof SystemError && err.code === ErrorCode.SafePath;
 }
 
 function isWithinBase(baseAbs: string, candidateAbs: string): boolean {
@@ -131,11 +128,14 @@ function makeBaseResult(
 }
 
 function fail(
-  code: SafePathErrorCode,
+  reason: SafePathDenyReason,
   message: string,
   result: SafePathResult,
 ): never {
-  throw new SafePathError(code, message, result);
+  throw new SystemError(message, {
+    code: ErrorCode.SafePath,
+    details: { ...result, reason },
+  });
 }
 
 /**
@@ -228,7 +228,7 @@ export function safePath(opts: SafePathOptions): SafePathResult {
             fail("PATH_SYMLINK_ESCAPES_SCOPE", result.reason, result);
           }
         } catch (e) {
-          if (e instanceof SafePathError) throw e;
+          if (isSafePathError(e)) throw e;
           // 如果现有路径的规范化失败，依赖词法+stat检查。
         }
       } else if (allowCreate) {
@@ -246,7 +246,7 @@ export function safePath(opts: SafePathOptions): SafePathResult {
               fail("PATH_SYMLINK_ESCAPES_SCOPE", result.reason, result);
             }
           } catch (e) {
-            if (e instanceof SafePathError) throw e;
+            if (isSafePathError(e)) throw e;
             // 忽略规范化失败；词法检查已通过
           }
         }
@@ -259,7 +259,7 @@ export function safePath(opts: SafePathOptions): SafePathResult {
     try {
       st = statSync(resolvedPath);
     } catch (e) {
-      result.reason = `Failed to stat path: ${e instanceof Error ? e.message : String(e)}`;
+      result.reason = `Failed to stat path: ${errorMessage(e)}`;
       fail("PATH_INVALID_INPUT", result.reason, result);
     }
     if (opts.expectFile && !st.isFile()) {

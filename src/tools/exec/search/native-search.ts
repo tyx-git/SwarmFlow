@@ -10,6 +10,8 @@ import { TOOLS_DIR } from "../../intools-paths.js";
 export interface NativeSearchResult {
   available: boolean;
   content: string;
+  /** 非空表示 rg 本身失败（内存不足、被杀、退出码异常）；content 不再承载错误文本。 */
+  error?: string;
 }
 
 /**
@@ -45,10 +47,10 @@ function runSearch(
   signal?: AbortSignal,
   envOverrides?: NodeJS.ProcessEnv,
   outputCap = SEARCH_OUTPUT_CHAR_CAP,
-): Promise<string> {
+): Promise<{ content: string; error?: string }> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
-      resolve("ERROR: Search was cancelled.");
+      resolve({ content: "", error: "Search was cancelled." });
       return;
     }
     const child = spawn(executable, [...args], {
@@ -66,11 +68,11 @@ function runSearch(
       timedOut = true;
       child.kill();
     }, SEARCH_BUDGET_MS);
-    const finish = (content: string): void => {
+    const finish = (content: string, error?: string): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve(content);
+      resolve(error === undefined ? { content } : { content, error });
     };
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -83,7 +85,7 @@ function runSearch(
       stderr += chunk;
       if (stderr.length > SEARCH_STDERR_TAIL_CHARS) stderr = stderr.slice(-SEARCH_STDERR_TAIL_CHARS);
     });
-    child.once("error", (error) => finish(`ERROR: ${error.message}`));
+    child.once("error", (error) => finish("", error.message));
     child.once("close", (code) => {
       if (timedOut) {
         finish(`${stdout.slice(0, outputCap)}\n\n[Search stopped after ${SEARCH_BUDGET_MS}ms.]`);
@@ -105,7 +107,10 @@ function runSearch(
         finish(stdout.trimEnd() || "No matches found.");
         return;
       }
-      finish(`ERROR: ${stderr.trim() || `${path.basename(executable)} exited with code ${code ?? "unknown"}.`}`);
+      finish(
+        "",
+        stderr.trim() || `${path.basename(executable)} exited with code ${code ?? "unknown"}.`,
+      );
     });
   });
 }
@@ -130,8 +135,15 @@ export async function runBundledRg(options: {
   const args = ["--no-config", ...options.args, "--color", "never"];
   for (const pattern of options.patterns) args.push("-e", pattern);
   args.push(target);
-  return {
-    available: true,
-    content: await runSearch(executable, args, cwd, options.signal, { RIPGREP_CONFIG_PATH: "" }, options.outputCap),
-  };
+  const outcome = await runSearch(
+    executable,
+    args,
+    cwd,
+    options.signal,
+    { RIPGREP_CONFIG_PATH: "" },
+    options.outputCap,
+  );
+  return outcome.error === undefined
+    ? { available: true, content: outcome.content }
+    : { available: true, content: outcome.content, error: outcome.error };
 }

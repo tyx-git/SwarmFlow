@@ -23,7 +23,7 @@ import type { Config } from "../config/index.js";
 import type { ModelConfig } from "../config/index.js";
 import type { MCPClientManager, McpServerStatus } from "../mcp/index.js";
 import { type ProgressReporter } from "../logging/index.js";
-import { ToolResult } from "../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../providers/index.js";
 import type { FileMutation } from "../tools/index.js";
 import type { RewindPlan, RewindApplyResult } from "../ui/index.js";
 import { RewindEngine } from "./rewind/engine.js";
@@ -68,7 +68,7 @@ import type { HookManifest } from "../hooks/index.js";
 import {
   assembleFullSystemPrompt,
 } from "../prompts/index.js";
-import { getSwarmflowHomeDir } from "../lib/index.js";
+import { getSwarmflowHomeDir, errorMessage, SystemError } from "../lib/index.js";
 import { shell } from "../platform/index.js";
 
 import { buildShellNotes } from "../tools/index.js";
@@ -1890,7 +1890,7 @@ export class Session implements SessionLike {
       this._usageStatsCache = null;
       return { ok: true };
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      return { ok: false, error: errorMessage(error) };
     }
   }
 
@@ -2501,7 +2501,7 @@ export class Session implements SessionLike {
   /** 构建回退计划（见 RewindEngine.planRewind）。 */
   async planRewind(fromTurnIndex: number): Promise<RewindPlan> {
     const materialized = this._materializeFullHistory();
-    if (!materialized.ok) throw new Error(materialized.error);
+    if (!materialized.ok) throw new SystemError(materialized.error);
     const restoreArchivedMeta = await this._installArchivedMetaAsync(fromTurnIndex);
     try {
       return await this._rewindEngine.planRewind(fromTurnIndex);
@@ -2539,7 +2539,7 @@ export class Session implements SessionLike {
     } catch (error) {
       return {
         removed: 0,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       };
     }
     this._killChildSessionsAndShells();
@@ -2592,12 +2592,12 @@ export class Session implements SessionLike {
       try {
         archived = loadArchiveFile(sessionDir, fileName);
       } catch (error) {
-        throw new Error(
-          `Cannot rewind: archive '${fileName}' is corrupt or unreadable (${error instanceof Error ? error.message : String(error)}).`,
+        throw new SystemError(
+          `Cannot rewind: archive '${fileName}' is corrupt or unreadable (${errorMessage(error)}).`,
         );
       }
       if (!archived) {
-        throw new Error(
+        throw new SystemError(
           `Cannot rewind: archive '${fileName}' is missing; the revived context would contain holes.`,
         );
       }
@@ -2934,7 +2934,7 @@ export class Session implements SessionLike {
       this._refreshPersistenceStripIds();
     } catch (error) {
       this._persistenceDirty = true;
-      this._persistenceFailure = error instanceof Error ? error.message : String(error);
+      this._persistenceFailure = errorMessage(error);
       return false;
     }
     const jsonlPath = join(dir, LOG_JSONL);
@@ -2963,7 +2963,7 @@ export class Session implements SessionLike {
           this._pruneSealedSidecars(dir);
         } catch (error) {
           sealedOk = false;
-          this._persistenceFailure = error instanceof Error ? error.message : String(error);
+          this._persistenceFailure = errorMessage(error);
         }
         const ok = indexOk && sidecarsOk && sealedOk;
         this._persistenceDirty = !ok;
@@ -2973,7 +2973,7 @@ export class Session implements SessionLike {
         return ok;
       } catch (error) {
         this._persistenceDirty = true;
-        this._persistenceFailure = error instanceof Error ? error.message : String(error);
+        this._persistenceFailure = errorMessage(error);
         return false;
       }
     };
@@ -2983,7 +2983,7 @@ export class Session implements SessionLike {
       if (!existsSync(jsonlPath)) return writeSnapshot();
     } catch (error) {
       this._persistenceDirty = true;
-      this._persistenceFailure = error instanceof Error ? error.message : String(error);
+      this._persistenceFailure = errorMessage(error);
       return false;
     }
 
@@ -2992,10 +2992,10 @@ export class Session implements SessionLike {
       lastSeq = readLastSeq(dir);
     } catch (error) {
       this._persistenceDirty = true;
-      this._persistenceFailure = error instanceof Error ? error.message : String(error);
+      this._persistenceFailure = errorMessage(error);
       return false;
     }
-    if (lastSeq === 0) throw new Error("log.jsonl has no session header");
+    if (lastSeq === 0) throw new SystemError("log.jsonl has no session header");
     const records = this._logStore.peekPendingRecords(lastSeq + 1);
     const hasCompactMarker = records.some(recordHasCompactMarker);
     if (hasCompactMarker) {
@@ -3018,7 +3018,7 @@ export class Session implements SessionLike {
         appendRecords(dir, records);
       } catch (error) {
         this._persistenceDirty = true;
-        this._persistenceFailure = error instanceof Error ? error.message : String(error);
+        this._persistenceFailure = errorMessage(error);
         throw error;
       }
       this._logStore.commitPendingRecords();
@@ -3032,7 +3032,7 @@ export class Session implements SessionLike {
       this._pruneSealedSidecars(dir);
     } catch (error) {
       sealedOk = false;
-      this._persistenceFailure = error instanceof Error ? error.message : String(error);
+      this._persistenceFailure = errorMessage(error);
     }
     const ok = indexOk && sidecarsOk && sealedOk;
     this._persistenceDirty = !ok;
@@ -3378,7 +3378,7 @@ export class Session implements SessionLike {
         reason: "the /reload command refreshed MCP configuration",
       });
     } catch (err) {
-      mcpError = err instanceof Error ? err.message : String(err);
+      mcpError = errorMessage(err);
     }
     const mcpAfter = this._snapshotMcpAvailability();
     report.push(mcpError === null
@@ -4029,7 +4029,7 @@ export class Session implements SessionLike {
     return this._withTurnLock(async () => {
       await this._claimSessionWriter();
       if (this._activeAsk) {
-        throw new Error("Cannot resume while an ask is still pending approval.");
+        throw new SystemError("Cannot resume while an ask is still pending approval.");
       }
       const pending = this._pendingTurnState;
       if (!pending) return "";
@@ -4219,7 +4219,7 @@ export class Session implements SessionLike {
     if (!dir) return;
     const lock = await this._store.acquireSessionLock(dir);
     if (!lock.ok) {
-      throw new Error(`Session is being written by another SwarmFlow process: ${dir}`);
+      throw new SystemError(`Session is being written by another SwarmFlow process: ${dir}`);
     }
   }
 
@@ -4233,7 +4233,7 @@ export class Session implements SessionLike {
         turnLog.info("turn:exit:ok");
         return result;
       } catch (err) {
-        turnLog.error("turn:exit:err", { err: err instanceof Error ? err.message : String(err) });
+        turnLog.error("turn:exit:err", { err: errorMessage(err) });
         // 兜底 _turnInner 自身 catch 覆盖不到的失败（存储/MCP/附件/
         // 回合前压缩）。借助按锁的 once 标志与内层保持幂等。
         this._recordTurnFailure(err, options?.signal);
@@ -4439,7 +4439,7 @@ export class Session implements SessionLike {
     } catch (err) {
       // 把错误投递给父会话，绝不静默丢失
       if (!this._activeAsk) {
-        const errorMsg = err instanceof Error ? err.message : String(err);
+        const errorMsg = errorMessage(err);
         this._turnOutputTarget?.(`[Error] ${errorMsg}`);
         this._recordTurnFailure(err, options?.signal);
       }
@@ -4642,7 +4642,7 @@ export class Session implements SessionLike {
     if (hasDiscussFurther) {
       lines.push(ASK_DISCUSS_FURTHER_GUIDANCE);
     }
-    return new ToolResult({ content: lines.join("\n").trim() });
+    return ToolResult.success(lines.join("\n").trim());
   }
 
   _buildAgentQuestionPreview(
@@ -4756,7 +4756,7 @@ export class Session implements SessionLike {
     if (!this._store) return;
     if (this._store.sessionDir) return;
     if (typeof this._store.createSession !== "function") {
-      throw new Error(
+      throw new SystemError(
         "Session artifacts directory is unavailable. " +
         "No session directory is active and the attached SessionStore " +
         "cannot create one.",
@@ -4765,8 +4765,8 @@ export class Session implements SessionLike {
     try {
       this._store.createSession();
     } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e);
-      throw new Error(
+      const reason = errorMessage(e);
+      throw new SystemError(
         "Failed to create session storage before running this turn. " +
         `Reason: ${reason}`,
       );
@@ -4778,7 +4778,7 @@ export class Session implements SessionLike {
       return;
     }
     if (!this._store) {
-      throw new Error(
+      throw new SystemError(
         "Session artifacts directory is unavailable. " +
         "No SessionStore is attached and no paths.session_artifacts override is configured.",
       );
@@ -4788,7 +4788,7 @@ export class Session implements SessionLike {
     }
     const artifacts = this._getArtifactsDirIfAvailable();
     if (!artifacts) {
-      throw new Error(
+      throw new SystemError(
         "Session artifacts directory is unavailable after session initialization. " +
         "Possible causes: (1) ~/.swarmflow/ is not writable, (2) disk is full, " +
         "(3) permission issues creating the artifacts directory.",
@@ -4800,7 +4800,7 @@ export class Session implements SessionLike {
     if (this._sessionArtifactsOverride) return this._sessionArtifactsOverride;
     const d = this._getArtifactsDirIfAvailable();
     if (d) return d;
-    throw new Error(
+    throw new SystemError(
       "Session artifacts directory is unavailable. " +
       "This usually means no active session directory exists yet, or session " +
       "persistence failed to initialize. " +
@@ -5053,10 +5053,16 @@ export class Session implements SessionLike {
     const templatePath = (templatePathArg ?? "").trim();
 
     if (!template && !templatePath) {
-      return ToolResult.error("Error: must specify either 'template' or 'template_path'.");
+      return ToolResult.error(
+        ToolErrorCode.ToolArgInvalid,
+        "must specify either 'template' or 'template_path'.",
+      );
     }
     if (template && templatePath) {
-      return ToolResult.error("Error: cannot specify both 'template' and 'template_path'.");
+      return ToolResult.error(
+        ToolErrorCode.ToolArgInvalid,
+        "cannot specify both 'template' and 'template_path'.",
+      );
     }
 
     const spec: Record<string, unknown> = { id: idArg.trim(), task: taskArg.trim(), mode: modeArg.trim() };
@@ -5077,7 +5083,7 @@ export class Session implements SessionLike {
     const ids = idsArg;
 
     if (!ids.length) {
-      return new ToolResult({ content: "No agent IDs specified." });
+      return ToolResult.error(ToolErrorCode.ToolArgInvalid, "No agent IDs specified.");
     }
 
     return this._childSessionManagerInstance.killAgents(ids);
@@ -5091,7 +5097,7 @@ export class Session implements SessionLike {
     const to = ((args["to"] as string) ?? "").trim();
     const content = ((args["content"] as string) ?? "").trim();
     if (!to || !content) {
-      return ToolResult.error("Error: 'to' and 'content' are required.");
+      return ToolResult.error(ToolErrorCode.ToolArgInvalid, "'to' and 'content' are required.");
     }
 
     return this._childSessionManagerInstance.sendOrRevive(to, content);
@@ -5108,7 +5114,7 @@ export class Session implements SessionLike {
       "# Shell",
       this._buildShellReport(),
     ];
-    return new ToolResult({ content: sections.join("\n") });
+    return ToolResult.success(sections.join("\n"));
   }
 
   // ------------------------------------------------------------------
@@ -5170,7 +5176,7 @@ export class Session implements SessionLike {
         this._buildDetailedChildStatusReport(),
         this._buildShellReport(),
       ];
-      return new ToolResult({ content: parts.filter(Boolean).join("\n\n") });
+      return ToolResult.success(parts.filter(Boolean).join("\n\n"));
     }
 
     // 预检：inbox 已有消息则立即返回。
@@ -5180,7 +5186,7 @@ export class Session implements SessionLike {
       const brief = this._buildDetailedChildStatusReport();
       const shell = this._buildShellReport();
       const parts = ["Messages pending.", brief, shell].filter(Boolean);
-      return new ToolResult({ content: parts.join("\n\n") });
+      return ToolResult.success(parts.join("\n\n"));
     }
 
     this._agentState = "waiting";
@@ -5231,7 +5237,7 @@ export class Session implements SessionLike {
     const brief = this._buildDetailedChildStatusReport();
     const shell = this._buildShellReport();
     const parts = [header, brief, shell].filter(Boolean);
-    return new ToolResult({ content: parts.join("\n\n") });
+    return ToolResult.success(parts.join("\n\n"));
   }
 
   private _buildQueuedRootMessageSummary(): string {

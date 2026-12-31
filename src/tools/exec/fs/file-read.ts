@@ -6,13 +6,13 @@ import path from "node:path";
 
 import { shell } from "../../../platform/index.js";
 
-import { ToolResult } from "../../../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../../../providers/index.js";
 
 import { getSensitiveFileReadReason } from "../../../security/index.js";
 
 import { isLegacyBinaryDocumentPath, isProjectedDocumentPath, legacyBinaryDocumentMessage, loadProjectedDocumentView, projectedDocumentLabel } from "../../../documents/index.js";
 import { classifyFile, IMAGE_MEDIA_TYPES } from "../../../attachments/index.js";
-import { readLineWindowFromFile, readLineWindowFromText, type LineWindowResult } from "../../../lib/index.js";
+import { ErrorCode, readLineWindowFromFile, readLineWindowFromText, type LineWindowResult, errorMessage, SystemError } from "../../../lib/index.js";
 
 import { truncateLine } from "../../runtime/output-truncation.js";
 
@@ -38,38 +38,47 @@ export async function toolReadFile(
 ): Promise<string | ToolResult> {
   const sensitiveReason = getSensitiveFileReadReason(filePath);
   if (sensitiveReason) {
-    return `ERROR: Access to sensitive file is blocked by default: ${filePath} (${sensitiveReason}).`;
+    return ToolResult.error(
+      ToolErrorCode.CommandDenied,
+      `Access to sensitive file is blocked by default: ${filePath} (${sensitiveReason}).`,
+    );
   }
 
   if (!existsSync(filePath)) {
-    return `ERROR: File not found: ${filePath}`;
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `File not found: ${filePath}`);
   }
 
   let stat;
   try {
     stat = statSync(filePath);
   } catch (e) {
-    return `ERROR: ${e instanceof Error ? e.message : String(e)}`;
+    return ToolResult.error(ToolErrorCode.Unknown, errorMessage(e), { cause: e });
   }
 
   if (!stat.isFile()) {
-    return `ERROR: Not a file: ${filePath}`;
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Not a file: ${filePath}`);
   }
 
   // 97-2003 的 OLE 文档解不开，别让它继续走到按 UTF-8 硬读的文本分支。
   if (isLegacyBinaryDocumentPath(filePath)) {
-    return `ERROR: ${legacyBinaryDocumentMessage(filePath)}`;
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, legacyBinaryDocumentMessage(filePath));
   }
 
   // --- 图片文件处理 ---
   const [isImage] = classifyFile(filePath);
   if (isImage) {
     if (!supportsMultimodal) {
-      return `ERROR: Cannot read image file: current model does not support multimodal input. File: ${filePath}`;
+      return ToolResult.error(
+        ToolErrorCode.CommandDenied,
+        `Cannot read image file: current model does not support multimodal input. File: ${filePath}`,
+      );
     }
     if (stat.size > READ_MAX_IMAGE_SIZE) {
       const sizeMB = (stat.size / 1024 / 1024).toFixed(1);
-      return `ERROR: Image too large (${sizeMB} MB, limit ${READ_MAX_IMAGE_SIZE / 1024 / 1024} MB).`;
+      return ToolResult.error(
+        ToolErrorCode.ToolArgInvalid,
+        `Image too large (${sizeMB} MB, limit ${READ_MAX_IMAGE_SIZE / 1024 / 1024} MB).`,
+      );
     }
     const ext = path.extname(filePath).toLowerCase();
     const mediaType = IMAGE_MEDIA_TYPES[ext] ?? "application/octet-stream";
@@ -82,27 +91,30 @@ export async function toolReadFile(
           ? `${(stat.size / 1024).toFixed(1)} KB`
           : `${(stat.size / (1024 * 1024)).toFixed(1)} MB`;
       const description = `[Image: ${path.basename(filePath)} | ${mediaType} | ${sizeFmt}]`;
-      return new ToolResult({
-        content: description,
-        contentBlocks: [
-          { type: "text", text: description },
-          {
-            type: "image",
-            source: {
-              type: "base64",
-              media_type: mediaType,
-              data: b64Data,
+      return ToolResult.success(description, {
+        metadata: {
+          _contentBlocks: [
+            { type: "text", text: description },
+            {
+              type: "image",
+              source: {
+                type: "base64",
+                media_type: mediaType,
+                data: b64Data,
+              },
             },
-          },
-        ],
+          ],
+        },
       });
     } catch (e) {
-      return `ERROR: Failed to read image: ${e instanceof Error ? e.message : String(e)}`;
+      return ToolResult.error(ToolErrorCode.Unknown, `Failed to read image: ${errorMessage(e)}`, {
+        cause: e,
+      });
     }
   }
 
   if (stat.size > FILE_CONTENT_MAX_BYTES) {
-    return fileTooLargeMessage(stat.size);
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, fileTooLargeMessage(stat.size));
   }
 
   const isProjectedDocument = isProjectedDocumentPath(filePath);
@@ -134,7 +146,11 @@ export async function toolReadFile(
       });
     }
   } catch (e) {
-    return `ERROR: ${e instanceof Error ? e.message : String(e)}`;
+    // 行窗口错误（区间越界、start_line > end_line）是调用参数问题，不是内部故障。
+    const code = e instanceof SystemError && e.code === ErrorCode.LineWindow
+      ? ToolErrorCode.ToolArgInvalid
+      : ToolErrorCode.Unknown;
+    return ToolResult.error(code, errorMessage(e), { cause: e });
   }
 
   const total = window.totalLines;

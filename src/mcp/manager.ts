@@ -11,10 +11,11 @@
 
 import type { MCPServerConfig } from "../config/index.js";
 import { ToolDef } from "../providers/index.js";
-import { ToolResult } from "../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../providers/index.js";
 import { VERSION } from "../env.js";
 
 import { buildMcpServerEnv, ensureCredentialFilePermissions, validateMcpSseUrl } from "./security-policy.js";
+import { SystemError, errorMessage } from "../lib/index.js";
 
 // ------------------------------------------------------------------
 // 动态 MCP SDK 导入（可选依赖）
@@ -94,7 +95,7 @@ export class MCPClientManager {
   async connectAll(): Promise<void> {
     const available = await ensureMcpSdk();
     if (!available) {
-      throw new Error(
+      throw new SystemError(
         "The '@modelcontextprotocol/sdk' package is required for MCP support. " +
           "Install it with: npm install @modelcontextprotocol/sdk",
       );
@@ -113,7 +114,7 @@ export class MCPClientManager {
         this._serverError.delete(cfg.name);
       } catch (err) {
         this._serverState.set(cfg.name, "failed");
-        this._serverError.set(cfg.name, err instanceof Error ? err.message : String(err));
+        this._serverError.set(cfg.name, errorMessage(err));
         console.error(`Failed to connect to MCP server '${cfg.name}':`, err);
       }
     }
@@ -261,7 +262,7 @@ export class MCPClientManager {
   ): Promise<ToolResult> {
     const serverName = this._toolServer.get(namespacedName);
     if (!serverName) {
-      return new ToolResult({ content: `ERROR: Unknown MCP tool '${namespacedName}'` });
+      return ToolResult.error(ToolErrorCode.NoExecutor, `Unknown MCP tool '${namespacedName}'`);
     }
 
     let client = this._clients.get(serverName);
@@ -271,7 +272,10 @@ export class MCPClientManager {
       }
       if (!client) {
         this._serverState.set(serverName, "failed");
-        return new ToolResult({ content: `ERROR: MCP server '${serverName}' is not connected` });
+        return ToolResult.error(
+          ToolErrorCode.McpFailure,
+          `MCP server '${serverName}' is not connected`,
+        );
       }
     }
 
@@ -291,9 +295,11 @@ export class MCPClientManager {
 
     try {
       const result = await client.callTool({ name: originalName, arguments: args });
-      return new ToolResult({ content: extractText(result) });
+      return result.isError
+        ? ToolResult.error(ToolErrorCode.McpFailure, extractText(result))
+        : ToolResult.success(extractText(result));
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = errorMessage(err);
       const isConnectionError = /ECONNREFUSED|EPIPE|ENOTFOUND|ETIMEDOUT|transport|disconnect/i.test(errMsg);
 
       if (isConnectionError) {
@@ -305,21 +311,31 @@ export class MCPClientManager {
           if (client) {
             try {
               const result = await client.callTool({ name: originalName, arguments: args });
-              return new ToolResult({ content: extractText(result) });
+              return result.isError
+                ? ToolResult.error(ToolErrorCode.McpFailure, extractText(result))
+                : ToolResult.success(extractText(result));
             } catch (e2) {
               this._serverState.set(serverName, "failed");
-              return new ToolResult({
-                content: `ERROR: MCP tool '${originalName}' failed after reconnect: ${e2}`,
-              });
+              return ToolResult.error(
+                ToolErrorCode.McpFailure,
+                `MCP tool '${originalName}' failed after reconnect: ${errorMessage(e2)}`,
+                { cause: e2 },
+              );
             }
           }
         }
         this._serverState.set(serverName, "failed");
-        return new ToolResult({ content: `ERROR: MCP server '${serverName}' connection lost: ${errMsg}` });
+        return ToolResult.error(
+          ToolErrorCode.McpFailure,
+          `MCP server '${serverName}' connection lost: ${errMsg}`,
+        );
       }
 
       // 工具执行错误——不断开连接，仅报告
-      return new ToolResult({ content: `ERROR: MCP tool '${originalName}' failed: ${errMsg}` });
+      return ToolResult.error(
+        ToolErrorCode.McpFailure,
+        `MCP tool '${originalName}' failed: ${errMsg}`,
+      );
     }
   }
 
@@ -372,7 +388,7 @@ export class MCPClientManager {
           this._serverError.delete(name);
         } catch (err) {
           this._serverState.set(name, "failed");
-          this._serverError.set(name, err instanceof Error ? err.message : String(err));
+          this._serverError.set(name, errorMessage(err));
         }
       } else if (!mcpConfigEqual(old, cfg)) {
         // 变更了配置——重连
@@ -385,7 +401,7 @@ export class MCPClientManager {
           this._serverError.delete(name);
         } catch (err) {
           this._serverState.set(name, "failed");
-          this._serverError.set(name, err instanceof Error ? err.message : String(err));
+          this._serverError.set(name, errorMessage(err));
         }
       }
       // 不变：跳过

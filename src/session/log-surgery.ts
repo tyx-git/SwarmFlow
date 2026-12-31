@@ -430,7 +430,7 @@ export function resolveOpenAsksAsDenyInLog(s: LogSurgery): void {
           {
             toolCallId,
             toolName: toolName || "bash",
-            content: "ERROR: Tool execution was cancelled before user decision (session restored).",
+            content: "Tool execution was cancelled before user decision (session restored).",
             toolSummary: `${toolName || "tool"} cancelled`,
           },
           { isError: true, contextId: ctxId },
@@ -454,7 +454,7 @@ export function resolveOpenAsksAsDenyInLog(s: LogSurgery): void {
         {
           toolCallId: askToolCallId,
           toolName: "ask",
-          content: "ERROR: User declined to answer the question (session restored).",
+          content: "User declined to answer the question (session restored).",
           toolSummary: "ask declined",
         },
         { isError: true, contextId: ctxId },

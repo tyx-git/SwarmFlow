@@ -5,7 +5,7 @@ export { BASIC_TOOLS, BASIC_TOOLS_MAP } from "./catalog/definitions.js";
 export { findPayloadBlocks, payloadBlockBody, removePayloadBlocks, resolvePayloadFromToolCallLog } from "./catalog/payload-blocks.js";
 export { resolveMcpTools, resolveTools, validateTemplateTools } from "./catalog/selection.js";
 export { JQ, toolJq } from "./exec/data/json-query.js";
-export { ParseError, formatParseError, parsePatch } from "./exec/edit/apply-patch/index.js";
+export { formatParseError, isPatchParseError, parsePatch } from "./exec/edit/apply-patch/index.js";
 export type { FileModifyDisplayData } from "./exec/edit/hunk.js";
 export { atomicWriteTextFile, withFileWriteLock } from "./exec/fs/file-write.js";
 export { FIND_SYMBOL, toolFindSymbol } from "./exec/search/symbol-search.js";

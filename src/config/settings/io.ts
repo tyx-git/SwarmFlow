@@ -4,7 +4,7 @@
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { getSwarmflowHomeDir } from "../../lib/index.js";
+import { getSwarmflowHomeDir, SystemError } from "../../lib/index.js";
 import { SETTINGS, HOME_DIR } from "../../env.js";
 import { parseJsonc } from "../../lib/index.js";
 import type { SwarmflowSettings } from "./types.js";
@@ -109,7 +109,7 @@ export function parseSettingsOverrides(overrides: readonly string[] = []): Swarm
   for (const override of overrides) {
     const eq = override.indexOf("=");
     if (eq <= 0) {
-      throw new Error(`Invalid -c override '${override}'. Expected key=value.`);
+      throw new SystemError(`Invalid -c override '${override}'. Expected key=value.`);
     }
 
     const key = override.slice(0, eq).trim();
@@ -119,13 +119,13 @@ export function parseSettingsOverrides(overrides: readonly string[] = []): Swarm
       case "context_budget_percent": {
         const value = Number(rawValue);
         if (!Number.isFinite(value)) {
-          throw new Error("context_budget_percent override must be a number.");
+          throw new SystemError("context_budget_percent override must be a number.");
         }
         settings.context_budget_percent = value;
         break;
       }
       default:
-        throw new Error(`Unsupported -c override '${key}'.`);
+        throw new SystemError(`Unsupported -c override '${key}'.`);
     }
   }
 

@@ -4,16 +4,10 @@
  * Modified for SwarmFlow: TypeScript port.
  */
 
+import { SystemError, ErrorCode } from "../../../../lib/index.js";
 import type { UpdateFileChunk } from "./parser.js";
 import { seekSequence } from "./seek-sequence.js";
 import { SourceFile, type Replacement } from "./text-file.js";
-
-export class ComputeReplacementsError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ComputeReplacementsError";
-  }
-}
 
 export interface AppliedFileUpdate {
   originalContents: string;
@@ -32,8 +26,9 @@ export function computeReplacements(
     if (chunk.changeContext !== null) {
       const index = seekSequence(originalLines, [chunk.changeContext], lineIndex, false);
       if (index === null) {
-        throw new ComputeReplacementsError(
+        throw new SystemError(
           `Failed to find context '${chunk.changeContext}' in ${path}`,
+          { code: ErrorCode.PatchCompute },
         );
       }
       lineIndex = index + 1;
@@ -57,8 +52,9 @@ export function computeReplacements(
     }
 
     if (found === null) {
-      throw new ComputeReplacementsError(
+      throw new SystemError(
         `Failed to find expected lines in ${path}:\n${chunk.oldLines.join("\n")}`,
+        { code: ErrorCode.PatchCompute },
       );
     }
 

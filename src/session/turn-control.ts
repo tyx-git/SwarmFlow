@@ -16,6 +16,7 @@ import type { MessageEnvelope } from "./tree-types.js";
 import { createAssistantText } from "../context/index.js";
 import { stripContextTags } from "../context/index.js";
 import { discardInterruptedRoundReasoningInLog } from "./log-surgery.js";
+import { errorMessage } from "../lib/index.js";
 
 /** 轮次控制所需的会话侧成员（B 策略下由 Session 公开）。 */
 export interface TurnControlHost {
@@ -285,7 +286,7 @@ export function recordTurnFailure(host: TurnControlHost, err: unknown, signal?: 
     phase: "ended",
     turnIndex: host._turnCount,
     status: "error",
-    error: err instanceof Error ? err.message : String(err),
+    error: errorMessage(err),
   });
 }
 
@@ -307,7 +308,7 @@ export function recordTurnErrorEntry(host: TurnControlHost, err: unknown, signal
   if (host._isTurnAbortError(err, signal)) return;
   if (host._activeAsk) return;
   host._turnErrorEntryWritten = true;
-  host.appendErrorMessage(err instanceof Error ? err.message : String(err), "turn");
+  host.appendErrorMessage(errorMessage(err), "turn");
 }
 
 export async function closeSession(host: TurnControlHost): Promise<void> {

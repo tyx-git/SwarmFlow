@@ -17,7 +17,7 @@
 
 import type { ProviderResponse, ToolResult } from "../../providers/index.js";
 import type { ToolCall, ToolDef } from "../../providers/index.js";
-import { ToolResult as ToolResultClass } from "../../providers/index.js";
+import { ToolErrorCode, ToolResult as ToolResultClass } from "../../providers/index.js";
 import { STREAM_PARTIAL_ALWAYS_UPDATE_BYTES, STREAM_PARTIAL_UPDATE_INTERVAL_MS } from "../../env.js";
 import {
   isRetryableNetworkError,
@@ -27,16 +27,19 @@ import {
   retrySleep,
   MAX_NETWORK_RETRIES,
   MAX_INCOMPLETE_TURN_RETRIES,
-  TurnIncompleteError,
+  turnIncompleteError,
+  SystemError,
+  ErrorCode,
+  errorMessage,
 } from "../../lib/index.js";
 
 import { buildToolResultPreview, generateToolCallDisplay, generateToolSummary } from "./display.js";
 import { type PendingToolCallState, extractCompleteFlatArgs, parsePartialFlatObject } from "./streaming-arguments.js";
 import { type ToolCallTuiVisibility, type ToolLoopOptions, type ToolLoopResult, type ToolPreflightDecision } from "./types.js";
 
-/** 压缩阶段（suppressAsks）把审批/挂起类工具调用就地降级为该 ERROR 结果。 */
+/** 压缩阶段（suppressAsks）把审批/挂起类工具调用就地降级为该拒绝结果。 */
 const COMPACT_ASK_DENY_MESSAGE =
-  "ERROR: Tool approvals are unavailable during compaction; respond with the continuation prompt only.";
+  "Tool approvals are unavailable during compaction; respond with the continuation prompt only.";
 import { createReasoning, createAssistantText, createToolCall, createToolResult as createToolResultEntry } from "../../context/index.js";
 import { PAYLOAD_BLOCK_SPECS, resolveRoundPayloads } from "../catalog/payload-blocks.js";
 import type { ThinkingArtifact } from "../../providers/index.js";
@@ -104,7 +107,7 @@ function resolveDefaultToolCallTuiVisibility(
 function detectTurnDefect(
   resp: ProviderResponse,
   pendingToolCalls: Map<string, PendingToolCallState>,
-): TurnIncompleteError | null {
+): SystemError | null {
   const pendings = Array.from(pendingToolCalls.values());
   const hasCommittedToolCalls = pendings.some((pending) => Boolean(pending.closedCall));
   const unclosed = pendings.find(
@@ -112,7 +115,7 @@ function detectTurnDefect(
   );
 
   if (resp.stopReason === "max_tokens") {
-    return new TurnIncompleteError(
+    return turnIncompleteError(
       hasCommittedToolCalls || unclosed
         ? "Provider output was truncated at max_tokens; tool call arguments are incomplete. Raise the model's max_tokens and retry."
         : "Provider output was truncated at max_tokens; the turn did not complete. Raise the model's max_tokens and retry.",
@@ -122,21 +125,21 @@ function detectTurnDefect(
     // 事件数把"网关压根没回 event-stream"和"流到一半被截断"分开了：前者重掷
     // 同一请求永远一样失败（多半是 base_url 少了 /v1），后者才值得再赌一次。
     if (resp.streamEventCount === null) {
-      return new TurnIncompleteError(
+      return turnIncompleteError(
         "Provider stream ended without a terminal status; the turn did not complete.",
       );
     }
-    return new TurnIncompleteError(resp.streamEventCount === 0
+    return turnIncompleteError(resp.streamEventCount === 0
       ? "Provider stream ended without a terminal status after 0 SSE events; the endpoint returned no event-stream body (check the provider base_url)."
       : `Provider stream ended without a terminal status after ${resp.streamEventCount} SSE events; the turn did not complete.`);
   }
   if (unclosed) {
-    return new TurnIncompleteError(
+    return turnIncompleteError(
       `Provider stream ended before tool call "${unclosed.name}" was closed; the turn did not complete.`,
     );
   }
   if (!hasCommittedToolCalls && !resp.text.trim()) {
-    return new TurnIncompleteError(
+    return turnIncompleteError(
       "Provider returned an empty response; the turn did not complete.",
     );
   }
@@ -493,15 +496,11 @@ export async function asyncRunToolLoop(
           syncToolCallEntry(callId);
 
           if (preflight && preflight.kind === "ask" && suppressAsks) {
-            toolOutput = new ToolResultClass({ content: COMPACT_ASK_DENY_MESSAGE });
+            toolOutput = ToolResultClass.error(ToolErrorCode.CommandDenied, COMPACT_ASK_DENY_MESSAGE);
           } else if (fatalParseError) {
-            toolOutput = new ToolResultClass({
-              content: `ERROR: ${fatalParseError}`,
-            });
+            toolOutput = ToolResultClass.error(ToolErrorCode.ToolArgInvalid, String(fatalParseError));
           } else if (preflight && preflight.kind === "deny") {
-            toolOutput = new ToolResultClass({
-              content: `ERROR: ${preflight.message}`,
-            });
+            toolOutput = ToolResultClass.error(ToolErrorCode.CommandDenied, preflight.message);
           } else if (toolName in toolExecutors) {
             toolOutput = await toolExecutors[toolName](args, {
               signal,
@@ -513,16 +512,19 @@ export async function asyncRunToolLoop(
               toolPayload: pending.executionPayload,
             });
           } else {
-            toolOutput = new ToolResultClass({
-              content: `ERROR: No executor found for tool '${toolName}'`,
-            });
+            toolOutput = ToolResultClass.error(
+              ToolErrorCode.NoExecutor,
+              `No executor found for tool '${toolName}'`,
+            );
           }
         } catch (e) {
-          if ((e as any)?.name === "AskPendingError") {
+          // 判定谓词在 session/ask.ts；tools 层不引入 session 的运行期依赖，
+          // 这里按 code 判定。
+          if (e instanceof SystemError && e.code === ErrorCode.AskPending) {
             if (suppressAsks) {
-              toolOutput = new ToolResultClass({ content: COMPACT_ASK_DENY_MESSAGE });
+              toolOutput = ToolResultClass.error(ToolErrorCode.CommandDenied, COMPACT_ASK_DENY_MESSAGE);
             } else {
-              const ask = (e as { ask?: AskRequest }).ask;
+              const ask = (e.details as { ask?: AskRequest } | undefined)?.ask;
               if (ask) {
                 ask.payload.toolCallId = callId;
                 ask.roundIndex = roundIndex;
@@ -535,9 +537,11 @@ export async function asyncRunToolLoop(
             throw e;
           }
           console.error(`[${agentName}] 工具 '${toolName}' 抛出异常:`, e);
-          toolOutput = new ToolResultClass({
-            content: `ERROR: 工具执行失败 — ${e}`,
-          });
+          toolOutput = ToolResultClass.error(
+            ToolErrorCode.Unknown,
+            `Tool '${toolName}' failed: ${errorMessage(e)}`,
+            { cause: e },
+          );
         }
 
         // 执行器返回后再次检查中止信号
@@ -545,14 +549,9 @@ export async function asyncRunToolLoop(
           throw new DOMException("操作已被中止。", "AbortError");
         }
 
-        const resolved: ToolResultClass =
-          typeof toolOutput === "string"
-            ? new ToolResultClass({ content: toolOutput })
-            : toolOutput instanceof ToolResultClass
-              ? toolOutput
-              : new ToolResultClass({ content: String(toolOutput) });
+        const resolved: ToolResultClass = ToolResultClass.from(toolOutput);
 
-        let resultStr = resolved.content;
+        let resultStr = resolved.message;
         if (getNotification) {
           const note = getNotification();
           if (note) resultStr += note;
@@ -563,20 +562,17 @@ export async function asyncRunToolLoop(
           arguments: args,
           result: resultStr,
         };
-        if (resolved.actionHint) toolEntry["action_hint"] = resolved.actionHint;
-        if (resolved.tags.length > 0) toolEntry["tags"] = resolved.tags;
         if (Object.keys(resolved.metadata).length > 0) {
           toolEntry["tool_metadata"] = resolved.metadata;
         }
         toolHistory.push(toolEntry);
 
-        const mergedMetadata = { ...resolved.metadata };
-        if (resolved.contentBlocks) {
-          mergedMetadata._contentBlocks = externalizeContentBlocks
-            ? externalizeContentBlocks(resolved.contentBlocks)
-            : resolved.contentBlocks;
+        if (resolved.metadata._contentBlocks && externalizeContentBlocks) {
+          resolved.metadata._contentBlocks = externalizeContentBlocks(
+            resolved.metadata._contentBlocks as Array<Record<string, unknown>>,
+          );
         }
-        const isError = resolved.isError;
+        const isError = resolved.status === "error";
         if (pending.tuiVisibility === "hide" && isError) {
           pending.tuiVisibility = "show";
           syncToolCallEntry(callId);
@@ -599,7 +595,7 @@ export async function asyncRunToolLoop(
           {
             isError,
             contextId: pending?.contextId ?? ensureRoundContextId(),
-            toolMetadata: mergedMetadata,
+            toolMetadata: resolved.metadata,
             execStartMs,
             previewText,
             previewDim,
@@ -611,9 +607,9 @@ export async function asyncRunToolLoop(
         }
         appendEntry(toolResultEntry);
         if (onSaveCheckpoint) onSaveCheckpoint();
-        onToolResult?.(agentName, toolName, callId, resolved.isError, summary);
+        onToolResult?.(agentName, toolName, callId, isError, summary);
 
-        pending.execPhase = resolved.isError ? "failed" : "completed";
+        pending.execPhase = isError ? "failed" : "completed";
         pending.executionPayload = undefined;
         syncToolCallEntry(callId);
         releaseCompletedToolCallPayload(pending);
@@ -679,7 +675,7 @@ export async function asyncRunToolLoop(
         // 契约检查先行：适配器把 tool call 放在 final response 里而不是发
         // closed 事件时，这是编程错误，不能被后面的"空响应"判定误分类。
         if (resp.toolCalls.length > 0) {
-          throw new Error("Provider 返回了 final-response toolCalls；tool-loop 期望仅接收规范流式 tool_call_closed 事件。");
+          throw new SystemError("Provider 返回了 final-response toolCalls；tool-loop 期望仅接收规范流式 tool_call_closed 事件。");
         }
         // 上游响应了但这一轮没跑完（截断 / 断流 / 空响应）——抛出去交给
         // 下面的退避环，而不是带着半个 JSON 或空文本继续。
@@ -705,7 +701,7 @@ export async function asyncRunToolLoop(
         const maxRetries = isIncomplete ? MAX_INCOMPLETE_TURN_RETRIES : MAX_NETWORK_RETRIES;
         const failedCount = isIncomplete ? incompleteRetryCount : networkRetryCount;
         if (failedCount >= maxRetries) {
-          const errMsg = loopErr instanceof Error ? loopErr.message : String(loopErr);
+          const errMsg = errorMessage(loopErr);
           onRetryExhausted?.(maxRetries, errMsg, isIncomplete ? "incomplete" : "network");
           throw loopErr;
         }
@@ -724,7 +720,7 @@ export async function asyncRunToolLoop(
         providerStreamedReasoning = false;
         textHandledViaCallback = false;
         reasoningHandledViaCallback = false;
-        const errMsg = loopErr instanceof Error ? loopErr.message : String(loopErr);
+        const errMsg = errorMessage(loopErr);
         const delay = isIncomplete
           ? computeIncompleteRetryDelay(failedCount)
           : computeRetryDelay(failedCount);

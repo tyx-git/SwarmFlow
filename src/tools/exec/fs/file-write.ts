@@ -12,7 +12,7 @@ import {
   getFileVersionSnapshot,
   FileVersionSnapshot,
   sameFileVersion,
-  FileVersionConflictError,
+  fileVersionConflictError,
 } from "./file-version.js";
 
 export const FILE_WRITE_LOCKS = new Map<string, Promise<void>>();
@@ -86,8 +86,9 @@ export async function atomicWriteTextFile(
     if (expectedVersion) {
       const currentVersion = getFileVersionSnapshot(filePath);
       if (!sameFileVersion(expectedVersion, currentVersion)) {
-        throw new FileVersionConflictError(
+        throw fileVersionConflictError(
           `File changed during write (mtime conflict): ${filePath}. Please re-read and retry.`,
+          { path: filePath, expectedVersion, actualVersion: currentVersion },
         );
       }
     }

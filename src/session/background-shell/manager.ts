@@ -21,8 +21,8 @@ import { basename, dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { type ChildProcess } from "node:child_process";
 
-import { ToolResult } from "../../providers/index.js";
-import { SafePathError, safePath } from "../../security/index.js";
+import { ToolErrorCode, ToolResult } from "../../providers/index.js";
+import { isSafePathError, safePath } from "../../security/index.js";
 import { shell } from "../../platform/index.js";
 import {
   argOptionalString,
@@ -32,6 +32,7 @@ import {
 } from "../../tools/index.js";
 import type { MessageEnvelope } from "../tree-types.js";
 import { BASH_MAX_OUTPUT_CHARS, SHELL_ARCHIVE_KEEP_LAST, SHELL_DETAIL_DEFAULT_MAX_CHARS, SHELL_DETAIL_MIN_CHARS } from "../../env.js";
+import { errorMessage } from "../../lib/index.js";
 
 // ── 类型 ────────────────────────────────────────────────────────────
 
@@ -342,8 +343,9 @@ export class BackgroundShellManager {
     if (existing) {
       if (existing.status === "running") {
         return ToolResult.error(
-          `Error: shell '${shellId}' is already tracked and running. ` +
-          `Kill it first with kill_shell, or pass a different id.`,
+          ToolErrorCode.CommandDenied,
+          `Shell '${shellId}' is already tracked and running. ` +
+            `Kill it first with kill_shell, or pass a different id.`,
         );
       }
       archivedLogPath = this._archiveDeadShellLog(existing);
@@ -369,7 +371,9 @@ export class BackgroundShellManager {
         stdio: ["ignore", "pipe", "pipe"],
       });
     } catch (e) {
-      return ToolResult.error(`Error: failed to start background shell: ${e}`);
+      return ToolResult.error(ToolErrorCode.Unknown, `Failed to start background shell: ${errorMessage(e)}`, {
+        cause: e,
+      });
     }
 
     const entry: BackgroundShellEntry = {
@@ -392,13 +396,12 @@ export class BackgroundShellManager {
     const archiveNote = archivedLogPath
       ? `\nprevious log (id was reused): ${archivedLogPath}`
       : "";
-    return new ToolResult({
-      content:
-        `Started background shell '${shellId}'.\n` +
+    return ToolResult.success(
+      `Started background shell '${shellId}'.\n` +
         `cwd: ${cwd}\n` +
         `log: ${logPath}${archiveNote}\n` +
         this._logHint(shellId, logPath),
-    });
+    );
   }
 
   /**
@@ -576,7 +579,7 @@ export class BackgroundShellManager {
     if (signalArg instanceof ToolResult) return signalArg;
 
     const results = await Promise.all(idsArg.map((id) => this.killShell(id, signalArg)));
-    return new ToolResult({ content: results.map((r) => r.message).join(" ") || "No shells specified." });
+    return ToolResult.success(results.map((r) => r.message).join(" ") || "No shells specified.");
   }
 
   // ── 私有辅助函数 ────────────────────────────────────────────────
@@ -622,7 +625,7 @@ export class BackgroundShellManager {
         accessKind: "list",
       }).safePath!;
     } catch (err) {
-      if (!(err instanceof SafePathError)) throw err;
+      if (!isSafePathError(err)) throw err;
       try {
         return safePath({
           baseDir: this._getSessionArtifactsDir(),
@@ -633,8 +636,11 @@ export class BackgroundShellManager {
           accessKind: "list",
         }).safePath!;
       } catch (inner) {
-        if (inner instanceof SafePathError) {
-          return ToolResult.error(`Error: invalid arguments for ${toolName}: cwd must stay within the project root or SESSION_ARTIFACTS.`);
+        if (isSafePathError(inner)) {
+          return ToolResult.error(
+            ToolErrorCode.ToolArgInvalid,
+            `Invalid arguments for ${toolName}: cwd must stay within the project root or SESSION_ARTIFACTS.`,
+          );
         }
         throw inner;
       }

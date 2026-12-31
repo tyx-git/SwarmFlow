@@ -21,7 +21,7 @@ import { tmpdir } from "node:os";
 import { ARTIFACTS_DIR, PROJECTS_DIR } from "../env.js";
 import { basename, dirname, join, resolve } from "node:path";
 import { looksLikeSessionId, randomSessionId, resolvePreferredBaseDir } from "./storage-layout.js";
-import { projectSlug } from "../lib/index.js";
+import { projectSlug, SystemError, errorMessage } from "../lib/index.js";
 import {
   acquireSessionLock,
   releaseSessionLock,
@@ -112,7 +112,7 @@ export class SessionStore {
       const candidate = join(projectDir, randomSessionId());
       if (!existsSync(candidate)) return candidate;
     }
-    throw new Error("Failed to allocate a unique session directory.");
+    throw new SystemError("Failed to allocate a unique session directory.");
   }
 
   /**
@@ -155,7 +155,7 @@ export class SessionStore {
     }
 
     const detail = errors.length > 0 ? errors.join(" | ") : "no candidate paths available";
-    throw new Error(`Unable to allocate a session storage directory. Tried: ${detail}`);
+    throw new SystemError(`Unable to allocate a session storage directory. Tried: ${detail}`);
   }
 
   /** 创建新的会话目录结构，返回会话目录路径 */
@@ -267,7 +267,7 @@ export class SessionStore {
         compressedBytes: moved.compressedBytes,
       };
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      return { ok: false, error: errorMessage(error) };
     }
   }
 
@@ -282,7 +282,7 @@ export class SessionStore {
       const moved = restoreSessionDir(archived);
       return { ok: true, sessionId, from: moved.from, to: moved.to };
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      return { ok: false, error: errorMessage(error) };
     }
   }
 

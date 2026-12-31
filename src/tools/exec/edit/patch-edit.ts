@@ -3,26 +3,26 @@
 import { mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { ToolResult } from "../../../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../../../providers/index.js";
 import { PATCH_MAX_DISPLAY_LINES as MAX_DISPLAY_LINES } from "../../../env.js";
 import {
-  ApplyPatchFailure,
   applyHunks,
   computeReplacements,
   formatParseError,
+  isApplyPatchFailure,
+  isPatchParseError,
   parsePatch,
-  ParseError,
   SourceFile,
   type AppliedPatchChange,
   type AppliedPatchDelta,
   type Hunk,
   type PatchIo,
 } from "./apply-patch/index.js";
-import { stripDisplayLineCr } from "../../../lib/index.js";
+import { stripDisplayLineCr, SystemError } from "../../../lib/index.js";
 import { withFileWriteLock, atomicWriteTextFile } from "../fs/file-write.js";
 import {
-  FileVersionConflictError,
   existingFileTooLarge,
+  fileVersionConflictError,
   getFileVersionSnapshot,
   sameFileVersion,
   type FileVersionSnapshot,
@@ -65,10 +65,6 @@ function isNotFound(error: unknown): boolean {
 
 function binaryMessage(filePath: string): string {
   return `Refusing to edit binary file (contains NUL): ${filePath}`;
-}
-
-function tooLargeMessage(message: string): string {
-  return message.replace(/^ERROR:\s*/, "");
 }
 
 function capDisplayLines(lines: string[]): string[] {
@@ -255,8 +251,8 @@ export async function toolPatchEdit(
   try {
     hunks = parsePatch(patch);
   } catch (error) {
-    if (error instanceof ParseError) {
-      return new ToolResult({ content: `ERROR: ${formatParseError(error)}` });
+    if (isPatchParseError(error)) {
+      return ToolResult.error(ToolErrorCode.PatchParse, formatParseError(error), { cause: error });
     }
     throw error;
   }
@@ -278,16 +274,17 @@ export async function toolPatchEdit(
     if (hunk.kind === "update" && hunk.movePath !== null) {
       preparePath(hunk.movePath);
       if (resolved.get(hunk.movePath) === resolved.get(hunk.path)) {
-        return new ToolResult({
-          content: `ERROR: Invalid patch: Move target is the same as source: ${hunk.movePath}`,
-        });
+        return ToolResult.error(
+          ToolErrorCode.PatchParse,
+          `Invalid patch: Move target is the same as source: ${hunk.movePath}`,
+        );
       }
     }
   }
 
   const resolvePatchPath = (patchPath: string): string => {
     const absolute = resolved.get(patchPath);
-    if (!absolute) throw new Error(`Unresolved patch path: ${patchPath}`);
+    if (!absolute) throw new SystemError(`Unresolved patch path: ${patchPath}`);
     return absolute;
   };
 
@@ -296,19 +293,19 @@ export async function toolPatchEdit(
       const snapshot = getFileVersionSnapshot(filePath);
       snapshots.set(filePath, snapshot);
       const tooLarge = existingFileTooLarge(snapshot);
-      if (tooLarge) throw new Error(tooLargeMessage(tooLarge));
+      if (tooLarge) throw new SystemError(tooLarge);
       if (!snapshot.exists) return null;
       const text = readFileSync(filePath, "utf8");
-      if (text.includes("\0")) throw new Error(binaryMessage(filePath));
+      if (text.includes("\0")) throw new SystemError(binaryMessage(filePath));
       return text;
     },
     async writeText(filePath: string, content: string): Promise<void> {
-      if (content.includes("\0")) throw new Error(binaryMessage(filePath));
+      if (content.includes("\0")) throw new SystemError(binaryMessage(filePath));
       await withFileWriteLock(filePath, async () => {
         mkdirSync(dirname(filePath), { recursive: true });
         const snapshot = snapshots.get(filePath) ?? getFileVersionSnapshot(filePath);
         const tooLarge = existingFileTooLarge(snapshot);
-        if (tooLarge) throw new Error(tooLargeMessage(tooLarge));
+        if (tooLarge) throw new SystemError(tooLarge);
         await atomicWriteTextFile(
           filePath,
           content,
@@ -320,10 +317,14 @@ export async function toolPatchEdit(
     async remove(filePath: string): Promise<void> {
       await withFileWriteLock(filePath, async () => {
         const snapshot = snapshots.get(filePath);
-        if (snapshot && !sameFileVersion(snapshot, getFileVersionSnapshot(filePath))) {
-          throw new FileVersionConflictError(
-            `File changed during patch application: ${filePath}. Re-read and retry.`,
-          );
+        if (snapshot) {
+          const actualVersion = getFileVersionSnapshot(filePath);
+          if (!sameFileVersion(snapshot, actualVersion)) {
+            throw fileVersionConflictError(
+              `File changed during patch application: ${filePath}. Re-read and retry.`,
+              { path: filePath, expectedVersion: snapshot, actualVersion },
+            );
+          }
         }
         unlinkSync(filePath);
       });
@@ -345,18 +346,17 @@ export async function toolPatchEdit(
       resolvePath: resolvePatchPath,
     });
     const metadata = summarizeDelta(hunks, delta);
-    return new ToolResult({
-      content: summary.trimEnd(),
+    return ToolResult.success(summary.trimEnd(), {
       metadata: metadata as unknown as Record<string, unknown>,
     });
   } catch (error) {
-    if (error instanceof ApplyPatchFailure) {
-      const metadata = summarizeDelta(hunks, error.delta);
+    if (isApplyPatchFailure(error)) {
+      const metadata = summarizeDelta(hunks, error.details.delta);
       const applied = formatAppliedBeforeFailure(metadata.patchFiles);
       const suffix = applied ? `\nApplied before the failure:\n${applied}` : "";
-      return new ToolResult({
-        content: `ERROR: ${error.message}${suffix}`,
+      return ToolResult.error(ToolErrorCode.PatchApply, `${error.message}${suffix}`, {
         metadata: metadata as unknown as Record<string, unknown>,
+        cause: error,
       });
     }
     throw error;

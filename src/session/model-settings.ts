@@ -13,6 +13,7 @@ import type { PersistedModelSelection } from "../models/index.js";
 import type { PermissionAdvisor, PermissionMode } from "../permissions/index.js";
 import type { ContextManager } from "./context-manager.js";
 import { loadSubagentSettings, saveSubagentSettings, subagentSettingsPath, type SubagentSettings } from "./subagent-settings.js";
+import { SystemError } from "../lib/index.js";
 
 /** 模型/偏好设置所需的会话侧成员（B 策略下由 Session 公开）。 */
 export interface ModelSettingsHost {
@@ -139,7 +140,7 @@ export function getSubagentSettings(host: ModelSettingsHost): SubagentSettings |
 export function setSubagentSettings(host: ModelSettingsHost, settings: SubagentSettings): void {
   host._ensureSessionStorageReady();
   const sessionDir = typeof host._store?.sessionDir === "string" ? host._store.sessionDir : "";
-  if (!sessionDir) throw new Error("Session directory is unavailable.");
+  if (!sessionDir) throw new SystemError("Session directory is unavailable.");
   saveSubagentSettings(subagentSettingsPath(host._projectRoot, sessionDir), settings);
   host.onSaveRequest?.();
 }

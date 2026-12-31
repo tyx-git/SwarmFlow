@@ -4,6 +4,7 @@ import { normalizeStopReason } from "./stop-reason.js";
 import type { Message, SendMessageOptions, ToolDef } from "./types.js";
 import { ProviderResponse, Usage } from "./response.js";
 import { finalizeToolCall } from "./tool-call.js";
+import { SystemError } from "../lib/index.js";
 
 function roleOf(message: Message): "user" | "model" {
   return message.role === "assistant" ? "model" : "user";
@@ -81,7 +82,7 @@ export class GeminiGenerateContentProvider extends BaseProvider {
     });
     if (!res.ok) {
       const text = await res.text().catch(() => "");
-      throw new Error(`Gemini generateContent failed (${res.status}): ${text || res.statusText}`);
+      throw new SystemError(`Gemini generateContent failed (${res.status}): ${text || res.statusText}`);
     }
     const raw = await res.json() as Record<string, unknown>;
     const candidates = raw.candidates as Array<Record<string, unknown>> | undefined;

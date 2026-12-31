@@ -15,6 +15,7 @@ import { resolveRoleModel, type ResolvedRoleModel } from "../../session/index.js
 import { persistRuntimeModelConfig, promptThinkingLevel } from "./persistence.js";
 import { pickResolvedModelSelection } from "./selection-flow.js";
 import { type CommandContext, type CommandOption, type CommandOptionsContext } from "../types.js";
+import { errorMessage, SystemError } from "../../lib/index.js";
 
 export function subagentRoleOptions(ctx: CommandOptionsContext): CommandOption[] {
   const saved = ctx.session.getSubagentSettings?.() as SubagentSettings | undefined;
@@ -30,7 +31,7 @@ export function subagentRoleOptions(ctx: CommandOptionsContext): CommandOption[]
       return {
         label: `${AGENT_ROLE_LABELS[role]} · ${text.get(["Views", "commandPicker", "roleModelUnavailable"])}`,
         value: role,
-        detail: error instanceof Error ? error.message : String(error),
+        detail: errorMessage(error),
         detailColor: "error",
       };
     }
@@ -79,7 +80,7 @@ export async function cmdAgents(ctx: CommandContext, args: string): Promise<void
   try {
     settings = session.getSubagentSettings?.() as SubagentSettings | undefined;
   } catch (error) {
-    ctx.showMessage(`Failed to load sub-agent role settings: ${error instanceof Error ? error.message : String(error)}`);
+    ctx.showMessage(`Failed to load sub-agent role settings: ${errorMessage(error)}`);
     return;
   }
   const role = target ? target.split(/\s+/, 1)[0] : "";
@@ -91,7 +92,7 @@ export async function cmdAgents(ctx: CommandContext, args: string): Promise<void
         try {
           return `${AGENT_ROLE_LABELS[id]}: ${describeRoleModel(id, resolveRoleModel(session, id, settings), text)}`;
         } catch (error) {
-          return `${AGENT_ROLE_LABELS[id]}: ${error instanceof Error ? error.message : String(error)}`;
+          return `${AGENT_ROLE_LABELS[id]}: ${errorMessage(error)}`;
         }
       })
       .join("\n");
@@ -135,7 +136,7 @@ export async function cmdAgents(ctx: CommandContext, args: string): Promise<void
     try {
       currentResolution = resolveRoleModel(session, selectedRole, settings);
     } catch (error) {
-      ctx.showHint?.(error instanceof Error ? error.message : String(error));
+      ctx.showHint?.(errorMessage(error));
     }
     const modelTarget = target.slice(role.length).trim();
     const resolved = await pickResolvedModelSelection(ctx, {
@@ -183,10 +184,10 @@ export async function cmdAgents(ctx: CommandContext, args: string): Promise<void
       thinking_level: thinkingLevel,
     };
     if (!persistRuntimeModelConfig(ctx, resolved)) {
-      throw new Error("The selected runtime model could not be persisted; the role settings were not changed.");
+      throw new SystemError("The selected runtime model could not be persisted; the role settings were not changed.");
     }
     if (typeof session.setSubagentSettings !== "function") {
-      throw new Error("Sub-agent model settings are not available in this session.");
+      throw new SystemError("Sub-agent model settings are not available in this session.");
     }
     const nextSettings: SubagentSettings = {
       version: 1,
@@ -196,7 +197,7 @@ export async function cmdAgents(ctx: CommandContext, args: string): Promise<void
     ctx.showHint?.(`${AGENT_ROLE_LABELS[selectedRole]} set: ${resolved.modelProvider}/${resolved.modelId} ${thinkingLevel}`);
     ctx.autoSave();
   } catch (error) {
-    ctx.showMessage(`Failed to configure sub-agent model: ${error instanceof Error ? error.message : String(error)}`);
+    ctx.showMessage(`Failed to configure sub-agent model: ${errorMessage(error)}`);
   }
 }
 

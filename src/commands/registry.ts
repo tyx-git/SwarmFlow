@@ -3,6 +3,7 @@
 import { createUiText, hasUiText, type UiLanguage } from "../ui/index.js";
 
 import { type SlashCommand } from "./types.js";
+import { SystemError } from "../lib/index.js";
 
 /** 可用时从 language.json 解析已安装命令的描述。 */
 export function getLocalizedCommandDescription(
@@ -16,7 +17,7 @@ export function getLocalizedCommandDescription(
 function builtinDescription(name: string): string {
   const path = ["Commands", name, "description"] as const;
   if (!hasUiText("en", path) || !hasUiText("zh", path)) {
-    throw new Error(`language.json: missing command description for ${name}`);
+    throw new SystemError(`language.json: missing command description for ${name}`);
   }
   return createUiText("en").get(path);
 }

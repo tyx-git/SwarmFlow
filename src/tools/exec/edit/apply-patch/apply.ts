@@ -5,6 +5,7 @@
  * and writes are performed sequentially exactly like the upstream CLI.
  */
 
+import { SystemError, ErrorCode, errorMessage } from "../../../../lib/index.js";
 import {
   mkdirSync,
   readFileSync,
@@ -60,18 +61,28 @@ export interface AppliedPatchDelta {
   changes: AppliedPatchChange[];
 }
 
-export class ApplyPatchFailure extends Error {
-  readonly delta: AppliedPatchDelta;
+/** `PatchApply` 的 `details`：失败前已经落盘的部分变更。 */
+export interface PatchApplyErrorDetails {
+  delta: AppliedPatchDelta;
+}
 
-  constructor(message: string, delta: AppliedPatchDelta) {
-    super(message);
-    this.name = "ApplyPatchFailure";
-    this.delta = delta;
-  }
+/** 构造一次补丁应用失败；`delta` 记录失败前已落盘的变更。 */
+export function applyPatchFailure(message: string, delta: AppliedPatchDelta): SystemError {
+  return new SystemError(message, {
+    code: ErrorCode.PatchApply,
+    details: { delta },
+  });
+}
+
+/** 判定补丁应用失败。 */
+export function isApplyPatchFailure(
+  err: unknown,
+): err is SystemError & { details: PatchApplyErrorDetails } {
+  return err instanceof SystemError && err.code === ErrorCode.PatchApply;
 }
 
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 function isNotFound(error: unknown): boolean {
@@ -120,7 +131,7 @@ export function formatSummary(affected: AffectedPaths): string {
 
 /**
  * 按 hunk 顺序应用补丁。跨文件不原子：已成功写入的文件会保留，
- * 失败时抛出的 ApplyPatchFailure.delta 记录这些变更。
+ * 失败时抛出的错误的 `details.delta` 记录这些变更。
  */
 export async function applyHunks(
   hunks: readonly Hunk[],
@@ -131,7 +142,7 @@ export async function applyHunks(
   const delta: AppliedPatchDelta = { changes: [] };
 
   if (hunks.length === 0) {
-    throw new ApplyPatchFailure("No files were modified.", delta);
+    throw applyPatchFailure("No files were modified.", delta);
   }
 
   // 与 codex 的 verify 阶段一致：同一路径不能出现在多个 hunk 中。
@@ -139,7 +150,7 @@ export async function applyHunks(
   for (const hunk of hunks) {
     const source = resolvePath(hunk.path);
     if (usedPaths.has(source)) {
-      throw new ApplyPatchFailure(
+      throw applyPatchFailure(
         `Invalid patch: multiple operations target ${hunk.path}`,
         delta,
       );
@@ -148,7 +159,7 @@ export async function applyHunks(
     if (hunk.kind === "update" && hunk.movePath !== null) {
       const destination = resolvePath(hunk.movePath);
       if (usedPaths.has(destination)) {
-        throw new ApplyPatchFailure(
+        throw applyPatchFailure(
           `Invalid patch: multiple operations target ${hunk.movePath}`,
           delta,
         );
@@ -158,7 +169,7 @@ export async function applyHunks(
   }
 
   const fail = (message: string): never => {
-    throw new ApplyPatchFailure(message, delta);
+    throw applyPatchFailure(message, delta);
   };
 
   const readOptional = async (path: string, label: string): Promise<string | null> => {
@@ -217,15 +228,15 @@ export async function applyHunks(
       try {
         const text = await options.io.readText(path);
         if (text === null) {
-          throw new ApplyPatchFailure(
+          throw applyPatchFailure(
             `Failed to read file to update ${path}`,
             delta,
           );
         }
         originalContents = text;
       } catch (error) {
-        if (error instanceof ApplyPatchFailure) throw error;
-        throw new ApplyPatchFailure(
+        if (isApplyPatchFailure(error)) throw error;
+        throw applyPatchFailure(
           `Failed to read file to update ${path}: ${errorText(error)}`,
           delta,
         );
@@ -239,7 +250,7 @@ export async function applyHunks(
           hunk.chunks,
         ).newContents;
       } catch (error) {
-        throw new ApplyPatchFailure(errorText(error), delta);
+        throw applyPatchFailure(errorText(error), delta);
       }
 
       if (hunk.movePath !== null) {
@@ -308,8 +319,8 @@ export async function applyHunks(
       });
       affected.modified.push(hunk.path);
     } catch (error) {
-      if (error instanceof ApplyPatchFailure) throw error;
-      throw new ApplyPatchFailure(errorText(error), delta);
+      if (isApplyPatchFailure(error)) throw error;
+      throw applyPatchFailure(errorText(error), delta);
     }
   }
 

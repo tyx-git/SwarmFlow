@@ -5,6 +5,7 @@ import { OPENAI_AUTH_TIMEOUT_MS as AUTH_TIMEOUT_MS, OPENAI_CLIENT_ID as CLIENT_I
 import { fetchForm, fetchJson } from "./http.js";
 import { type OAuthTokens } from "./token-store.js";
 import { type HeadlessOAuthOptions } from "./types.js";
+import { SystemError, errorMessage } from "../../lib/index.js";
 
 // =============================================================================
 // 常量
@@ -20,7 +21,7 @@ export async function deviceCodeLoginHeadless(
   const onProgress = opts?.onProgress ?? (() => {});
   const signal = opts?.signal;
 
-  if (signal?.aborted) throw new Error("Cancelled");
+  if (signal?.aborted) throw new SystemError("Cancelled");
 
   // 步骤 1：请求设备码
   let deviceData: Record<string, unknown>;
@@ -30,17 +31,17 @@ export async function deviceCodeLoginHeadless(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ client_id: CLIENT_ID }),
     });
-    if (status !== 200) throw new Error(`Device code request returned status ${status}.`);
+    if (status !== 200) throw new SystemError(`Device code request returned status ${status}.`);
     deviceData = data;
   } catch (err) {
-    throw new Error(`Failed to request device code: ${err instanceof Error ? err.message : String(err)}`);
+    throw new SystemError(`Failed to request device code: ${errorMessage(err)}`);
   }
 
   const userCode = String(deviceData["user_code"] ?? "");
   const deviceAuthId = String(deviceData["device_auth_id"] ?? "");
   const pollInterval = Math.max(3, Number(deviceData["interval"]) || 5);
 
-  if (!userCode || !deviceAuthId) throw new Error("Device code response missing required fields.");
+  if (!userCode || !deviceAuthId) throw new SystemError("Device code response missing required fields.");
 
   onProgress({ phase: "device_code", url: DEVICE_VERIFY_URL, userCode });
 
@@ -52,7 +53,7 @@ export async function deviceCodeLoginHeadless(
   let codeResp: Record<string, unknown> | null = null;
 
   while (Date.now() < deadline) {
-    if (signal?.aborted) throw new Error("Cancelled");
+    if (signal?.aborted) throw new SystemError("Cancelled");
     await new Promise((r) => setTimeout(r, pollInterval * 1000));
 
     try {
@@ -64,20 +65,20 @@ export async function deviceCodeLoginHeadless(
 
       if (status === 200) { codeResp = data; break; }
       if (status === 403 || status === 404) { continue; }
-      throw new Error(`Device auth polling returned status ${status}.`);
+      throw new SystemError(`Device auth polling returned status ${status}.`);
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") continue;
       throw err;
     }
   }
 
-  if (codeResp === null) throw new Error("Login timed out after 15 minutes.");
+  if (codeResp === null) throw new SystemError("Login timed out after 15 minutes.");
 
   // 步骤 3：用授权码换取令牌
   const authorizationCode = String(codeResp["authorization_code"] ?? "");
   const codeVerifierFromResp = String(codeResp["code_verifier"] ?? "");
   if (!authorizationCode || !codeVerifierFromResp) {
-    throw new Error("Device auth response missing authorization_code or code_verifier.");
+    throw new SystemError("Device auth response missing authorization_code or code_verifier.");
   }
 
   onProgress({ phase: "exchanging" });
@@ -90,15 +91,15 @@ export async function deviceCodeLoginHeadless(
       client_id: CLIENT_ID,
       code_verifier: codeVerifierFromResp,
     });
-    if (status !== 200) throw new Error(`Token exchange returned status ${status}.`);
+    if (status !== 200) throw new SystemError(`Token exchange returned status ${status}.`);
     tokenData = data;
   } catch (err) {
-    throw new Error(`Token exchange failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw new SystemError(`Token exchange failed: ${errorMessage(err)}`);
   }
 
   const accessToken = String(tokenData["access_token"] ?? "");
   const refreshToken = String(tokenData["refresh_token"] ?? "");
-  if (!accessToken) throw new Error("Token exchange did not return an access_token.");
+  if (!accessToken) throw new SystemError("Token exchange did not return an access_token.");
 
   onProgress({ phase: "done" });
   return { access_token: accessToken, refresh_token: refreshToken };

@@ -22,6 +22,7 @@ import {
   type ChildSessionPhase,
   type MessageEnvelope,
 } from "./tree-types.js";
+import { SystemError } from "../lib/index.js";
 
 /** 解析完成、尚未提交的恢复结果。 */
 export interface PreparedSessionRestore {
@@ -90,7 +91,7 @@ export function prepareRestoreFromLog(host: RestoreHost,
   opts?: { bounded?: boolean },
 ): PreparedSessionRestore {
   if ((meta.childSessions?.length ?? 0) > 0 && !host._sessionArtifactsOverride && !host._getArtifactsDirIfAvailable()) {
-    throw new Error(
+    throw new SystemError(
       "Cannot restore child sessions before the session store is bound to the target session directory.",
     );
   }

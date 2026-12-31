@@ -1,6 +1,7 @@
 /** 搜索后端的优先级解析与各引擎实现（API key / 免费 MCP / DuckDuckGo 抓取）。 */
 import { type SearchResult, normalizeResultTitle, parseSearchResultsText } from "./results.js";
 import { getDotenvKey } from "../../../../config/index.js";
+import { SystemError } from "../../../../lib/index.js";
 
 // ------------------------------------------------------------------
 // 工具定义
@@ -63,7 +64,7 @@ export async function searchSerper(query: string, numResults: number, key: strin
     body: JSON.stringify({ q: query, num: numResults }),
     signal,
   });
-  if (!resp.ok) throw new Error(`Serper HTTP ${resp.status}`);
+  if (!resp.ok) throw new SystemError(`Serper HTTP ${resp.status}`);
   const data = await resp.json() as { organic?: Array<{ title?: string; link?: string; snippet?: string }> };
   return (data.organic ?? []).slice(0, numResults).map((r) => ({
     title: normalizeResultTitle(r.title ?? "", r.link ?? "", [r.snippet ?? ""]),
@@ -79,7 +80,7 @@ export async function searchTavily(query: string, numResults: number, key: strin
     body: JSON.stringify({ api_key: key, query, max_results: numResults }),
     signal,
   });
-  if (!resp.ok) throw new Error(`Tavily HTTP ${resp.status}`);
+  if (!resp.ok) throw new SystemError(`Tavily HTTP ${resp.status}`);
   const data = await resp.json() as { results?: Array<{ title?: string; url?: string; content?: string }> };
   return (data.results ?? []).slice(0, numResults).map((r) => ({
     title: normalizeResultTitle(r.title ?? "", r.url ?? "", [r.content ?? ""]),
@@ -98,7 +99,7 @@ export async function searchExaApi(query: string, numResults: number, key: strin
     body: JSON.stringify({ query, numResults, type: "auto" }),
     signal,
   });
-  if (!resp.ok) throw new Error(`Exa API HTTP ${resp.status}`);
+  if (!resp.ok) throw new SystemError(`Exa API HTTP ${resp.status}`);
   const data = await resp.json() as { results?: Array<{ title?: string; url?: string; text?: string }> };
   return (data.results ?? []).slice(0, numResults).map((r) => ({
     title: normalizeResultTitle(r.title ?? "", r.url ?? "", [r.text ?? ""]),
@@ -117,7 +118,7 @@ export async function searchBrave(query: string, numResults: number, key: string
     },
     signal,
   });
-  if (!resp.ok) throw new Error(`Brave HTTP ${resp.status}`);
+  if (!resp.ok) throw new SystemError(`Brave HTTP ${resp.status}`);
   const data = await resp.json() as { web?: { results?: Array<{ title?: string; url?: string; description?: string }> } };
   return (data.web?.results ?? []).slice(0, numResults).map((r) => ({
     title: normalizeResultTitle(r.title ?? "", r.url ?? "", [r.description ?? ""]),
@@ -147,7 +148,7 @@ export async function searchExaFreeMcp(query: string, numResults: number, signal
     signal,
   });
 
-  if (!resp.ok) throw new Error(`Exa MCP HTTP ${resp.status}`);
+  if (!resp.ok) throw new SystemError(`Exa MCP HTTP ${resp.status}`);
 
   const body = await resp.text();
   for (const line of body.split("\n")) {
@@ -168,7 +169,7 @@ export async function searchExaFreeMcp(query: string, numResults: number, signal
       }
     } catch { /* 跳过格式错误行 */ }
   }
-  throw new Error("Exa MCP returned no results");
+  throw new SystemError("Exa MCP returned no results");
 }
 
 // ── Parallel Web Search MCP ──
@@ -195,7 +196,7 @@ async function parallelMcpCall(
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     signal,
   });
-  if (!resp.ok) throw new Error(`Parallel MCP HTTP ${resp.status}`);
+  if (!resp.ok) throw new SystemError(`Parallel MCP HTTP ${resp.status}`);
   return (await resp.json()) as Record<string, unknown>;
 }
 
@@ -219,13 +220,13 @@ export async function searchParallelFreeMcp(
   }, signal);
 
   const content = (resp as any)?.result?.content as Array<{ type?: string; text?: string }> | undefined;
-  if (!content) throw new Error("Parallel MCP returned no content");
+  if (!content) throw new SystemError("Parallel MCP returned no content");
 
   const text = content
     .filter((c) => c.type === "text")
     .map((c) => c.text ?? "")
     .join("\n");
-  if (!text) throw new Error("Parallel MCP returned empty text");
+  if (!text) throw new SystemError("Parallel MCP returned empty text");
 
   const parsed = parseSearchResultsText(text);
   if (parsed.length > 0) return parsed.slice(0, numResults);
@@ -285,7 +286,7 @@ export async function searchDuckDuckGo(query: string, numResults: number, signal
   });
 
   if (!resp.ok && resp.status !== 202) {
-    throw new Error(`DuckDuckGo HTTP ${resp.status}`);
+    throw new SystemError(`DuckDuckGo HTTP ${resp.status}`);
   }
 
   const html = await resp.text();

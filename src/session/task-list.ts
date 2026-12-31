@@ -10,7 +10,7 @@ import { basename } from "node:path";
 import type { Agent } from "../agents/index.js";
 import type { SessionStore } from "../storage/index.js";
 import type { LogEntry } from "../context/index.js";
-import { ToolResult } from "../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../providers/index.js";
 import type { ChildTaskHandoff } from "./tree-types.js";
 import { decideChildResume, describeResumeReason, type ChildOutcome, type ResumeReason, type TerminationCause } from "../tasks/index.js";
 import type { SessionCapabilities } from "./capabilities.js";
@@ -162,7 +162,7 @@ export function resumeChildSession(
 export function argTaskMetadata(raw: unknown): Record<string, unknown> | undefined | ToolResult {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== "object" || Array.isArray(raw)) {
-    return ToolResult.error("Error: 'metadata' must be an object.");
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, "'metadata' must be an object.");
   }
   return { ...(raw as Record<string, unknown>) };
 }
@@ -181,7 +181,10 @@ export function execTaskCreate(host: TaskListHost, args: Record<string, unknown>
   const role = argOptionalString("task_create", args, "role");
   if (role instanceof ToolResult) return role;
   if (role && !isAgentRoleId(role.trim())) {
-    return ToolResult.error("Error: 'role' must be queen, scout, worker, or reviewer.");
+    return ToolResult.error(
+      ToolErrorCode.ToolArgInvalid,
+      "'role' must be queen, scout, worker, or reviewer.",
+    );
   }
   const metadata = argTaskMetadata(args["metadata"]);
   if (metadata instanceof ToolResult) return metadata;
@@ -194,16 +197,16 @@ export function execTaskCreate(host: TaskListHost, args: Record<string, unknown>
     role?.trim(),
   );
   notifyTaskListeners(host);
-  return new ToolResult({
-    content: `Task #${task.id} created: ${task.subject}${saveError ? `\nwarning: ${saveError}` : ""}`,
-  });
+  return ToolResult.success(
+    `Task #${task.id} created: ${task.subject}${saveError ? `\nwarning: ${saveError}` : ""}`,
+  );
 }
 
 export function execTaskList(host: TaskListHost): ToolResult {
   const store = ensureTaskStore(host);
   const tasks = store.list();
   if (tasks.length === 0) {
-    return new ToolResult({ content: store.lastSaveError ? `No tasks loaded. ${store.lastSaveError}` : "No tasks found" });
+    return ToolResult.success(store.lastSaveError ? `No tasks loaded. ${store.lastSaveError}` : "No tasks found");
   }
 
   // 面向模型的可读顺序：未完成在前，同状态按 id。
@@ -246,7 +249,7 @@ export function execTaskList(host: TaskListHost): ToolResult {
   });
 
   if (store.lastSaveError) lines.push(`warning: ${store.lastSaveError}`);
-  return new ToolResult({ content: lines.join("\n") });
+  return ToolResult.success(lines.join("\n"));
 }
 
 export function execTaskGet(host: TaskListHost, args: Record<string, unknown>): ToolResult {
@@ -255,7 +258,7 @@ export function execTaskGet(host: TaskListHost, args: Record<string, unknown>): 
 
   const store = ensureTaskStore(host);
   const task = store.get(taskId.trim());
-  if (!task) return ToolResult.error(`Task #${taskId} not found`);
+  if (!task) return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Task #${taskId} not found`);
 
   const lines: string[] = [`Task #${task.id}: ${task.subject}`, `Status: ${task.status}`];
   if (task.role) lines.push(`Role: ${task.role}`);
@@ -298,7 +301,7 @@ export function execTaskGet(host: TaskListHost, args: Record<string, unknown>): 
   const metaKeys = Object.keys(displayMetadata);
   if (metaKeys.length > 0) lines.push(`Metadata: ${JSON.stringify(displayMetadata)}`);
   if (store.lastSaveError) lines.push(`warning: ${store.lastSaveError}`);
-  return new ToolResult({ content: lines.join("\n") });
+  return ToolResult.success(lines.join("\n"));
 }
 
 export function execTaskUpdate(host: TaskListHost, args: Record<string, unknown>): ToolResult {
@@ -313,7 +316,8 @@ export function execTaskUpdate(host: TaskListHost, args: Record<string, unknown>
     const normalizedStatus = normalizeTaskStatusInput(status);
     if (normalizedStatus === null) {
       return ToolResult.error(
-        "Error: 'status' must be one of pending, in_progress, completed, deleted.",
+        ToolErrorCode.ToolArgInvalid,
+        "'status' must be one of pending, in_progress, completed, deleted.",
       );
     }
     fields.status = normalizedStatus;
@@ -332,7 +336,10 @@ export function execTaskUpdate(host: TaskListHost, args: Record<string, unknown>
     if (value !== undefined) fields[field] = value;
   }
   if (fields.role && !isAgentRoleId(fields.role.trim())) {
-    return ToolResult.error("Error: 'role' must be queen, scout, worker, or reviewer.");
+    return ToolResult.error(
+      ToolErrorCode.ToolArgInvalid,
+      "'role' must be queen, scout, worker, or reviewer.",
+    );
   }
   if (fields.role) fields.role = fields.role.trim();
 
@@ -348,14 +355,17 @@ export function execTaskUpdate(host: TaskListHost, args: Record<string, unknown>
     const raw = args[key];
     if (raw === undefined) continue;
     if (!Array.isArray(raw) || raw.some((item) => typeof item !== "string" || item.length === 0)) {
-      return ToolResult.error(`Error: '${key}' must be an array of task ids.`);
+      return ToolResult.error(
+        ToolErrorCode.ToolArgInvalid,
+        `'${key}' must be an array of task ids.`,
+      );
     }
     fields[field] = [...(raw as string[])];
   }
 
   const result = ensureTaskStore(host).update(id, fields);
   if (!result.task && !result.changedFields.includes("deleted")) {
-    return ToolResult.error(`Task #${id} not found`);
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Task #${id} not found`);
   }
 
   const taskChanged = result.changedFields.length > 0;
@@ -365,7 +375,7 @@ export function execTaskUpdate(host: TaskListHost, args: Record<string, unknown>
   const resultMeta = { taskStatus, taskChanged };
   if (!taskChanged) {
     const detail = fields.status !== undefined ? `already ${fields.status}` : "unchanged";
-    return new ToolResult({ content: `Task #${id} ${detail}.`, metadata: resultMeta });
+    return ToolResult.success(`Task #${id} ${detail}.`, { metadata: resultMeta });
   }
 
   let message = `Updated task #${id} ${result.changedFields.join(", ")}`;
@@ -374,7 +384,7 @@ export function execTaskUpdate(host: TaskListHost, args: Record<string, unknown>
   }
   if (result.warnings.length > 0) message += ` (warning: ${result.warnings.join("; ")})`;
   if (result.saveError) message += `\nwarning: ${result.saveError}`;
-  return new ToolResult({ content: message, metadata: resultMeta });
+  return ToolResult.success(message, { metadata: resultMeta });
 }
 
 export function execTaskResume(host: TaskListHost, args: Record<string, unknown>): ToolResult {
@@ -384,11 +394,12 @@ export function execTaskResume(host: TaskListHost, args: Record<string, unknown>
 
   const store = ensureTaskStore(host);
   const task = store.get(id);
-  if (!task) return ToolResult.error(`Task #${id} not found`);
+  if (!task) return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Task #${id} not found`);
 
   const hint = readResumeHint(task);
   if (!hint) {
     return ToolResult.error(
+      ToolErrorCode.CommandDenied,
       `Task #${id} has no interrupted run to resume. Use task_update to change its status, or spawn a new agent for it.`,
     );
   }
@@ -396,6 +407,7 @@ export function execTaskResume(host: TaskListHost, args: Record<string, unknown>
   const begun = store.beginResume(id);
   if (!begun.ok || !begun.task) {
     return ToolResult.error(
+      ToolErrorCode.CommandDenied,
       `Cannot resume task #${id}: ${resumeRefusalText(begun.reason ?? "not_resumable")}`,
     );
   }
@@ -410,16 +422,16 @@ export function execTaskResume(host: TaskListHost, args: Record<string, unknown>
     store.update(id, { status: "pending" });
     notifyTaskListeners(host);
     return ToolResult.error(
+      ToolErrorCode.Unknown,
       `Failed to resume task #${id}: ${resumed.reason ?? "unknown"} (child ${hint.childId}). Re-dispatch it with spawn instead.`,
     );
   }
 
   notifyTaskListeners(host);
-  return new ToolResult({
-    content:
-      `Task #${id} resumed on child ${hint.childId} (attempt ${Number(begun.task.metadata["resumeAttempts"] ?? 1)}). ` +
+  return ToolResult.success(
+    `Task #${id} resumed on child ${hint.childId} (attempt ${Number(begun.task.metadata["resumeAttempts"] ?? 1)}). ` +
       `It continues from its previous context; use check_status or await_event to follow up.`,
-  });
+  );
 }
 
 // ==================================================================

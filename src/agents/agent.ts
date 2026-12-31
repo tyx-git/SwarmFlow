@@ -22,6 +22,7 @@ import { createEphemeralLogState } from "../context/index.js";
 import { asyncRunToolLoop } from "../tools/index.js";
 import type { OnToolCallCallback, ToolLoopOptions, ToolLoopResult } from "../tools/index.js";
 import type { ToolExecutor } from "../tools/index.js";
+import { SystemError } from "../lib/index.js";
 
 // ------------------------------------------------------------------
 // 输出前缀检测
@@ -99,11 +100,11 @@ export class Agent {
     } else if (opts.model && opts.config) {
       this.modelConfig = opts.config.getModel(opts.model);
     } else if (opts.model) {
-      throw new Error(
+      throw new SystemError(
         "Agent: 使用 'model' 简写时必须提供 'config'。",
       );
     } else {
-      throw new Error(
+      throw new SystemError(
         "Agent: 必须提供 'modelConfig' 或 'model'+'config'。",
       );
     }

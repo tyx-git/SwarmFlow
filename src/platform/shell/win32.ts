@@ -19,6 +19,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import type { ShellKind, ShellProvider, ShellSpawnRequest } from "../types.js";
+import { SystemError } from "../../lib/index.js";
 
 // ------------------------------------------------------------------
 // 环境变量白名单
@@ -162,7 +163,7 @@ function resolveShell(): ResolvedShell {
   const ps = detectPowerShell();
   if (ps) return { kind: "powershell", path: ps };
 
-  throw new Error(
+  throw new SystemError(
     "swarmflow on Windows 需要以下之一：Git Bash、PowerShell 7+ (pwsh) 或 Windows PowerShell。\n" +
     "  —Git Bash（推荐）：https://git-scm.com/download/win\n" +
     "  —PowerShell 7+：https://aka.ms/powershell\n" +

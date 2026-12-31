@@ -7,6 +7,7 @@ import { getTokenExpiry, isTokenExpiring } from "./openai/jwt.js";
 import { browserLogin } from "./openai/pkce-flow.js";
 import { ensureFreshToken } from "./openai/refresh.js";
 import { type OAuthTokens, authStorePath, clearOAuthTokens, hasOAuthTokens, loadAuthStore, readOAuthAccessToken, saveOAuthTokens } from "./openai/token-store.js";
+import { errorMessage } from "../lib/index.js";
 
 // =============================================================================
 // 常量
@@ -67,7 +68,7 @@ async function codexLogin(): Promise<void> {
             console.log("  Token refreshed successfully.");
           } catch (err) {
             console.error(
-              `  Token refresh failed: ${err instanceof Error ? err.message : String(err)}`,
+              `  Token refresh failed: ${errorMessage(err)}`,
             );
             console.log("  Please re-authenticate.");
           }

@@ -267,6 +267,9 @@ export function createToolCall(
   });
 }
 
+/** 失败文案的统一前缀：日志条目工厂加一次，导入边界读一次，别处不写也不读。 */
+export const TOOL_ERROR_PREFIX = "Error: ";
+
 /** 创建工具结果条目 */
 export function createToolResult(
   id: string,
@@ -305,9 +308,13 @@ export function createToolResult(
     roundIndex,
     tuiVisible: hasDisplay,
     displayKind: hasDisplay ? "tool_result" : null,
+    // 失败行在 TUI 里已由样式区分，预览不再重复前缀。
     display: opts.previewText ?? (opts.isError ? resultContent.content : ""),
     apiRole: "tool_result",
-    content: resultContent,
+    content: {
+      ...resultContent,
+      content: opts.isError ? `${TOOL_ERROR_PREFIX}${resultContent.content}` : resultContent.content,
+    },
     meta,
   });
 }

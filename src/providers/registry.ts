@@ -14,6 +14,7 @@ import { OpenAIResponsesProvider } from "./openai-responses.js";
 import { OpenAIChatProvider } from "./openai-chat.js";
 import { DeepSeekAnthropicProvider } from "./deepseek-anthropic.js";
 import { GeminiGenerateContentProvider } from "./gemini-generate-content.js";
+import { SystemError } from "../lib/index.js";
 
 type ProviderCtor = new (config: ModelConfig) => BaseProvider;
 
@@ -59,5 +60,5 @@ export function createProvider(config: ModelConfig): BaseProvider {
     return new OpenAIChatProvider(config);
   }
   const supported = [...PROVIDER_CLASS_BY_ID.keys()].sort().join(", ");
-  throw new Error(`Unknown provider '${config.provider}'. Supported: ${supported}`);
+  throw new SystemError(`Unknown provider '${config.provider}'. Supported: ${supported}`);
 }

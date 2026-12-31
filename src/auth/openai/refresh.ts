@@ -4,6 +4,7 @@ import { OPENAI_CLIENT_ID as CLIENT_ID, OPENAI_TOKEN_URL as TOKEN_URL } from "..
 import { fetchForm } from "./http.js";
 import { isTokenExpiring } from "./jwt.js";
 import { type OAuthTokens, loadAuthStore, saveOAuthTokens } from "./token-store.js";
+import { SystemError } from "../../lib/index.js";
 
 // =============================================================================
 // 常量
@@ -31,12 +32,12 @@ export async function refreshAccessToken(
       errCode === "invalid_grant" || errCode === "invalid_token"
         ? " Run 'swarmflow oauth' to re-authenticate."
         : "";
-    throw new Error(`Token refresh failed: ${errDesc}.${reloginHint}`);
+    throw new SystemError(`Token refresh failed: ${errDesc}.${reloginHint}`);
   }
 
   const accessToken = String(data["access_token"] ?? "");
   if (!accessToken) {
-    throw new Error(
+    throw new SystemError(
       "Token refresh response missing access_token. Run 'swarmflow oauth' to re-authenticate.",
     );
   }
@@ -73,7 +74,7 @@ export async function ensureFreshToken(): Promise<string> {
     typeof codex.refresh_token !== "string" ||
     !codex.refresh_token.trim()
   ) {
-    throw new Error(
+    throw new SystemError(
       "No OpenAI OAuth credentials stored. Run 'swarmflow oauth' to log in.",
     );
   }

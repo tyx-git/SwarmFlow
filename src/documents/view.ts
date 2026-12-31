@@ -15,6 +15,7 @@ import { convertPdf } from "./pdf.js";
 import { convertDocx } from "./docx.js";
 import { convertXlsx } from "./xlsx.js";
 import { convertPptx } from "./pptx.js";
+import { SystemError } from "../lib/index.js";
 
 export const PROJECTED_DOCUMENT_EXTENSIONS = new Set([".pdf", ".docx", ".xlsx", ".pptx"]);
 
@@ -113,7 +114,7 @@ async function convertDocument(filePath: string, ext: string): Promise<string> {
     case ".pptx":
       return convertPptx(filePath);
     default:
-      throw new Error(`Unsupported projected document type: ${ext || "(no extension)"}`);
+      throw new SystemError(`Unsupported projected document type: ${ext || "(no extension)"}`);
   }
 }
 
@@ -124,12 +125,12 @@ export async function loadProjectedDocumentView(
 ): Promise<ProjectedDocumentView> {
   const ext = path.extname(filePath).toLowerCase();
   if (!PROJECTED_DOCUMENT_EXTENSIONS.has(ext)) {
-    throw new Error(`Unsupported projected document type: ${ext || "(no extension)"}`);
+    throw new SystemError(`Unsupported projected document type: ${ext || "(no extension)"}`);
   }
 
   const stat = statSync(filePath);
   if (!stat.isFile()) {
-    throw new Error(`Not a file: ${filePath}`);
+    throw new SystemError(`Not a file: ${filePath}`);
   }
 
   let cachePath: string | null = null;
@@ -148,7 +149,7 @@ export async function loadProjectedDocumentView(
 
   const markdown = (await convertDocument(filePath, ext)).trim();
   if (!markdown) {
-    throw new Error(`${projectedDocumentLabel(filePath)} conversion produced no text.`);
+    throw new SystemError(`${projectedDocumentLabel(filePath)} conversion produced no text.`);
   }
 
   if (cachePath) {

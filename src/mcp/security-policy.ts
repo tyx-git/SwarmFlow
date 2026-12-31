@@ -11,6 +11,7 @@ import { osCapabilities } from "../platform/index.js";
 import { chmodSync, existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import * as path from "node:path";
+import { errorMessage, SystemError } from "../lib/index.js";
 
 /** 默认环境变量允许列表（白名单 + 通配符支持）。 */
 export const DEFAULT_MCP_ENV_ALLOWLIST = [
@@ -84,7 +85,7 @@ export function ensureCredentialFilePermissions(
     } catch (err) {
       console.warn(
         `Credential file for MCP server '${serverName}' should be 0o600 (${key}): ${
-          err instanceof Error ? err.message : String(err)
+          errorMessage(err)
         }`,
       );
     }
@@ -97,15 +98,15 @@ export function validateMcpSseUrl(serverName: string, rawUrl: string): URL {
   try {
     parsed = new URL(rawUrl);
   } catch {
-    throw new Error(`Invalid SSE URL for MCP server '${serverName}'`);
+    throw new SystemError(`Invalid SSE URL for MCP server '${serverName}'`);
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error(
+    throw new SystemError(
       `MCP server '${serverName}' SSE URL must use http/https (got ${parsed.protocol})`,
     );
   }
   if (parsed.username || parsed.password) {
-    throw new Error(
+    throw new SystemError(
       `MCP server '${serverName}' SSE URL must not embed credentials`,
     );
   }

@@ -15,6 +15,7 @@
  * 3. **不能因为看到 4xx 就放弃。** 只有在"没有任何可重试证据"时才停摆。
  */
 
+import { SystemError, ErrorCode } from "./errors.js";
 import {
   INCOMPLETE_RETRY_BASE_DELAY_MS,
   RETRY_BASE_DELAY_MS,
@@ -34,13 +35,13 @@ export {
 // ------------------------------------------------------------------
 
 /**
- * TurnIncompleteError 携带的标记码。
+ * `ErrorCode.TurnIncomplete` 携带的标记码。
  *
  * 放进 RETRYABLE_CODES 是为了让这类错误复用现成的退避环：tool-loop 给错误
  * 对象打上 `.code`，isRetryableNetworkError 通过 `.code` 路径认出它，无需
  * 让 lib 反向依赖 agents/providers（那会造成循环引用）。
  */
-export const TURN_INCOMPLETE_ERROR_CODE = "TURN_INCOMPLETE";
+export const TURN_INCOMPLETE_ERROR_CODE = ErrorCode.TurnIncomplete;
 
 /**
  * 从错误信息里提取 HTTP 状态码。
@@ -314,19 +315,14 @@ export function isRetryableNetworkError(err: unknown): boolean {
 export type RetryKind = "network" | "incomplete";
 
 /**
- * "上游响应了、但这一轮没跑完"。
+ * 构造"上游响应了、但这一轮没跑完"的错误。
  *
- * 空响应、max_tokens 截断、断流都归到这里。带上 `.code` 是为了让
- * `isRetryableNetworkError` 认出它，从而复用 tool-loop 现成的退避环
+ * 空响应、max_tokens 截断、断流都归到这里。带 `ErrorCode.TurnIncomplete`
+ * 是为了让 `isTurnIncompleteError` 认出它，从而复用 tool-loop 现成的退避环
  * （次数与延迟由 `MAX_INCOMPLETE_TURN_RETRIES` 单独控制）。
  */
-export class TurnIncompleteError extends Error {
-  override readonly name = "TurnIncompleteError";
-  readonly code = TURN_INCOMPLETE_ERROR_CODE;
-
-  constructor(message: string) {
-    super(message);
-  }
+export function turnIncompleteError(message: string): SystemError {
+  return new SystemError(message, { code: ErrorCode.TurnIncomplete });
 }
 
 /**

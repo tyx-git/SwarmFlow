@@ -32,6 +32,7 @@ import {
 } from "./log-codec.js";
 import type { LogSessionMeta } from "./session-meta.js";
 import { LOG_JSONL, SCAN_BLOCK_BYTES } from "../env.js";
+import { SystemError, errorMessage } from "../lib/index.js";
 
 export const LOG_JSONL_VERSION = 5;
 export { LOG_JSONL } from "../env.js";
@@ -151,7 +152,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function invalid(reason: string): never {
-  throw new Error(`Invalid JSONL record: ${reason}`);
+  throw new SystemError(`Invalid JSONL record: ${reason}`);
 }
 
 function validateFlags(value: unknown): void {
@@ -263,7 +264,7 @@ export function parseRecordLine(line: string): JsonlRecord {
   try {
     parsed = JSON.parse(trimmed);
   } catch (error) {
-    invalid(`not valid JSON (${error instanceof Error ? error.message : String(error)})`);
+    invalid(`not valid JSON (${errorMessage(error)})`);
   }
   validateRecord(parsed);
   return parsed;
@@ -287,22 +288,22 @@ export function appendRecords(dir: string, records: readonly JsonlRecord[]): App
   const hasHeader = size > 0;
 
   if (!hasHeader && records[0].op !== "session") {
-    throw new Error("log.jsonl must start with a session record");
+    throw new SystemError("log.jsonl must start with a session record");
   }
   if (hasHeader && records.some((record) => record.op === "session")) {
-    throw new Error("log.jsonl session record is only allowed on the first line");
+    throw new SystemError("log.jsonl session record is only allowed on the first line");
   }
   if (!hasHeader && records.filter((record) => record.op === "session").length !== 1) {
-    throw new Error("log.jsonl must contain exactly one session record");
+    throw new SystemError("log.jsonl must contain exactly one session record");
   }
 
   const lastSeq = size > 0 ? readLastSeq(dir) : 0;
   if (records[0].seq !== lastSeq + 1) {
-    throw new Error(`log.jsonl seq must continue at ${lastSeq + 1} (got ${records[0].seq})`);
+    throw new SystemError(`log.jsonl seq must continue at ${lastSeq + 1} (got ${records[0].seq})`);
   }
   for (let index = 1; index < records.length; index += 1) {
     if (records[index].seq !== records[index - 1].seq + 1) {
-      throw new Error(
+      throw new SystemError(
         `log.jsonl seq must be contiguous (got ${records[index - 1].seq} then ${records[index].seq})`,
       );
     }
@@ -359,7 +360,7 @@ function readRecordsFromFile(file: string): ReadRecordsResult {
       }
       records.push(record);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       if (isLast && !hadTrailingNewline) {
         repairedTail = true;
         warnings.push(`partial tail at line ${index + 1} ignored: ${message}`);
@@ -424,7 +425,7 @@ function readFirstLine(dir: string): string {
 function readHeaderRecord(dir: string): SessionRecord {
   const record = parseRecordLine(readFirstLine(dir));
   if (record.op !== "session") {
-    throw new Error("log.jsonl first record is not a session record");
+    throw new SystemError("log.jsonl first record is not a session record");
   }
   return record;
 }
@@ -441,13 +442,13 @@ export function readLogHeaderForList(dir: string): LogSessionMeta {
   try {
     parsed = JSON.parse(line);
   } catch (error) {
-    throw new Error(`Invalid JSONL header (${error instanceof Error ? error.message : String(error)})`);
+    throw new SystemError(`Invalid JSONL header (${errorMessage(error)})`);
   }
   if (!isPlainObject(parsed)
     || parsed.v !== LOG_JSONL_VERSION
     || parsed.op !== "session"
     || !isPlainObject(parsed.session)) {
-    throw new Error("Invalid JSONL session header");
+    throw new SystemError("Invalid JSONL session header");
   }
   return mergeMetaFromSidecar(dir, sessionMetaFromSnake(parsed.session));
 }
@@ -493,7 +494,7 @@ function applyPatch(entry: LogEntry, flags?: EntryFlags, dropPresentation?: true
 export function replayRecords(records: readonly JsonlRecord[]): LoadLogResult {
   const session = records.find((record) => record.op === "session");
   if (!session || session.op !== "session") {
-    throw new Error("log.jsonl has no session record");
+    throw new SystemError("log.jsonl has no session record");
   }
   const meta = sessionMetaFromSnake(session.session);
   const entriesById = new Map<string, LogEntry>();
@@ -634,7 +635,7 @@ function scanBackwardForWindow(file: string): WindowScan {
         try {
           record = parseRecordLine(line);
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
+          const message = errorMessage(error);
           if (firstLine && !endsWithNewline) {
             repairedTail = true;
             warnings.push(`partial tail ignored during reverse scan: ${message}`);
@@ -926,7 +927,7 @@ export function writeLogJsonlSnapshot(
       replayed.entries.length !== expectedIds.length
       || expectedIds.some((id, index) => replayed.entries[index]?.id !== id)
     ) {
-      throw new Error("writeLogJsonlSnapshot: replay verification failed");
+      throw new SystemError("writeLogJsonlSnapshot: replay verification failed");
     }
     renameSync(tmpPath, jsonlPath);
     return { entriesWritten: expectedIds.length, nextSeq: seq };

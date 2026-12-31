@@ -26,6 +26,7 @@ import type {
   TaskMutationResult,
   TaskResumeHint,
 } from "./types.js";
+import { errorMessage } from "../lib/index.js";
 
 export { TASK_SNAPSHOT_MAX_COMPLETED } from "../env.js";
 
@@ -212,7 +213,7 @@ export class TaskStore {
       if (tmp) {
         try { rmSync(tmp, { force: true }); } catch { /* ignore */ }
       }
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       this._lastSaveError = `任务落盘失败（内存态仍有效）：${message}`;
       return this._lastSaveError;
     }

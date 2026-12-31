@@ -1,6 +1,7 @@
 import { lstatSync, readFileSync, readlinkSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { SystemError } from "./errors.js";
 
 /** 对文件、目录树或符号链接计算稳定哈希，且不跟随符号链接。 */
 export function hashFilesystemPath(path: string): string {
@@ -18,7 +19,7 @@ export function hashFilesystemPath(path: string): string {
       return;
     }
     if (!stat.isDirectory()) {
-      throw new Error(`Unsupported filesystem entry in mutation snapshot: ${currentPath}`);
+      throw new SystemError(`Unsupported filesystem entry in mutation snapshot: ${currentPath}`);
     }
 
     hash.update(`directory\0${relativePath}\0${stat.mode & 0o7777}\0`);

@@ -3,13 +3,14 @@
 import path from "node:path";
 
 import { context } from "../context/index.js";
-import { SafePathError, safePath } from "../security/index.js";
+import { isSafePathError, safePath } from "../security/index.js";
 import { getSensitiveFileReadReason } from "../security/index.js";
 import type { FileAttachResult, FileInfo } from "./types.js";
 import { parseReferences } from "./reference.js";
 import { classifyFile } from "./file-kinds.js";
 import { readAndSummarize } from "./reader.js";
 import { formatContextBlock } from "./context-block.js";
+import { errorMessage } from "../lib/index.js";
 
 // ------------------------------------------------------------------
 // 主入口
@@ -54,8 +55,8 @@ export async function processFileAttachments(
       }).safePath!;
     } catch (e) {
       let matchedExternal = "";
-      if (e instanceof SafePathError &&
-          (e.code === "PATH_OUTSIDE_SCOPE" || e.code === "PATH_SYMLINK_ESCAPES_SCOPE")) {
+      if (isSafePathError(e) &&
+          (e.details.reason === "PATH_OUTSIDE_SCOPE" || e.details.reason === "PATH_SYMLINK_ESCAPES_SCOPE")) {
         for (const extBase of extraBases) {
           try {
             absPath = safePath({
@@ -75,26 +76,26 @@ export async function processFileAttachments(
         if (matchedExternal) {
           // 命中已批准的外部根，沿用解析结果。
         } else {
-          if (e.code === "PATH_OUTSIDE_SCOPE") {
+          if (e.details.reason === "PATH_OUTSIDE_SCOPE") {
             warnings.push(`${raw}: path is outside the project root boundary.`);
-          } else if (e.code === "PATH_SYMLINK_ESCAPES_SCOPE") {
+          } else if (e.details.reason === "PATH_SYMLINK_ESCAPES_SCOPE") {
             warnings.push(`${raw}: path escapes the project root via a symbolic link.`);
           } else {
             warnings.push(`${raw}: ${e.message}`);
           }
           continue;
         }
-      } else if (e instanceof SafePathError) {
-        if (e.code === "PATH_OUTSIDE_SCOPE") {
+      } else if (isSafePathError(e)) {
+        if (e.details.reason === "PATH_OUTSIDE_SCOPE") {
           warnings.push(`${raw}: path is outside the project root boundary.`);
-        } else if (e.code === "PATH_SYMLINK_ESCAPES_SCOPE") {
+        } else if (e.details.reason === "PATH_SYMLINK_ESCAPES_SCOPE") {
           warnings.push(`${raw}: path escapes the project root via a symbolic link.`);
         } else {
           warnings.push(`${raw}: ${e.message}`);
         }
         continue;
       } else {
-        warnings.push(`${raw}: ${e instanceof Error ? e.message : String(e)}`);
+        warnings.push(`${raw}: ${errorMessage(e)}`);
         continue;
       }
     }

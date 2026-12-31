@@ -21,7 +21,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { basename, dirname, join, relative, resolve, sep, isAbsolute } from "node:path";
 
 import { applyPatch, parsePatch } from "diff";
-import { hashFilesystemPath } from "../../lib/index.js";
+import { hashFilesystemPath, SystemError, errorMessage } from "../../lib/index.js";
 
 import type { FileMutation, BashMutation, BashMutationEntry } from "../../tools/index.js";
 import type { LogEntry } from "../../context/index.js";
@@ -222,7 +222,7 @@ export class RewindEngine {
             this._markBashMutationEntryReverted(be.entryId, be.bashEntryIndex);
             this._recordJournalApplied(journal, mutationRef);
           } else {
-            throw new Error(`Failed to revert shell mutation: ${be.description}`);
+            throw new SystemError(`Failed to revert shell mutation: ${be.description}`);
           }
         } else {
           const entry = op.entry;
@@ -291,10 +291,10 @@ export class RewindEngine {
           conflictPaths: [],
           bashReverted: [],
           bashSkipped: [],
-          error: `Rewind failed: ${e instanceof Error ? e.message : String(e)}. Recovery is pending: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`,
+          error: `Rewind failed: ${errorMessage(e)}. Recovery is pending: ${errorMessage(restoreError)}`,
         };
       }
-      return { revertedPaths: [], conflictPaths: [], bashReverted: [], bashSkipped: [], error: `Rewind failed: ${e instanceof Error ? e.message : String(e)}` };
+      return { revertedPaths: [], conflictPaths: [], bashReverted: [], bashSkipped: [], error: `Rewind failed: ${errorMessage(e)}` };
     }
 
     if (journal.applied.length === 0) this._deleteRewindJournal(journal);
@@ -374,7 +374,7 @@ export class RewindEngine {
     const stat = lstatSync(source);
     if (stat.isDirectory()) cpSync(source, target, { recursive: true, verbatimSymlinks: true });
     else if (stat.isFile()) copyFileSync(source, target);
-    else throw new Error(`Unsupported rewind backup type: ${source}`);
+    else throw new SystemError(`Unsupported rewind backup type: ${source}`);
   }
 
   /** 将指定的 bash mutation 条目标记为已回退。 */
@@ -622,7 +622,7 @@ export class RewindEngine {
 
   private _getRewindJournalPath(): string {
     const dir = this.deps.getArtifactsDir();
-    if (!dir) throw new Error("Session artifacts are unavailable; refusing an unjournaled rewind.");
+    if (!dir) throw new SystemError("Session artifacts are unavailable; refusing an unjournaled rewind.");
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
     return rewindJournalPath(dir);
   }
@@ -631,7 +631,7 @@ export class RewindEngine {
   private _writeRewindJournal(plan: RewindPlan): RewindJournal {
     const journalPath = this._getRewindJournalPath();
     if (existsSync(journalPath)) {
-      throw new Error("A previous rewind journal still needs recovery; resume the session before retrying.");
+      throw new SystemError("A previous rewind journal still needs recovery; resume the session before retrying.");
     }
 
     const backupDir = rewindJournalBackupDir(journalPath, randomUUID());
@@ -665,7 +665,7 @@ export class RewindEngine {
       for (const requestedPath of paths) {
         const targetPath = resolve(requestedPath);
         if (pathsOverlap(targetPath, backupDir) || pathsOverlap(targetPath, journalPath)) {
-          throw new Error(`Cannot journal a rewind target that overlaps its recovery data: ${targetPath}`);
+          throw new SystemError(`Cannot journal a rewind target that overlaps its recovery data: ${targetPath}`);
         }
 
         const backupPath = join(backupDir, String(index++));
@@ -695,7 +695,7 @@ export class RewindEngine {
           cpSync(targetPath, backupPath, { recursive: true, verbatimSymlinks: true });
           journal.preimages.push({ path: targetPath, kind: "directory", backupPath });
         } else {
-          throw new Error(`Cannot safely snapshot special filesystem path: ${targetPath}`);
+          throw new SystemError(`Cannot safely snapshot special filesystem path: ${targetPath}`);
         }
         this._writeJournalFile(journalPath, journal);
       }
@@ -731,7 +731,7 @@ export class RewindEngine {
       !Array.isArray(raw.applied) ||
       !Array.isArray(raw.pending)
     ) {
-      throw new Error("Rewind recovery journal is invalid; it was preserved for manual recovery.");
+      throw new SystemError("Rewind recovery journal is invalid; it was preserved for manual recovery.");
     }
     const backupDir = resolve(raw.backupDir);
     if (
@@ -741,7 +741,7 @@ export class RewindEngine {
       !raw.applied.every((item) => this._isValidJournalMutation(item)) ||
       !raw.pending.every((item) => this._isValidJournalMutation(item))
     ) {
-      throw new Error("Rewind recovery journal contains invalid paths or mutation references; it was preserved.");
+      throw new SystemError("Rewind recovery journal contains invalid paths or mutation references; it was preserved.");
     }
     return raw as RewindJournal;
   }
@@ -831,11 +831,11 @@ export class RewindEngine {
       if (image.kind === "missing") continue;
       mkdirSync(dirname(image.path), { recursive: true });
       if (image.kind === "symlink") {
-        if (!image.symlinkTarget) throw new Error(`Missing symlink target in rewind journal for ${image.path}`);
+        if (!image.symlinkTarget) throw new SystemError(`Missing symlink target in rewind journal for ${image.path}`);
         symlinkSync(image.symlinkTarget, image.path, image.symlinkType);
       } else {
         if (!image.backupPath || !existsSync(image.backupPath)) {
-          throw new Error(`Missing rewind snapshot for ${image.path}`);
+          throw new SystemError(`Missing rewind snapshot for ${image.path}`);
         }
         if (image.kind === "file") copyFileSync(image.backupPath, image.path);
         else cpSync(image.backupPath, image.path, { recursive: true, verbatimSymlinks: true });

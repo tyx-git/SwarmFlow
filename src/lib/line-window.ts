@@ -11,6 +11,7 @@
  * 同一套窗口选择逻辑。
  */
 
+import { SystemError, ErrorCode } from "./errors.js";
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 
@@ -52,7 +53,10 @@ export interface LineWindowResult {
   tailCapped: boolean;
 }
 
-export class LineWindowError extends Error {}
+/** 构造一次行窗口参数错误。 */
+export function lineWindowError(message: string): SystemError {
+  return new SystemError(message, { code: ErrorCode.LineWindow });
+}
 
 async function* readFileLines(filePath: string): AsyncGenerator<string> {
   const stream = createReadStream(filePath, { encoding: "utf8" });
@@ -79,9 +83,9 @@ async function selectLineWindow(
   const endArg = options.endLine == null || options.endLine === -1 ? Number.POSITIVE_INFINITY : options.endLine;
 
   if (tailRequested == null) {
-    if (start < 1) throw new LineWindowError(`start_line must be >= 1, got ${start}.`);
+    if (start < 1) throw lineWindowError(`start_line must be >= 1, got ${start}.`);
     if (endArg !== Number.POSITIVE_INFINITY && endArg < start) {
-      throw new LineWindowError(`end_line (${endArg}) < start_line (${start}).`);
+      throw lineWindowError(`end_line (${endArg}) < start_line (${start}).`);
     }
   }
 
@@ -119,7 +123,7 @@ async function selectLineWindow(
   }
 
   if (start > total) {
-    throw new LineWindowError(`start_line ${start} exceeds total lines (${total}).`);
+    throw lineWindowError(`start_line ${start} exceeds total lines (${total}).`);
   }
   const actualEnd = endArg === Number.POSITIVE_INFINITY ? total : Math.min(endArg, total);
   const lineCapApplied = actualEnd - start + 1 > maxLines;

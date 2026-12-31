@@ -16,6 +16,7 @@ import {
 } from "../storage/index.js";
 import { LOG_JSONL_VERSION, type EntryFlags, type JsonlRecord } from "../storage/index.js";
 import { entryToSnake } from "../storage/index.js";
+import { errorMessage, SystemError } from "../lib/index.js";
 
 /** 压缩提交所需的路由信息；marker/context 必须一起落盘。 */
 export interface CompactCheckpointMeta {
@@ -224,7 +225,7 @@ export class SessionLog {
       } catch (error) {
         // 监听器属于表现层：异常不能让日志提交回滚或中断。
         console.warn(
-          `[log] listener failed: ${error instanceof Error ? error.message : String(error)}`,
+          `[log] listener failed: ${errorMessage(error)}`,
         );
       }
     }
@@ -596,7 +597,7 @@ export class SessionLog {
       const snapshot = this._entrySnapshots.get(entry.id);
       if (snapshot === undefined) continue;
       if (snapshot !== snapshotEntry(entry)) {
-        throw new Error(
+        throw new SystemError(
           `Direct mutation detected for entry '${entry.id}'; use SessionLog gateway methods instead.`,
         );
       }

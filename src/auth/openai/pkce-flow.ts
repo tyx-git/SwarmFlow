@@ -11,6 +11,7 @@ import { OPENAI_AUTHORIZE_URL as AUTHORIZE_URL, OPENAI_AUTH_TIMEOUT_MS as AUTH_T
 import { fetchForm } from "./http.js";
 import { type OAuthTokens } from "./token-store.js";
 import { type HeadlessOAuthOptions } from "./types.js";
+import { SystemError } from "../../lib/index.js";
 
 // =============================================================================
 // 常量
@@ -82,14 +83,14 @@ function waitForCallback(
       const desc = url.searchParams.get("error_description") || error;
       res.writeHead(200, { "Content-Type": "text/html" });
       res.end(callbackHtml("Login Failed", `Error: ${desc}. You can close this tab.`));
-      rejectPromise(new Error(`OAuth error: ${desc}`));
+      rejectPromise(new SystemError(`OAuth error: ${desc}`));
       return;
     }
 
     if (!code || state !== expectedState) {
       res.writeHead(400, { "Content-Type": "text/html" });
       res.end(callbackHtml("Login Failed", "Invalid callback. Please try again."));
-      rejectPromise(new Error("Invalid OAuth callback: missing code or state mismatch."));
+      rejectPromise(new SystemError("Invalid OAuth callback: missing code or state mismatch."));
       return;
     }
 
@@ -157,17 +158,17 @@ export async function browserLoginHeadless(
   };
 
   try {
-    if (signal?.aborted) throw new Error("Cancelled");
+    if (signal?.aborted) throw new SystemError("Cancelled");
 
     if (autoOpen) openBrowser(authorizeUrl);
     onProgress({ phase: "browser_waiting", url: authorizeUrl });
 
     const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("Login timed out after 15 minutes.")), AUTH_TIMEOUT_MS);
+      setTimeout(() => reject(new SystemError("Login timed out after 15 minutes.")), AUTH_TIMEOUT_MS);
     });
     const cancelPromise = signal
       ? new Promise<never>((_, reject) => {
-          signal.addEventListener("abort", () => reject(new Error("Cancelled")), { once: true });
+          signal.addEventListener("abort", () => reject(new SystemError("Cancelled")), { once: true });
         })
       : new Promise<never>(() => {});
 
@@ -187,12 +188,12 @@ export async function browserLoginHeadless(
       const detail = typeof data["error_description"] === "string"
         ? data["error_description"]
         : `status ${status}`;
-      throw new Error(`Token exchange failed: ${detail}`);
+      throw new SystemError(`Token exchange failed: ${detail}`);
     }
 
     const accessToken = String(data["access_token"] ?? "");
     const refreshToken = String(data["refresh_token"] ?? "");
-    if (!accessToken) throw new Error("Token exchange did not return an access_token.");
+    if (!accessToken) throw new SystemError("Token exchange did not return an access_token.");
 
     onProgress({ phase: "done" });
     return { access_token: accessToken, refresh_token: refreshToken };

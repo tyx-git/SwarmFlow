@@ -13,6 +13,7 @@ import {
   IMAGE_MEDIA_TYPES,
   MAX_TEXT_FILE_SIZE,
 } from "./file-kinds.js";
+import { errorMessage } from "../lib/index.js";
 
 export function makeFileInfo(partial: Partial<FileInfo> & { originalRef: string; path: string }): FileInfo {
   return {
@@ -92,7 +93,7 @@ export async function readAndSummarize(
       originalRef: ref,
       path: filePath,
       exists: false,
-      error: `Stat error: ${e instanceof Error ? e.message : String(e)}`,
+      error: `Stat error: ${errorMessage(e)}`,
     });
   }
   const size = stat.size;
@@ -150,7 +151,7 @@ export async function readAndSummarize(
           isImage: true,
           isBinary: true,
           sizeBytes: size,
-          content: `Image read error: ${exc instanceof Error ? exc.message : String(exc)}`,
+          content: `Image read error: ${errorMessage(exc)}`,
         });
       }
     }
@@ -188,7 +189,7 @@ export async function readAndSummarize(
         isBinary: true,
         projectedDocumentType,
         sizeBytes: size,
-        error: `${projectedDocumentLabel(filePath)} conversion failed: ${exc instanceof Error ? exc.message : String(exc)}`,
+        error: `${projectedDocumentLabel(filePath)} conversion failed: ${errorMessage(exc)}`,
       });
     }
   }
@@ -224,7 +225,7 @@ export async function readAndSummarize(
       originalRef: ref,
       path: filePath,
       exists: true,
-      error: `Read error: ${exc instanceof Error ? exc.message : String(exc)}`,
+      error: `Read error: ${errorMessage(exc)}`,
     });
   }
 

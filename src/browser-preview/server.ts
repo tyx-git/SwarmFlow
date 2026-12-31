@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
 import net from "node:net";
+import { SystemError } from "../lib/index.js";
 
 let activeServer: Server | null = null;
 
@@ -29,7 +30,7 @@ async function findAvailablePort(): Promise<number> {
     const free = await isPortFree(port);
     if (free) return port;
   }
-  throw new Error(`No available port in range ${min}-${max}`);
+  throw new SystemError(`No available port in range ${min}-${max}`);
 }
 
 function isPortFree(port: number): Promise<boolean> {

@@ -15,6 +15,7 @@ import { createCommandPromptAdapter } from "../provider/credentials.js";
 import { cmdModelLocalDiscover } from "../provider/discovery.js";
 import { type CommandContext } from "../types.js";
 import type { SessionLike } from "../../session/index.js";
+import { errorMessage, SystemError } from "../../lib/index.js";
 
 export function resolveModelSelection(
   session: SessionLike,
@@ -40,7 +41,7 @@ async function ensureModelSelectionReady(
           ctx.session.reloadCurrentModelConfig?.();
         }
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
+        const message = errorMessage(err);
         ctx.session.appendErrorMessage?.(
           `OAuth token refresh failed: ${message}`,
           "oauth_refresh",
@@ -59,7 +60,7 @@ async function ensureModelSelectionReady(
         ctx.session.reloadCurrentModelConfig?.();
       }
     } else if (needsLogin) {
-      throw new Error(
+      throw new SystemError(
         "OpenAI OAuth token is missing or expired.\n" +
         "Run 'swarmflow oauth' to log in.",
       );
@@ -110,7 +111,7 @@ export async function pickResolvedModelSelection(
         });
         target = choice ?? "";
       } else {
-        throw new Error("Interactive model selection is not available in this UI.");
+        throw new SystemError("Interactive model selection is not available in this UI.");
       }
       if (!target) return undefined;
     }

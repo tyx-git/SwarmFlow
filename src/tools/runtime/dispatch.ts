@@ -8,9 +8,12 @@ import { rmSync } from "node:fs";
 
 import path from "node:path";
 
-import { ToolResult } from "../../providers/index.js";
+import {
+  ToolErrorCode,
+  ToolResult,
+} from "../../providers/index.js";
 import type { ToolExecutor } from "./executor-types.js";
-import { SafePathError } from "../../security/index.js";
+import { isSafePathError } from "../../security/index.js";
 import { getSensitiveFileReadReason } from "../../security/index.js";
 import { toolBuiltinWebSearchPassthrough, toolWebSearch } from "../exec/web/web-search/tool.js";
 import { toolWebFetch } from "../exec/web/web-fetch.js";
@@ -24,7 +27,8 @@ import { toolGlob } from "../exec/search/glob.js";
 import { toolGrep } from "../exec/search/grep.js";
 import { GLOB_DEFAULT_LIMIT, SEARCH_DEFAULT_PER_FILE_LIMIT, SEARCH_MAX_DEPTH } from "../../env.js";
 import {
-  ToolArgValidationError,
+  isToolArgValidationError,
+  toolArgValidationError,
   expectArgsObject,
   requiredPathArg,
   optionalPositiveIntegerArg,
@@ -46,7 +50,10 @@ import {
   prepareBashPreExec,
   recordBashPostExec,
 } from "./mutations.js";
-import { toolBash, toolTime } from "../exec/shell/bash.js";
+import { toolBash, toolTime, type BashOutcome } from "../exec/shell/bash.js";
+import { errorMessage } from "../../lib/index.js";
+import { isPatchParseError } from "../exec/edit/apply-patch/parser.js";
+import { isFileVersionConflictError } from "../exec/fs/file-version.js";
 
 export interface ExecuteToolContext {
   projectRoot?: string;
@@ -68,30 +75,84 @@ export interface ExecuteToolContext {
   hasTools?: (name: string) => boolean;
 }
 
-export function formatToolError(toolName: string, err: unknown): string {
-  if (err instanceof ToolArgValidationError) {
-    return `ERROR: Invalid arguments for ${toolName}: ${err.message}`;
+/** 把 bash 的执行事实映射成工具结果：非 0 退出 / 超时 / 中断 / 起进程失败都是 error。 */
+function toBashResult(outcome: BashOutcome): ToolResult {
+  if (outcome.failure === undefined) return ToolResult.success(outcome.text);
+  const code =
+    outcome.failure === "nonzero_exit"
+      ? ToolErrorCode.BashNonZeroExit
+      : outcome.failure === "bad_cwd"
+        ? ToolErrorCode.ToolArgInvalid
+        : ToolErrorCode.Unknown;
+  return ToolResult.error(code, outcome.text);
+}
+
+/**
+ * 把工具执行期抛出的 `SystemError` 翻译成 data 层的失败结果。
+ *
+ * 这是 throw 层到 data 层的唯一桥：工具内部遇到可预期的失败继续抛
+ * `SystemError`（带 `code` 与 `details`），这里负责选 `ToolErrorCode` 并
+ * 生成模型可见文案。`details` 中有排障价值的字段转进 `metadata`（落盘可查），
+ * 整个原始错误同时挂在 `cause` 上。工具实现里不再手写 `Error: ` 前缀。
+ */
+export function toFailureResult(toolName: string, err: unknown): ToolResult {
+  if (isToolArgValidationError(err)) {
+    return ToolResult.error(
+      ToolErrorCode.ToolArgInvalid,
+      `Invalid arguments for ${err.details.toolName}: ${err.message}`,
+      {
+        cause: err,
+        metadata: { toolName: err.details.toolName, field: err.details.field },
+      },
+    );
   }
-  if (err instanceof SafePathError) {
-    const p = err.details.resolvedPath || err.details.requestedPath;
-    switch (err.code) {
+  if (isSafePathError(err)) {
+    const resolved = err.details.resolvedPath || err.details.requestedPath;
+    switch (err.details.reason) {
       case "PATH_OUTSIDE_SCOPE":
-        return `ERROR: ${toolName} path is outside the project root boundary: ${err.details.requestedPath}`;
+        return ToolResult.error(
+          ToolErrorCode.CommandDenied,
+          `${toolName} path is outside the project root boundary: ${err.details.requestedPath}`,
+          { cause: err },
+        );
       case "PATH_SYMLINK_ESCAPES_SCOPE":
-        return `ERROR: ${toolName} path escapes the project root via a symbolic link: ${err.details.requestedPath}`;
+        return ToolResult.error(
+          ToolErrorCode.CommandDenied,
+          `${toolName} path escapes the project root via a symbolic link: ${err.details.requestedPath}`,
+          { cause: err },
+        );
       case "PATH_NOT_FOUND":
-        return `ERROR: Path not found: ${p}`;
+        return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Path not found: ${resolved}`, { cause: err });
       case "PATH_NOT_FILE":
-        return `ERROR: Not a file: ${p}`;
+        return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Not a file: ${resolved}`, { cause: err });
       case "PATH_NOT_DIRECTORY":
-        return `ERROR: Not a directory: ${p}`;
+        return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Not a directory: ${resolved}`, { cause: err });
       case "PATH_INVALID_INPUT":
-        return `ERROR: ${err.message}`;
+        return ToolResult.error(ToolErrorCode.ToolArgInvalid, err.message, { cause: err });
       default:
-        return `ERROR: ${err.message}`;
+        return ToolResult.error(ToolErrorCode.Unknown, err.message, { cause: err });
     }
   }
-  return `ERROR: ${err instanceof Error ? err.message : String(err)}`;
+  if (isPatchParseError(err)) {
+    return ToolResult.error(ToolErrorCode.PatchParse, err.message, {
+      cause: err,
+      metadata: {
+        kind: err.details.kind,
+        ...(err.details.lineNumber === undefined ? {} : { lineNumber: err.details.lineNumber }),
+      },
+    });
+  }
+  if (isFileVersionConflictError(err)) {
+    return ToolResult.error(ToolErrorCode.FileVersionConflict, err.message, {
+      cause: err,
+      metadata: {
+        path: err.details.path,
+        expectedVersion: err.details.expectedVersion,
+        actualVersion: err.details.actualVersion,
+      },
+    });
+  }
+  return ToolResult.error(ToolErrorCode.Unknown, errorMessage(err), { cause: err });
 }
 
 export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExecutor> {
@@ -128,7 +189,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           tailLines,
         );
       } catch (e) {
-        return formatToolError("read_file", e);
+        return toFailureResult("read_file", e);
       }
     },
     list_dir: async (args) => {
@@ -146,21 +207,29 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
         );
         return await toolListDir(dirPath, { maxDepth, maxEntries, includeHidden });
       } catch (e) {
-        return formatToolError("list_dir", e);
+        return toFailureResult("list_dir", e);
       }
     },
     edit: async (args) => {
       try {
         const a = expectArgsObject("edit", args);
         if (Object.keys(a).length > 0) {
-          return "ERROR: edit takes no arguments; put the patch in the assistant message body between '*** Begin Patch' and '*** End Patch'.";
+          throw toolArgValidationError(
+            "edit",
+            "(root)",
+            "edit takes no arguments; put the patch in the assistant message body between '*** Begin Patch' and '*** End Patch'.",
+          );
         }
         if (typeof ctx?.toolPayload !== "string" || ctx.toolPayload.trim().length === 0) {
-          return "ERROR: edit requires a patch in the assistant message body ('*** Begin Patch' ... '*** End Patch') and no tool arguments.";
+          throw toolArgValidationError(
+            "edit",
+            "toolPayload",
+            "edit requires a patch in the assistant message body ('*** Begin Patch' ... '*** End Patch') and no tool arguments.",
+          );
         }
         return await toolPatchEdit(ctx.toolPayload, ctx);
       } catch (e) {
-        return formatToolError("edit", e);
+        return toFailureResult("edit", e);
       }
     },
     bash: async (args, rtCtx) => {
@@ -206,17 +275,17 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           }
         }
 
-        const output = await toolBash(command, timeout, cwd, {
+        const outcome = await toolBash(command, timeout, cwd, {
           signal: rtCtx?.signal,
           spillDir: ctx?.sessionArtifactsDir,
           adoptShell: ctx?.adoptShell,
           hasTools: ctx?.hasTools,
         });
 
-        // 执行后：只有命令成功（退出码 0）才记录变更。
+        // 执行后：只有命令真正完成且退出码为 0 才记录变更。
         // 超时移交算作未完成：命令还在跑，变更无法快照供回滚使用。
-        const isError = output.startsWith("ERROR:") || output.startsWith("MOVED TO BACKGROUND:");
-        if (!isError && preExecStates.length > 0) {
+        const failed = outcome.failure !== undefined || outcome.backgrounded;
+        if (!failed && preExecStates.length > 0) {
           const entries: BashMutationEntry[] = [];
           for (const { state } of preExecStates) {
             const entry = recordBashPostExec(state);
@@ -224,15 +293,12 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           }
           if (entries.length > 0) {
             const mutation: BashMutation = { command, entries };
-            return new ToolResult({
-              content: output,
-              metadata: { bashMutation: mutation },
-            });
+            return ToolResult.success(outcome.text, { metadata: { bashMutation: mutation } });
           }
         }
 
         // 命令失败时清理备份
-        if (isError) {
+        if (failed) {
           for (const { state } of preExecStates) {
             if (state.backupPath) {
               try { rmSync(state.backupPath, { recursive: true, force: true }); } catch { /* ignore */ }
@@ -240,9 +306,9 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           }
         }
 
-        return output;
+        return toBashResult(outcome);
       } catch (e) {
-        return formatToolError("bash", e);
+        return toFailureResult("bash", e);
       }
     },
     time: (args) => {
@@ -250,7 +316,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
         expectArgsObject("time", args);
         return toolTime();
       } catch (e) {
-        return formatToolError("time", e);
+        return toFailureResult("time", e);
       }
     },
     glob: async (args) => {
@@ -261,7 +327,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           try {
             new RegExp(pattern, a["case_insensitive"] === true ? "i" : undefined);
           } catch (error) {
-            throw new ToolArgValidationError("glob", "pattern", `invalid regular expression: ${error instanceof Error ? error.message : String(error)}`);
+            throw toolArgValidationError("glob", "pattern", `invalid regular expression: ${errorMessage(error)}`);
           }
         }
         const requestedPath = optionalPathArg("glob", a, "path", ".");
@@ -277,11 +343,11 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
         const exactDepth = optionalIntegerArg("glob", a, "exact_depth");
         for (const [key, value] of [["max_depth", maxDepth], ["min_depth", minDepth], ["exact_depth", exactDepth]] as const) {
           if (value !== undefined && value < 0) {
-            throw new ToolArgValidationError("glob", key, `'${key}' must be >= 0.`);
+            throw toolArgValidationError("glob", key, `'${key}' must be >= 0.`);
           }
         }
         if (minDepth !== undefined && exactDepth !== undefined && minDepth !== exactDepth) {
-          throw new ToolArgValidationError("glob", "exact_depth", "'exact_depth' cannot be combined with a different 'min_depth'.");
+          throw toolArgValidationError("glob", "exact_depth", "'exact_depth' cannot be combined with a different 'min_depth'.");
         }
         const globPath = scopedPath(
           requestedPath,
@@ -309,7 +375,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           exactDepth,
         });
       } catch (e) {
-        return formatToolError("glob", e);
+        return toFailureResult("glob", e);
       }
     },
     grep: async (args, rtCtx) => {
@@ -321,21 +387,25 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
         let patterns: string[];
         if (typeof patternRaw === "string") {
           if (!patternRaw.trim()) {
-            return "ERROR: Invalid arguments for grep: 'pattern' must be a non-empty string.";
+            throw toolArgValidationError("grep", "pattern", "'pattern' must be a non-empty string.");
           }
           patterns = [patternRaw];
         } else if (Array.isArray(patternRaw)) {
           if (patternRaw.length === 0) {
-            return "ERROR: Invalid arguments for grep: 'pattern' array must not be empty.";
+            throw toolArgValidationError("grep", "pattern", "'pattern' array must not be empty.");
           }
           patterns = patternRaw.map((p, idx) => {
             if (typeof p !== "string") {
-              throw new ToolArgValidationError("grep", `pattern[${idx}]`, `pattern[${idx}] must be a string.`);
+              throw toolArgValidationError("grep", `pattern[${idx}]`, `pattern[${idx}] must be a string.`);
             }
             return p;
           });
         } else {
-          return "ERROR: Invalid arguments for grep: 'pattern' must be a string or array of strings.";
+          throw toolArgValidationError(
+            "grep",
+            "pattern",
+            "'pattern' must be a string or array of strings.",
+          );
         }
 
         const requestedPath = optionalPathArg("grep", a, "path", ".");
@@ -349,7 +419,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
         const fileType = requiredStringList("grep", a, "type");
         const outputMode = optionalStringArg("grep", a, "output_mode", "files_with_matches") as "content" | "files_with_matches" | "count";
         if (!["content", "files_with_matches", "count"].includes(outputMode)) {
-          throw new ToolArgValidationError("grep", "output_mode", "'output_mode' must be content, files_with_matches, or count.");
+          throw toolArgValidationError("grep", "output_mode", "'output_mode' must be content, files_with_matches, or count.");
         }
 
         // 上下文行参数的别名：优先连字符写法（Cursor 约定），
@@ -375,13 +445,13 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           optionalPositiveIntegerArg("grep", a, "limit_per_file") ?? SEARCH_DEFAULT_PER_FILE_LIMIT;
         const maxDepthArg = optionalIntegerArg("grep", a, "max_depth");
         if (maxDepthArg !== undefined && maxDepthArg < 0) {
-          throw new ToolArgValidationError("grep", "max_depth", "'max_depth' must be >= 0.");
+          throw toolArgValidationError("grep", "max_depth", "'max_depth' must be >= 0.");
         }
         const maxDepth = maxDepthArg ?? SEARCH_MAX_DEPTH;
         const maxCount = optionalPositiveIntegerArg("grep", a, "max_count") ?? 0;
         const sort = optionalStringArg("grep", a, "sort", "none");
         if (sort !== "none" && sort !== "path" && sort !== "modified") {
-          throw new ToolArgValidationError("grep", "sort", "'sort' must be none, path, or modified.");
+          throw toolArgValidationError("grep", "sort", "'sort' must be none, path, or modified.");
         }
 
         return await toolGrep(patterns, searchPath, {
@@ -414,7 +484,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           signal: rtCtx?.signal,
         });
       } catch (e) {
-        return formatToolError("grep", e);
+        return toFailureResult("grep", e);
       }
     },
     find_symbol: async (args, rtCtx) => {
@@ -435,7 +505,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           "struct", "trait", "enum", "any",
         ]);
         if (!validKinds.has(kindRaw as SymbolKind)) {
-          throw new ToolArgValidationError(
+          throw toolArgValidationError(
             "find_symbol",
             "kind",
             `'kind' must be one of ${[...validKinds].join(", ")}.`,
@@ -461,7 +531,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           signal: rtCtx?.signal,
         });
       } catch (e) {
-        return formatToolError("find_symbol", e);
+        return toFailureResult("find_symbol", e);
       }
     },
     jq: async (args, rtCtx) => {
@@ -471,13 +541,13 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
         const requestedPath = optionalPathArg("jq", a, "path", "");
         const contentRaw = a["content"];
         if (contentRaw !== undefined && typeof contentRaw !== "string") {
-          throw new ToolArgValidationError("jq", "content", "'content' must be a string.");
+          throw toolArgValidationError("jq", "content", "'content' must be a string.");
         }
         // 空字符串按「未提供」处理：模型常把 schema 里每个可选参数都填满，
         // content 填 ""，若只看 !== undefined 会与 path 冲突，导致 jq 必然失败。
         const content = typeof contentRaw === "string" && contentRaw.trim() !== "" ? contentRaw : undefined;
         if (!requestedPath && content === undefined) {
-          throw new ToolArgValidationError("jq", "path", "one of 'path' or 'content' is required.");
+          throw toolArgValidationError("jq", "path", "one of 'path' or 'content' is required.");
         }
         const filePath = requestedPath
           ? scopedPath(requestedPath, "read", ctx, { mustExist: true, expectFile: true })
@@ -485,7 +555,10 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
         if (filePath) {
           const sensitiveReason = getSensitiveFileReadReason(filePath);
           if (sensitiveReason) {
-            return `ERROR: Access to sensitive file is blocked by default: ${filePath} (${sensitiveReason}).`;
+            return ToolResult.error(
+              ToolErrorCode.CommandDenied,
+              `Access to sensitive file is blocked by default: ${filePath} (${sensitiveReason}).`,
+            );
           }
         }
         const maxChars = optionalPositiveIntegerArg("jq", a, "max_chars") ?? 80_000;
@@ -500,7 +573,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
           signal: rtCtx?.signal,
         });
       } catch (e) {
-        return formatToolError("jq", e);
+        return toFailureResult("jq", e);
       }
     },
     web_search: async (args, rtCtx) => {
@@ -510,7 +583,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
         const numResults = typeof a["num_results"] === "number" ? a["num_results"] : undefined;
         return toolWebSearch(query, numResults, { signal: rtCtx?.signal });
       } catch (e) {
-        return formatToolError("web_search", e);
+        return toFailureResult("web_search", e);
       }
     },
     web_fetch: async (args, rtCtx) => {
@@ -520,7 +593,7 @@ export function createDispatch(ctx?: ExecuteToolContext): Record<string, ToolExe
         const prompt = optionalStringArg("web_fetch", a, "prompt", "");
         return toolWebFetch(url, prompt || undefined, { signal: rtCtx?.signal });
       } catch (e) {
-        return formatToolError("web_fetch", e);
+        return toFailureResult("web_fetch", e);
       }
     },
     $web_search: (args) => toolBuiltinWebSearchPassthrough(args as Record<string, unknown>),
@@ -543,17 +616,11 @@ export async function executeTool(
 ): Promise<ToolResult> {
   const fn = createDispatch(ctx)[name];
   if (!fn) {
-    return ToolResult.error(`ERROR: Unknown tool '${name}'`);
+    return ToolResult.error(ToolErrorCode.Unknown, `Unknown tool '${name}'`);
   }
   try {
-    const raw = await fn(args, { signal: ctx?.signal });
-    if (raw instanceof ToolResult) {
-      return raw;
-    }
-    return new ToolResult({ content: raw });
+    return ToolResult.from(await fn(args, { signal: ctx?.signal }));
   } catch (e) {
-    return ToolResult.error(
-      `ERROR: executing ${name}: ${e instanceof Error ? e.message : String(e)}`,
-    );
+    return toFailureResult(name, e);
   }
 }

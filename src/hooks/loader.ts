@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 钩子发现与加载。
  *
  * 钩子定义为钩子目录内的 hook.json 文件。
@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { HookEvent, HookManifest } from "./types.js";
 import { FAIL_CLOSED_EVENTS } from "./types.js";
+import { errorMessage } from "../lib/index.js";
 
 const VALID_EVENTS = new Set<string>([
   "SessionStart", "SessionEnd", "UserPromptSubmit",
@@ -43,7 +44,7 @@ export function loadHooksFromDir(
       const manifest = parseManifest(raw, entry, manifestPath, scope);
       if (manifest) hooks.push(manifest);
     } catch (e) {
-      console.warn(`Hook "${entry}": failed to parse hook.json: ${e instanceof Error ? e.message : e}`);
+      console.warn(`Hook "${entry}": failed to parse hook.json: ${errorMessage(e)}`);
     }
   }
 

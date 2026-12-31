@@ -1,25 +1,39 @@
 /**
  * 工具参数校验：单一实现，两种错误通道。
  *
- * 核心校验器抛 `ToolArgValidationError`（供 tools/dispatch.ts 统一格式化）；
- * 底部的 `arg*` 适配器把同一核心的错误转成 `ToolResult`（供 Session 与
- * 后台 shell 等直接返回工具结果的执行器使用）。两者共享同一份判定逻辑
- * 与错误文案。
+ * 核心校验器抛 `SystemError(code = ErrorCode.ToolArgInvalid)`（供
+ * tools/dispatch.ts 统一格式化）；底部的 `arg*` 适配器把同一核心的错误
+ * 转成 `ToolResult`（供 Session 与后台 shell 等直接返回工具结果的执行器
+ * 使用）。两者共享同一份判定逻辑与错误文案。
  */
 
-import { ToolResult } from "../../providers/index.js";
+import { SystemError, ErrorCode } from "../../lib/index.js";
+import { ToolErrorCode, ToolResult } from "../../providers/index.js";
 import { coercePathString, coerceStringArray } from "./arg-repair.js";
 
-export class ToolArgValidationError extends Error {
+/** `ToolArgInvalid` 的 `details`：`field` 是出错参数名，`(root)` 表示参数对象本身。 */
+export interface ToolArgInvalidDetails {
   toolName: string;
   field: string;
+}
 
-  constructor(toolName: string, field: string, message: string) {
-    super(message);
-    this.name = "ToolArgValidationError";
-    this.toolName = toolName;
-    this.field = field;
-  }
+/** 构造一次参数校验失败。 */
+export function toolArgValidationError(
+  toolName: string,
+  field: string,
+  message: string,
+): SystemError {
+  return new SystemError(message, {
+    code: ErrorCode.ToolArgInvalid,
+    details: { toolName, field },
+  });
+}
+
+/** 判定参数校验失败。 */
+export function isToolArgValidationError(
+  err: unknown,
+): err is SystemError & { details: ToolArgInvalidDetails } {
+  return err instanceof SystemError && err.code === ErrorCode.ToolArgInvalid;
 }
 
 export function expectArgsObject(
@@ -27,20 +41,23 @@ export function expectArgsObject(
   args: Record<string, unknown>,
 ): Record<string, unknown> {
   if (!args || typeof args !== "object" || Array.isArray(args)) {
-    throw new ToolArgValidationError(toolName, "(root)", "arguments must be an object.");
+    throw toolArgValidationError(toolName, "(root)", "arguments must be an object.");
   }
   return args;
 }
 
 export function toolArgError(toolName: string, message: string): ToolResult {
-  return ToolResult.error(`Error: invalid arguments for ${toolName}: ${message}`);
+  return ToolResult.error(
+    ToolErrorCode.ToolArgInvalid,
+    `Invalid arguments for ${toolName}: ${message}`,
+  );
 }
 
 function asToolResult<T>(toolName: string, run: () => T): T | ToolResult {
   try {
     return run();
   } catch (error) {
-    if (error instanceof ToolArgValidationError) return toolArgError(toolName, error.message);
+    if (isToolArgValidationError(error)) return toolArgError(toolName, error.message);
     throw error;
   }
 }
@@ -53,13 +70,13 @@ export function requiredStringArg(
 ): string {
   const v = args[key];
   if (typeof v !== "string") {
-    throw new ToolArgValidationError(toolName, key, `'${key}' must be a string.`);
+    throw toolArgValidationError(toolName, key, `'${key}' must be a string.`);
   }
   if (opts?.nonEmpty && !v.trim()) {
-    throw new ToolArgValidationError(toolName, key, `'${key}' must be a non-empty string.`);
+    throw toolArgValidationError(toolName, key, `'${key}' must be a non-empty string.`);
   }
   if (opts?.maxLen !== undefined && v.length > opts.maxLen) {
-    throw new ToolArgValidationError(
+    throw toolArgValidationError(
       toolName,
       key,
       `'${key}' exceeds max length (${opts.maxLen}).`,
@@ -76,7 +93,7 @@ function optionalStringValue(
   const v = args[key];
   if (v == null) return undefined;
   if (typeof v !== "string") {
-    throw new ToolArgValidationError(toolName, key, `'${key}' must be a string.`);
+    throw toolArgValidationError(toolName, key, `'${key}' must be a string.`);
   }
   return v;
 }
@@ -125,7 +142,7 @@ export function optionalIntegerArg(
   const v = args[key];
   if (v == null) return undefined;
   if (typeof v !== "number" || !Number.isFinite(v) || !Number.isInteger(v)) {
-    throw new ToolArgValidationError(toolName, key, `'${key}' must be an integer.`);
+    throw toolArgValidationError(toolName, key, `'${key}' must be an integer.`);
   }
   return v;
 }
@@ -144,7 +161,7 @@ export function optionalPositiveIntegerArg(
   const v = optionalIntegerArg(toolName, args, key);
   if (v === undefined) return undefined;
   if (v < 1) {
-    throw new ToolArgValidationError(
+    throw toolArgValidationError(
       toolName,
       key,
       `'${key}' must be >= 1 (got ${v}).`,
@@ -160,10 +177,10 @@ export function requiredIntegerArg(
 ): number {
   const v = args[key];
   if (v == null) {
-    throw new ToolArgValidationError(toolName, key, `'${key}' is required.`);
+    throw toolArgValidationError(toolName, key, `'${key}' is required.`);
   }
   if (typeof v !== "number" || !Number.isFinite(v) || !Number.isInteger(v)) {
-    throw new ToolArgValidationError(toolName, key, `'${key}' must be an integer.`);
+    throw toolArgValidationError(toolName, key, `'${key}' must be an integer.`);
   }
   return v;
 }
@@ -179,7 +196,7 @@ export function requiredStringList(
   if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
     return value.filter((item): item is string => item.trim().length > 0);
   }
-  throw new ToolArgValidationError(toolName, key, `'${key}' must be a string or an array of strings.`);
+  throw toolArgValidationError(toolName, key, `'${key}' must be a string or an array of strings.`);
 }
 
 function requiredStringArrayArg(
@@ -197,13 +214,13 @@ function requiredStringArrayArg(
   } else {
     const repaired = coerceStringArray(toolName, key, raw);
     if (repaired === null) {
-      throw new ToolArgValidationError(toolName, key, `'${key}' must be an array of strings.`);
+      throw toolArgValidationError(toolName, key, `'${key}' must be an array of strings.`);
     }
     value = repaired;
   }
   for (let i = 0; i < value.length; i++) {
     if (typeof value[i] !== "string") {
-      throw new ToolArgValidationError(toolName, key, `'${key}[${i}]' must be a string.`);
+      throw toolArgValidationError(toolName, key, `'${key}[${i}]' must be a string.`);
     }
   }
   return value as string[];

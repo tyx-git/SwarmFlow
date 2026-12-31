@@ -16,6 +16,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import type { ToolDef } from "../../../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../../../providers/index.js";
 import { TOOLS_DIR } from "../../intools-paths.js";
 import { truncateMiddle } from "../../runtime/output-truncation.js";
 
@@ -25,6 +26,7 @@ import {
   JSON_QUERY_MAX_LENGTH as MAX_QUERY_LENGTH,
   JSON_QUERY_MAX_OUTPUT_CHARS as MAX_JSON_OUTPUT_CHARS,
 } from "../../../env.js";
+import { SystemError } from "../../../lib/index.js";
 
 export { JQ_TIMEOUT_MS } from "../../../env.js";
 
@@ -60,7 +62,7 @@ function runJqBinary(
       stop(new DOMException("The operation was aborted.", "AbortError"));
     }
     timer = setTimeout(() => {
-      stop(new Error(`jq timed out after ${timeoutMs}ms.`));
+      stop(new SystemError(`jq timed out after ${timeoutMs}ms.`));
     }, timeoutMs);
     signal?.addEventListener("abort", onAbort, { once: true });
 
@@ -69,7 +71,7 @@ function runJqBinary(
     child.stdout.on("data", (chunk: string) => {
       outputBytes += Buffer.byteLength(chunk, "utf8");
       if (outputBytes > maxBuffer) {
-        stop(new Error(`jq output exceeded ${maxBuffer} bytes.`));
+        stop(new SystemError(`jq output exceeded ${maxBuffer} bytes.`));
         return;
       }
       stdout += chunk;
@@ -90,7 +92,7 @@ function runJqBinary(
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
       if (code !== 0) {
-        reject(new Error(stderr.trim() || `jq exited with code ${code ?? "unknown"}.`));
+        reject(new SystemError(stderr.trim() || `jq exited with code ${code ?? "unknown"}.`));
       } else {
         resolve({ stdout, stderr });
       }
@@ -172,16 +174,16 @@ export function bundledJqPath(
  */
 async function validateJsonPath(filePath: string): Promise<void> {
   const stat = await fs.stat(filePath);
-  if (!stat.isFile()) throw new Error(`Not a file: ${filePath}`);
+  if (!stat.isFile()) throw new SystemError(`Not a file: ${filePath}`);
 }
 
 async function readJsonContent(content: string | undefined): Promise<string> {
   // 空字符串等于「没提供」：模型常把 schema 里每个可选参数都填上，content 填 ""，
   // 若按 !== undefined 判断会被误判成「同时给了 path 和 content」而必然失败。
   const hasContent = typeof content === "string" && content.trim() !== "";
-  if (!hasContent) throw new Error("one of 'path' or 'content' is required");
+  if (!hasContent) throw new SystemError("one of 'path' or 'content' is required");
   if (Buffer.byteLength(content!, "utf8") > MAX_JSON_INPUT_BYTES) {
-    throw new Error(`JSON content is too large (limit ${MAX_JSON_INPUT_BYTES} bytes).`);
+    throw new SystemError(`JSON content is too large (limit ${MAX_JSON_INPUT_BYTES} bytes).`);
   }
   return content!;
 }
@@ -197,23 +199,26 @@ export async function toolJq(options: {
   signal?: AbortSignal;
   /** 测试注入；生产使用 JQ_TIMEOUT_MS。 */
   timeoutMs?: number;
-}): Promise<string> {
+}): Promise<string | ToolResult> {
   const query = options.query.trim();
-  if (!query) return "ERROR: jq query must be a non-empty string.";
-  if (query.length > MAX_QUERY_LENGTH) return `ERROR: jq query exceeds max length (${MAX_QUERY_LENGTH}).`;
+  if (!query) return ToolResult.error(ToolErrorCode.ToolArgInvalid, "jq query must be a non-empty string.");
+  if (query.length > MAX_QUERY_LENGTH) {
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `jq query exceeds max length (${MAX_QUERY_LENGTH}).`);
+  }
 
   const jqPath = bundledJqPath();
   if (!jqPath) {
     // 明确失败，不降级：受限回退会让完整语法静默返回空结果，比报错更难排查。
-    return (
-      "ERROR: bundled jq binary not found. " +
-      "Expected intools/jq/jq.exe next to the tool module or next to the executable."
+    return ToolResult.error(
+      ToolErrorCode.Unknown,
+      "Bundled jq binary not found. " +
+        "Expected intools/jq/jq.exe next to the tool module or next to the executable.",
     );
   }
 
   const hasContent = typeof options.content === "string" && options.content.trim() !== "";
   if (options.path && hasContent) {
-    throw new Error("provide either 'path' or 'content', not both");
+    throw new SystemError("provide either 'path' or 'content', not both");
   }
   let input = "";
   if (options.path) {

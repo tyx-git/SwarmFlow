@@ -5,6 +5,7 @@
  * getModel 时按需解析凭据并缓存。
  */
 
+import { SystemError, ErrorCode } from "../lib/index.js";
 import { normalizeEndpointUrl } from "./provider-endpoint.js";
 import { hasOAuthTokens, readOAuthAccessToken } from "../auth/index.js";
 import {
@@ -147,10 +148,11 @@ export class Config {
     provider: string,
     modelName: string,
     apiKeyName: string,
-  ): Error {
-    return new Error(
+  ): SystemError {
+    return new SystemError(
       `Missing API key for model config '${name}' (${provider}/${modelName}).\n` +
       `Set ${apiKeyName} in ~/.swarmflow/.env (run 'swarmflow init').`,
+      { code: ErrorCode.MissingApiKey },
     );
   }
 
@@ -163,10 +165,11 @@ export class Config {
     let resolvedApiKey: string;
     if (credential.source === "oauth") {
       if (!credential.apiKey) {
-        throw new Error(
+        throw new SystemError(
           `Missing OAuth token for model config '${name}' (${provider}/${modelName}): ` +
           "no OpenAI OAuth credentials stored.\n" +
           "Run 'swarmflow oauth' to log in with your ChatGPT account.",
+          { code: ErrorCode.MissingApiKey },
         );
       }
       resolvedApiKey = credential.apiKey;
@@ -188,7 +191,7 @@ export class Config {
       ? normalizeEndpointUrl(entry.base_url, transportProtocol).baseUrl
       : getProviderDefaultBaseUrl(provider);
     if (!baseUrl) {
-      throw new Error(
+      throw new SystemError(
         `No base URL for model config '${name}' (${provider}); ` +
         `set providers.${provider}.base_url in settings.json.`,
       );
@@ -225,7 +228,7 @@ export class Config {
     const declared = this._declared.get(name);
     if (!declared) {
       const available = [...this._declared.keys()].join(", ") || "(none)";
-      throw new Error(`Model config '${name}' not found. Available: ${available}`);
+      throw new SystemError(`Model config '${name}' not found. Available: ${available}`);
     }
 
     const model = this._buildModel(name, declared);

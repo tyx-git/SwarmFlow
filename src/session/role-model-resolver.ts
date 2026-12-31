@@ -1,3 +1,4 @@
+import { SystemError, ErrorCode, errorMessage } from "../lib/index.js";
 import type { ModelConfig } from "../config/index.js";
 import { resolvePersistedModelSelection, type PersistedModelSelection } from "../models/index.js";
 import { isAgentRoleId, type AgentRole } from "./subagent-settings.js";
@@ -19,11 +20,29 @@ export interface PersistedRoleModelSelection extends PersistedModelSelection {
   thinkingLevel?: string;
 }
 
-export class RoleModelResolutionError extends Error {
-  constructor(readonly role: string, detail: string, cause?: unknown) {
-    super(`Configured model for role '${role}' cannot be resolved: ${detail}`, { cause });
-    this.name = "RoleModelResolutionError";
-  }
+/** `RoleModelResolution` 的 `details`。 */
+export interface RoleModelResolutionErrorDetails {
+  role: string;
+}
+
+/** 构造一次角色模型解析失败。 */
+export function roleModelResolutionError(
+  role: string,
+  detail: string,
+  cause?: unknown,
+): SystemError {
+  return new SystemError(`Configured model for role '${role}' cannot be resolved: ${detail}`, {
+    code: ErrorCode.RoleModelResolution,
+    cause,
+    details: { role },
+  });
+}
+
+/** 判定角色模型解析失败。 */
+export function isRoleModelResolutionError(
+  err: unknown,
+): err is SystemError & { details: RoleModelResolutionErrorDetails } {
+  return err instanceof SystemError && err.code === ErrorCode.RoleModelResolution;
 }
 
 export function resolveInheritedThinkingLevel(session: SessionLike): string {
@@ -59,8 +78,8 @@ export function resolveRoleModel(
         thinkingLevel: persistedSelection.thinkingLevel || "off",
       };
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      throw new RoleModelResolutionError(role, `saved child-session model cannot be restored: ${detail}`, error);
+      const detail = errorMessage(error);
+      throw roleModelResolutionError(role, `saved child-session model cannot be restored: ${detail}`, error);
     }
   }
 
@@ -98,7 +117,7 @@ export function resolveRoleModel(
       thinkingLevel: roleSettings.thinking_level,
     };
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new RoleModelResolutionError(role, detail, error);
+    const detail = errorMessage(error);
+    throw roleModelResolutionError(role, detail, error);
   }
 }

@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { getSensitiveFileReadReason } from "../../../security/index.js";
 
-import { isExcludedDirName, isHiddenName } from "../../../lib/index.js";
+import { isExcludedDirName, isHiddenName, errorMessage } from "../../../lib/index.js";
 import { SEARCH_BUDGET_MS } from "../../../env.js";
 import { truncateLine, truncateMiddle } from "../../runtime/output-truncation.js";
 
@@ -28,6 +28,7 @@ import {
   SEARCH_MAX_TOTAL_BYTES,
 } from "../../../env.js";
 import { globToRegex } from "./glob.js";
+import { ToolErrorCode, ToolResult } from "../../../providers/index.js";
 
 export interface GrepOptions {
   /** 测试注入：false 时强制 JS 回退；生产默认走随包二进制。 */
@@ -391,7 +392,7 @@ export function parseNativeGrepSummaries(
       notices.push(line);
       continue;
     }
-    if (line.startsWith("ERROR:") || line === "No matches found.") continue;
+    if (line === "No matches found.") continue;
     if (options.outputMode === "count") {
       const match = /^(.*):(\d+)$/.exec(line);
       if (!match) continue;
@@ -479,29 +480,41 @@ export async function toolGrep(
   patterns: string[],
   searchPath: string,
   options: GrepOptions,
-): Promise<string> {
+): Promise<string | ToolResult> {
   if (!existsSync(searchPath)) {
-    return `ERROR: Path not found: ${searchPath}`;
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Path not found: ${searchPath}`);
   }
 
   if (patterns.length === 0) {
-    return "ERROR: pattern must be a non-empty string or array of strings.";
+    return ToolResult.error(
+      ToolErrorCode.ToolArgInvalid,
+      "pattern must be a non-empty string or array of strings.",
+    );
   }
   if (patterns.length > SEARCH_MAX_PATTERNS) {
-    return `ERROR: Too many patterns (${patterns.length}; max ${SEARCH_MAX_PATTERNS}).`;
+    return ToolResult.error(
+      ToolErrorCode.ToolArgInvalid,
+      `Too many patterns (${patterns.length}; max ${SEARCH_MAX_PATTERNS}).`,
+    );
   }
   for (const pat of patterns) {
     if (!pat) {
-      return "ERROR: Invalid arguments for grep: pattern entries must be non-empty strings.";
+      return ToolResult.error(
+        ToolErrorCode.ToolArgInvalid,
+        "pattern entries must be non-empty strings.",
+      );
     }
     if (pat.length > SEARCH_MAX_PATTERN_LENGTH) {
-      return (
-        `ERROR: Invalid arguments for grep: 'pattern' exceeds max length ` +
-        `(${pat.length} chars, limit ${SEARCH_MAX_PATTERN_LENGTH}).`
+      return ToolResult.error(
+        ToolErrorCode.ToolArgInvalid,
+        `'pattern' exceeds max length (${pat.length} chars, limit ${SEARCH_MAX_PATTERN_LENGTH}).`,
       );
     }
     if (!options.fixedStrings && /(^|[^\\])\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)[+*{]/.test(pat)) {
-      return "ERROR: Regex appears too complex/risky (nested quantified group).";
+      return ToolResult.error(
+        ToolErrorCode.ToolArgInvalid,
+        "Regex appears too complex/risky (nested quantified group).",
+      );
     }
   }
 
@@ -511,7 +524,10 @@ export async function toolGrep(
   if (searchStat.isFile()) {
     const sensitiveReason = getSensitiveFileReadReason(searchPath);
     if (sensitiveReason) {
-      return `ERROR: Access to sensitive file is blocked by default: ${searchPath} (${sensitiveReason}).`;
+      return ToolResult.error(
+        ToolErrorCode.CommandDenied,
+        `Access to sensitive file is blocked by default: ${searchPath} (${sensitiveReason}).`,
+      );
     }
   }
 
@@ -523,7 +539,9 @@ export async function toolGrep(
     outputCap: options.outputMode === "content" ? SEARCH_NATIVE_JSON_RAW_CAP : undefined,
   }) : { available: false, content: "" };
   if (native.available) {
-    if (native.content.startsWith("ERROR:")) return native.content;
+    if (native.error !== undefined) {
+      return ToolResult.error(ToolErrorCode.Unknown, native.error);
+    }
     if (options.outputMode === "content") {
       const { files, notices } = parseNativeGrepJson(native.content, options);
       return finalizeGrepOutput(formatGrepContent(files, options, notices), true);
@@ -567,7 +585,9 @@ export async function toolGrep(
       regex = new RegExp(patternRegexes.map((p) => `(?:${p})`).join("|"), flags);
     }
   } catch (e) {
-    return `ERROR: Invalid regex: ${e instanceof Error ? e.message : String(e)}`;
+    return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Invalid regex: ${errorMessage(e)}`, {
+      cause: e,
+    });
   }
 
   const startedAt = Date.now();

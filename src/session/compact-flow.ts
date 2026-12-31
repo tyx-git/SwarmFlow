@@ -6,6 +6,7 @@
  * 它之前的失败必须完整回滚，之后的表现层异常只告警。
  */
 
+import { SystemError, ErrorCode, errorMessage } from "../lib/index.js";
 import { isNoReply } from "../agents/index.js";
 import type { Agent } from "../agents/index.js";
 import type { ToolLoopResult } from "../tools/index.js";
@@ -39,54 +40,17 @@ export interface CompactCommitResult {
   compactIndex: number;
 }
 
-export class CompactPhaseEmptyError extends Error {
-  readonly code = "E_COMPACT_CONTINUATION_INVALID";
-  constructor(reason: string) {
-    super(`Compact phase produced an invalid continuation prompt: ${reason}`);
-    this.name = "CompactPhaseEmptyError";
-  }
-}
-
-export class CompactTurnLimitError extends Error {
-  readonly code = "E_COMPACT_TURN_LIMIT";
-  constructor(limit: number) {
-    super(
-      `Automatic compaction reached the per-turn limit (${limit}). `
-      + "The turn ended with the current context preserved; send a new message or run /compact manually.",
-    );
-    this.name = "CompactTurnLimitError";
-  }
-}
-
-export class CompactDidNotReduceContextError extends Error {
-  readonly code = "E_COMPACT_NO_REDUCTION";
-  /** checkpoint 已提交；调用方不得把这次错误当成未提交尝试去截断。 */
-  readonly committed = true;
-  constructor() {
-    super(
-      "Compaction did not reduce the context below the 80% threshold. "
-      + "The turn ended instead of compacting repeatedly; use a larger context window or prune manually.",
-    );
-    this.name = "CompactDidNotReduceContextError";
-  }
-}
-
-export class CompactInsufficientWorkspaceError extends Error {
-  readonly code = "E_COMPACT_WORKSPACE_LOW";
-  readonly committed = false;
-  constructor() {
-    super("Compaction would leave less than 40% of the context budget for continued work.");
-    this.name = "CompactInsufficientWorkspaceError";
-  }
-}
-
-export class CompactArchiveRequiredError extends Error {
-  readonly code = "E_COMPACT_ARCHIVE_REQUIRED";
-  readonly committed = false;
-  constructor() {
-    super("Compaction cannot commit a window with entries to archive before session storage is ready.");
-    this.name = "CompactArchiveRequiredError";
-  }
+/**
+ * 构造一次 compact 阶段错误。
+ *
+ * `committed` 表示 checkpoint 已提交，调用方不得把这次错误当成未提交尝试去
+ * 截断历史。
+ */
+export function compactError(code: ErrorCode, message: string, committed = false): SystemError {
+  return new SystemError(message, {
+    code,
+    details: { committed },
+  });
 }
 
 /** 判断错误是否发生在 checkpoint 提交之后（禁止回滚历史）。 */
@@ -94,28 +58,30 @@ export function isCommittedCompactError(error: unknown): boolean {
   return Boolean(
     error
     && typeof error === "object"
-    && (error as { committed?: unknown }).committed === true,
+    && (error as { details?: { committed?: unknown } }).details?.committed === true,
   );
 }
 
 /** 校验 compact phase 产出的 continuation；失败不得写 checkpoint。 */
 export function validateContinuation(text: string): string {
   const trimmed = text.trim();
-  if (!trimmed) throw new CompactPhaseEmptyError("empty text");
+  if (!trimmed) throw compactError(ErrorCode.CompactPhaseEmpty, "Compact phase produced an invalid continuation prompt: empty text");
   if (isNoReply(trimmed) || trimmed.includes("<NO_REPLY>")) {
-    throw new CompactPhaseEmptyError("no-reply marker");
+    throw compactError(ErrorCode.CompactPhaseEmpty, "Compact phase produced an invalid continuation prompt: no-reply marker");
   }
   if (COMPACT_CONTROL_MARKERS.some((marker) => trimmed.includes(marker))) {
-    throw new CompactPhaseEmptyError("compact control text");
+    throw compactError(ErrorCode.CompactPhaseEmpty, "Compact phase produced an invalid continuation prompt: compact control text");
   }
   if (trimmed.length < MIN_CONTINUATION_CHARS) {
-    throw new CompactPhaseEmptyError(
-      `too short (${trimmed.length} < ${MIN_CONTINUATION_CHARS} chars)`,
+    throw compactError(
+      ErrorCode.CompactPhaseEmpty,
+      `Compact phase produced an invalid continuation prompt: too short (${trimmed.length} < ${MIN_CONTINUATION_CHARS} chars)`,
     );
   }
   if (trimmed.length > MAX_CONTINUATION_CHARS) {
-    throw new CompactPhaseEmptyError(
-      `too long (${trimmed.length} > ${MAX_CONTINUATION_CHARS} chars)`,
+    throw compactError(
+      ErrorCode.CompactPhaseEmpty,
+      `Compact phase produced an invalid continuation prompt: too long (${trimmed.length} > ${MAX_CONTINUATION_CHARS} chars)`,
     );
   }
   return trimmed;
@@ -242,7 +208,7 @@ function applyCommittedCompact(
     // TUI 历史页按需从 archive 取回，折叠阈值不再决定存储边界。
     host._logStore.stripArchivedPresentation(host._log.length - 1);
   } catch (error) {
-    warnPostCommit(host, `memory release failed: ${error instanceof Error ? error.message : String(error)}`);
+    warnPostCommit(host, `memory release failed: ${errorMessage(error)}`);
   }
 
   host._lastInputTokens = 0;
@@ -254,7 +220,7 @@ function applyCommittedCompact(
   try {
     host.onSaveRequest?.();
   } catch (error) {
-    warnPostCommit(host, `save request failed: ${error instanceof Error ? error.message : String(error)}`);
+    warnPostCommit(host, `save request failed: ${errorMessage(error)}`);
   }
 }
 
@@ -409,7 +375,7 @@ export async function runManualCompactBody(host: CompactHost,
     host._ensureSessionStorageReady();
 
     const blocker = host._getManualCompactBlocker();
-    if (blocker) throw new Error(blocker);
+    if (blocker) throw new SystemError(blocker);
 
     host._lastTurnEndStatus = null;
     const displayText = instruction?.trim() ? `/compact ${instruction.trim()}` : "/compact";
@@ -462,7 +428,7 @@ export async function runManualCompactBody(host: CompactHost,
         host.appendCommandEcho(options.completionDisplay, "switch", "worked");
       }
     } catch (err) {
-      warnPostCommit(host, `post-commit bookkeeping failed: ${err instanceof Error ? err.message : String(err)}`);
+      warnPostCommit(host, `post-commit bookkeeping failed: ${errorMessage(err)}`);
     }
     // 压缩期间暂扣的唤醒消息（Q6），
     // 在会话重新空闲后获得投递轮次。
@@ -520,14 +486,14 @@ export async function runCompactPhase(host: CompactHost,
       if (result.reachedMaxToolRounds) {
         // 工具轮数上限返回的是固定哨兵文案，不是 continuation prompt；
         // 接受它会用哨兵替换整段历史，必须按压缩失败处理。
-        throw new Error(
+        throw new SystemError(
           "Compact phase hit the tool-round limit without producing a continuation prompt.",
         );
       }
       if (result.suspendedAsk) {
         // 压缩阶段不允许挂起等待审批（suppressAsks 已在工具循环内降级，
         // 这里是绕过降级路径的最后防线）。
-        throw new Error("Compact phase cannot suspend for tool approvals.");
+        throw new SystemError("Compact phase cannot suspend for tool approvals.");
       }
 
       if (result.text) {
@@ -565,7 +531,10 @@ export async function runCompactPhase(host: CompactHost,
       }
     }
     if (!continuationPrompt) {
-      throw new CompactPhaseEmptyError("compact phase produced no text");
+      throw compactError(
+        ErrorCode.CompactPhaseEmpty,
+        "Compact phase produced an invalid continuation prompt: compact phase produced no text",
+      );
     }
     return validateContinuation(continuationPrompt);
   } finally {
@@ -588,7 +557,10 @@ export async function doAutoCompact(host: CompactHost,
   if (origin === "auto") {
     const used = host._autoCompactCountThisTurn ?? 0;
     if (used >= MAX_AUTO_COMPACTS_PER_TURN) {
-      throw new CompactTurnLimitError(MAX_AUTO_COMPACTS_PER_TURN);
+      throw compactError(
+        ErrorCode.CompactTurnLimit,
+        `Automatic compaction reached the per-turn limit (${MAX_AUTO_COMPACTS_PER_TURN}). The turn ended with the current context preserved; send a new message or run /compact manually.`,
+      );
     }
   }
 
@@ -627,7 +599,10 @@ export async function doAutoCompact(host: CompactHost,
       + (host._estimateEphemeralTailTokens?.() ?? 0);
     const { budget: workspaceBudget } = host._contextManager.budgetInfo();
     if (workspaceBudget <= 0 || workspaceBudget - compactedTokens < workspaceBudget * 0.4) {
-      throw new CompactInsufficientWorkspaceError();
+      throw compactError(
+        ErrorCode.CompactWorkspaceLow,
+        "Compaction would leave less than 40% of the context budget for continued work.",
+      );
     }
 
     const compactMarker = createCompactMarker(
@@ -649,7 +624,12 @@ export async function doAutoCompact(host: CompactHost,
     const sessionDir = host._store?.sessionDir as string | undefined;
     const hasArchivableEntries = archiveEndIdx >= archiveStartIdx
       && host._log.slice(archiveStartIdx, archiveEndIdx + 1).some((entry) => !entry.archived && !entry.discarded);
-    if (hasArchivableEntries && !sessionDir) throw new CompactArchiveRequiredError();
+    if (hasArchivableEntries && !sessionDir) {
+      throw compactError(
+        ErrorCode.CompactArchiveRequired,
+        "Compaction cannot commit a window with entries to archive before session storage is ready.",
+      );
+    }
     let archiveFile = "";
     let archiveIndexFile = "";
     let archivedIds: string[] = [];
@@ -663,14 +643,14 @@ export async function doAutoCompact(host: CompactHost,
           archiveEndIdx,
         );
         if (archive.ids.length === 0) {
-          throw new Error("Archive window contained entries but produced no archive records.");
+          throw new SystemError("Archive window contained entries but produced no archive records.");
         }
         archiveFile = archive.archiveFile;
         archiveIndexFile = archive.archiveIndexFile;
         archivedIds = archive.ids;
       }
       if (archivedIds.length > 0 && !archiveFile) {
-        throw new Error("Archive records must have a committed archive file.");
+        throw new SystemError("Archive records must have a committed archive file.");
       }
 
       // 5: 唯一 commit point：marker + context 同条 checkpoint 记录。
@@ -710,7 +690,11 @@ export async function doAutoCompact(host: CompactHost,
     const postCompactTokens = host._estimateContextTokens()
       + (host._estimateEphemeralTailTokens?.() ?? 0);
     if (budget > 0 && postCompactTokens > threshold * budget) {
-      throw new CompactDidNotReduceContextError();
+      throw compactError(
+        ErrorCode.CompactNoReduction,
+        "Compaction did not reduce the context below the 80% threshold. The turn ended instead of compacting repeatedly; use a larger context window or prune manually.",
+        true,
+      );
     }
 
     completed = true;
@@ -725,7 +709,7 @@ export async function doAutoCompact(host: CompactHost,
         { status: completed ? "completed" : "failed", committed },
       );
     } catch (error) {
-      warnPostCommit(host, `progress callback failed: ${error instanceof Error ? error.message : String(error)}`);
+      warnPostCommit(host, `progress callback failed: ${errorMessage(error)}`);
     }
   }
 }

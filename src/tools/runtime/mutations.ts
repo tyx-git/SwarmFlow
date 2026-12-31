@@ -13,7 +13,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 import { createPatch } from "diff";
-import { parseTrackableBashMutation } from "../../lib/index.js";
+import { parseTrackableBashMutation, SystemError } from "../../lib/index.js";
 import { hashFilesystemPath } from "../../lib/index.js";
 
 // ------------------------------------------------------------------
@@ -118,7 +118,7 @@ export function prepareBashPreExec(
     if (existsSync(sourcePath)) {
       const sourceStat = lstatSync(sourcePath);
       if (sourceStat.isSymbolicLink() || (!sourceStat.isFile() && !sourceStat.isDirectory())) {
-        throw new Error(`Cannot safely track shell mutation source: ${sourcePath}`);
+        throw new SystemError(`Cannot safely track shell mutation source: ${sourcePath}`);
       }
     }
     let targetPath = resolve(parsed.args[1]!);
@@ -141,7 +141,7 @@ export function prepareBashPreExec(
     if (existsSync(targetPath)) {
       const targetStat = lstatSync(targetPath);
       if (targetStat.isSymbolicLink() || (!targetStat.isFile() && !targetStat.isDirectory())) {
-        throw new Error(`Cannot safely track shell mutation target: ${targetPath}`);
+        throw new SystemError(`Cannot safely track shell mutation target: ${targetPath}`);
       }
       targetExisted = true;
       targetKind = targetStat.isDirectory() ? "directory" : "file";

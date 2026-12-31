@@ -7,6 +7,7 @@ import { runCredentialManageFlow, type CredentialPromptAdapter } from "../creden
 import { keyOptions } from "./options.js";
 import { providerText } from "./presentation.js";
 import { type CommandContext } from "../types.js";
+import { errorMessage } from "../../lib/index.js";
 
 export function createCommandPromptAdapter(ctx: CommandContext): CredentialPromptAdapter | null {
   if (!ctx.promptSelect || !ctx.promptSecret) return null;
@@ -72,6 +73,6 @@ export async function cmdKey(ctx: CommandContext, args: string): Promise<void> {
       ctx.showMessage(t.get(["Commands", "/provider", "credential", "updated"], { label: result.label }));
     }
   } catch (e) {
-    ctx.showMessage(t.get(["Commands", "/provider", "credential", "failed"], { message: e instanceof Error ? e.message : String(e) }));
+    ctx.showMessage(t.get(["Commands", "/provider", "credential", "failed"], { message: errorMessage(e) }));
   }
 }

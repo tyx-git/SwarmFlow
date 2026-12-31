@@ -16,6 +16,7 @@ import { buildLogHead } from "../storage/index.js";
 import { LOG_JSONL, parseRecordLine, readLogHeader, serializeRecord } from "../storage/index.js";
 import { discardRewindArtifacts } from "./rewind/artifacts.js";
 import { ARTIFACTS_DIR } from "../env.js";
+import { SystemError, errorMessage } from "../lib/index.js";
 
 export interface ForkedSession {
   sessionId: string;
@@ -29,7 +30,7 @@ export function forkSessionDirectory(
   opts?: { inheritPromptCacheKey?: boolean },
 ): ForkedSession {
   if (!existsSync(join(sourceDir, LOG_JSONL))) {
-    throw new Error("fork: cannot fork an empty session");
+    throw new SystemError("fork: cannot fork an empty session");
   }
 
   const projectDir = dirname(sourceDir);
@@ -41,14 +42,14 @@ export function forkSessionDirectory(
     newDir = join(projectDir, newSessionId);
   }
   if (existsSync(newDir)) {
-    throw new Error("fork: failed to allocate a unique session directory");
+    throw new SystemError("fork: failed to allocate a unique session directory");
   }
 
   try {
     cpSync(sourceDir, newDir, { recursive: true, errorOnExist: true });
   } catch (err) {
     try { rmSync(newDir, { recursive: true, force: true }); } catch { /* best effort */ }
-    throw new Error(`fork: copy failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw new SystemError(`fork: copy failed: ${errorMessage(err)}`);
   }
 
   // fork 不应继承父会话的崩溃恢复事务；写锁是进程级内核对象，新目录路径本就无锁。
@@ -104,7 +105,7 @@ export function forkSessionDirectory(
     const rest = newline >= 0 ? raw.slice(newline + 1) : "";
     const record = parseRecordLine(firstLine);
     if (record.op !== "session") {
-      throw new Error("fork: log.jsonl does not start with a session record");
+      throw new SystemError("fork: log.jsonl does not start with a session record");
     }
     record.session = {
       ...record.session,
@@ -126,14 +127,14 @@ export function forkSessionDirectory(
     };
   } catch (err) {
     try { rmSync(newDir, { recursive: true, force: true }); } catch { /* best effort */ }
-    throw new Error(`fork: metadata patch failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw new SystemError(`fork: metadata patch failed: ${errorMessage(err)}`);
   }
 }
 
 function readJsonRecord(filePath: string): Record<string, unknown> {
   const parsed = JSON.parse(readFileSync(filePath, "utf-8")) as unknown;
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error(`${basename(filePath)} is not a JSON object`);
+    throw new SystemError(`${basename(filePath)} is not a JSON object`);
   }
   return parsed as Record<string, unknown>;
 }

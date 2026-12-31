@@ -4,6 +4,7 @@ import { type UiText } from "../../ui/index.js";
 
 import { wireProtocolFromStored } from "../../config/index.js";
 import { PROVIDER_PROBE_TIMEOUT_MS } from "../../env.js";
+import { errorMessage } from "../../lib/index.js";
 
 export function fmtTokens(n: number): string {
   if (n >= 1_000_000) return n % 1_000_000 === 0 ? `${n / 1_000_000}M` : `${(n / 1_000_000).toFixed(1)}M`;
@@ -56,7 +57,7 @@ export async function testEndpoint(baseUrl: string, apiKey: string | undefined, 
     return {
       ok: false,
       detail: t.get(["Commands", "/provider", "custom", "endpointUnreachable"], {
-        message: e instanceof Error ? e.message : String(e),
+        message: errorMessage(e),
       }),
     };
   } finally {

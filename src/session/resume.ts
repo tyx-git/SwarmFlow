@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { getSwarmflowHomeDir } from "../lib/index.js";
+import { getSwarmflowHomeDir, errorMessage, SystemError } from "../lib/index.js";
 import { LOG_JSONL, loadModelContext } from "../storage/index.js";
 import { validateAndRepairLog } from "../storage/index.js";
 import { listSessionsInProject, type SessionInfo } from "../storage/index.js";
@@ -150,7 +150,7 @@ export async function applySessionRestore(
     return {
       ok: false,
       warnings: [],
-      error: `Failed to load log: ${e instanceof Error ? e.message : String(e)}`,
+      error: `Failed to load log: ${errorMessage(e)}`,
     };
   }
 
@@ -180,7 +180,7 @@ export async function applySessionRestore(
     try {
       rewindRecovered = session.recoverRewindIfNeeded();
     } catch (e) {
-      warnings.push(`[rewind] recovery failed; the journal was retained: ${e instanceof Error ? e.message : String(e)}`);
+      warnings.push(`[rewind] recovery failed; the journal was retained: ${errorMessage(e)}`);
     }
 
     // 启动对账：重启后子代理一律视为已终止，只按阈值判定是否值得断点续跑。
@@ -190,15 +190,15 @@ export async function applySessionRestore(
       for (const w of reconcile.warnings) warnings.push(`[tasks] ${w}`);
       if (reconcile.notice) session.deliverRestoreNotice(reconcile.notice);
     } catch (e) {
-      warnings.push(`[tasks] reconciliation failed: ${e instanceof Error ? e.message : String(e)}`);
+      warnings.push(`[tasks] reconciliation failed: ${errorMessage(e)}`);
     }
 
     if (rewindRecovered) {
       try {
-        if (!session.persistToDisk()) throw new Error("session directory is not bound");
+        if (!session.persistToDisk()) throw new SystemError("session directory is not bound");
         session.finalizeRewindJournal();
       } catch (e) {
-        warnings.push(`[rewind] recovery log could not be saved; the journal was retained: ${e instanceof Error ? e.message : String(e)}`);
+        warnings.push(`[rewind] recovery log could not be saved; the journal was retained: ${errorMessage(e)}`);
       }
     }
   } catch (e) {
@@ -207,7 +207,7 @@ export async function applySessionRestore(
     return {
       ok: false,
       warnings,
-      error: `Failed to restore session: ${e instanceof Error ? e.message : String(e)}`,
+      error: `Failed to restore session: ${errorMessage(e)}`,
     };
   }
 

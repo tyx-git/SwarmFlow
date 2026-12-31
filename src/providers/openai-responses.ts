@@ -31,6 +31,7 @@ import {
   SEALED_SCHEMA_OPENAI_RESPONSES,
   type ThinkingArtifact,
 } from "./artifact.js";
+import { SystemError } from "../lib/index.js";
 
 // 在 OpenAI Responses API 上不支持 `temperature` 的模型。
 const O_SERIES_RE = /^o\d/;
@@ -924,7 +925,7 @@ export class OpenAIResponsesProvider extends BaseProvider {
         const detail = typeof upstream?.["message"] === "string"
           ? upstream["message"]
           : "upstream reported response.failed";
-        throw new Error(`Responses upstream failed (code=${code}): ${detail}`);
+        throw new SystemError(`Responses upstream failed (code=${code}): ${detail}`);
       } else if (
         eventType === "response.completed"
         || eventType === "response.incomplete"

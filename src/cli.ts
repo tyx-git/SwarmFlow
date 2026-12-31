@@ -23,7 +23,7 @@ import { fixStorage } from "./storage/index.js";
 import { loadGlobalSettings, parseSettingsOverrides } from "./config/index.js";
 import { loadDotenv } from "./config/index.js";
 import { applySystemProxyToEnv } from "./platform/index.js";
-import { getSwarmflowHomeDir } from "./lib/index.js";
+import { getSwarmflowHomeDir, errorMessage, SystemError } from "./lib/index.js";
 
 import { LOGS_DIR, DIAG, SETTINGS, VERSION } from "./env.js";
 import { findSessionById } from "./session/index.js";
@@ -99,7 +99,7 @@ function parseConfigOverridesOrExit(overrides: readonly string[]) {
   try {
     return parseSettingsOverrides(overrides);
   } catch (err) {
-    process.stderr.write(`swarmflow: ${err instanceof Error ? err.message : String(err)}\n`);
+    process.stderr.write(`swarmflow: ${errorMessage(err)}\n`);
     process.exit(2);
   }
 }
@@ -134,7 +134,7 @@ async function ensureProvidersConfigured(
     await runInitWizard(homeDir);
   } catch (error) {
     // 取消由向导自身处理；真正的异常需要可见，避免引导静默消失。
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     process.stderr.write(`swarmflow: 初始化向导未完成：${message}\n`);
   }
 
@@ -162,7 +162,7 @@ export function resolveOpenTuiEntry(modulePath = fileURLToPath(import.meta.url))
 async function launchTuiFromDefaultEntry(options: LaunchTuiOptions = {}): Promise<void> {
   const entry = resolveOpenTuiEntry();
   if (!entry) {
-    throw new Error(
+    throw new SystemError(
       "OpenTUI entry not found. Install the full UI distribution.",
     );
   }

@@ -5,11 +5,12 @@ import { join } from "node:path";
 
 import { type CommandContext } from "../types.js";
 import { ensureSwarmflowSessionDir, sessionDirName } from "../../session/index.js";
+import { SystemError } from "../../lib/index.js";
 
 export function getSessionId(ctx: CommandContext): string {
   const store = ctx.store;
   if (!store) {
-    throw new Error("Session storage is unavailable; cannot resolve this session's id.");
+    throw new SystemError("Session storage is unavailable; cannot resolve this session's id.");
   }
   return sessionDirName(store);
 }

@@ -1,4 +1,5 @@
 import colorTable from "../../assets/ui-colors/color.json" with { type: "json" };
+import { SystemError } from "../lib/index.js";
 
 /** OpenTUI 主题渲染器之外共用的颜色。 */
 export interface UiColorCommonTokens {
@@ -101,7 +102,7 @@ const REQUIRED_KEYS: Array<keyof UiColorCommonTokens> = [
 function validateColorTree(value: unknown, path: string): void {
   if (typeof value === "string") {
     if (!HEX_COLOR.test(value) && !(path.startsWith("Theme.Common.buildConsole.") && CONSOLE_COLOR.test(value))) {
-      throw new Error(`color.json: ${path} must be a #RRGGBB or #RRGGBBAA color`);
+      throw new SystemError(`color.json: ${path} must be a #RRGGBB or #RRGGBBAA color`);
     }
     return;
   }
@@ -120,9 +121,9 @@ let commonCache: UiColorCommonTokens | null = null;
 export function getUiCommonColors(): UiColorCommonTokens {
   if (commonCache) return commonCache;
   const common = (colorTable as ColorTable).Theme?.Common;
-  if (!common) throw new Error("color.json: missing Theme.Common");
+  if (!common) throw new SystemError("color.json: missing Theme.Common");
   for (const key of REQUIRED_KEYS) {
-    if (common[key] === undefined) throw new Error(`color.json: missing Theme.Common.${key}`);
+    if (common[key] === undefined) throw new SystemError(`color.json: missing Theme.Common.${key}`);
   }
   validateColorTree(common, "Theme.Common");
   commonCache = common as UiColorCommonTokens;

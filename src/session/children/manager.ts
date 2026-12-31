@@ -14,7 +14,7 @@ import { loadLog, type LoadLogResult } from "../../storage/index.js";
 import { validateAndRepairLog } from "../../storage/index.js";
 import type { LogSessionMeta } from "../../storage/index.js";
 import type { ProgressLevel } from "../../logging/index.js";
-import { ToolResult } from "../../providers/index.js";
+import { ToolErrorCode, ToolResult } from "../../providers/index.js";
 import { getAgentRoleLabel } from "../subagent-settings.js";
 import { AGENTS_DIR, ARTIFACTS_DIR, CHILD_SETTLE_TIMEOUT_MS } from "../../env.js";
 import {
@@ -28,9 +28,10 @@ import {
   type MessageEnvelope,
 } from "../tree-types.js";
 import { SEND_TOOL } from "../../tools/index.js";
-import { RoleModelResolutionError, type PersistedRoleModelSelection } from "../role-model-resolver.js";
+import { isRoleModelResolutionError, type PersistedRoleModelSelection } from "../role-model-resolver.js";
 import { SUB_AGENT_OUTPUT_LIMIT, childPromptCacheKey, extractLatestAssistantText, formatTokenCount } from "./formatting.js";
 import { type ChildSessionHandle, type ChildSessionManagerDeps, type PreparedChildRestore } from "./types.js";
+import { errorMessage, SystemError } from "../../lib/index.js";
 
 export class ChildSessionManager {
   private _handles = new Map<string, ChildSessionHandle>();
@@ -714,23 +715,26 @@ export class ChildSessionManager {
   sendMessageToChild(childId: string, msg: MessageEnvelope): ToolResult {
     const handle = this._handles.get(childId);
     if (!handle) {
-      return new ToolResult({ content: `Agent '${childId}' not found.` });
+      return ToolResult.error(ToolErrorCode.ToolArgInvalid, `Agent '${childId}' not found.`);
     }
     if (handle.mode !== "persistent") {
-      return new ToolResult({ content: `Agent '${childId}' is one-shot and cannot receive messages.` });
+      return ToolResult.error(
+        ToolErrorCode.CommandDenied,
+        `Agent '${childId}' is one-shot and cannot receive messages.`,
+      );
     }
     // persistent 子会话在根会话生命周期内保留 Session——
     // 此处为 null 意味着释放不变量被打破；软失败。
     const session = handle.session;
     if (!session) {
-      return new ToolResult({ content: `Agent '${childId}' is no longer active.` });
+      return ToolResult.error(ToolErrorCode.CommandDenied, `Agent '${childId}' is no longer active.`);
     }
     if (handle.lifecycle === "blocked") {
-      return new ToolResult({
-        content:
-          `ERROR: Agent '${childId}' is waiting for user approval and cannot receive new messages. ` +
+      return ToolResult.error(
+        ToolErrorCode.CommandDenied,
+        `Agent '${childId}' is waiting for user approval and cannot receive new messages. ` +
           "Resolve the pending approval first.",
-      });
+      );
     }
 
     // 单点投递，wake 原样传递：send 是真实工作，消息本身就构成起回合的理由。
@@ -744,6 +748,7 @@ export class ChildSessionManager {
     const delivered = this.deps.deliverToChild(session, msg);
     if (!delivered.accepted) {
       return ToolResult.error(
+        ToolErrorCode.CommandDenied,
         delivered.reason === "compact_in_progress"
           ? `Message not delivered to '${childId}': the agent is compacting its context. ` +
               "Retry after compaction finishes."
@@ -755,11 +760,11 @@ export class ChildSessionManager {
     if (startsTurn) {
       this._startChildTurn(handle, "", { skipUserInput: true });
     }
-    return new ToolResult({
-      content: wasArchived
+    return ToolResult.success(
+      wasArchived
         ? `Agent '${childId}' revived and message sent.`
         : `Message sent to '${childId}'.`,
-    });
+    );
   }
 
   /** 中断 blocked 子会话（abortController 可用时直接 abort，否则正规化）。 */
@@ -1114,8 +1119,7 @@ export class ChildSessionManager {
       previewText = `Spawned ${spawnedInfo.length} sub-agent(s):\n${lines.join("\n")}`;
     }
 
-    return new ToolResult({
-      content: parts.join("\n") || "No agents spawned.",
+    return ToolResult.success(parts.join("\n") || "No agents spawned.", {
       metadata: previewText ? { tui_preview: { text: previewText, dim: true } } : undefined,
     });
   }
@@ -1151,7 +1155,7 @@ export class ChildSessionManager {
     if (killed.length) parts.push(`Killed: ${killed.join(", ")}.`);
     if (alreadyArchived.length) parts.push(`Already archived: ${alreadyArchived.join(", ")}.`);
     if (notFound.length) parts.push(`Not found: ${notFound.join(", ")}.`);
-    return new ToolResult({ content: parts.join(" ") });
+    return ToolResult.success(parts.join(" "));
   }
 
   private _killAgent(id: string): { accepted: boolean; reason?: string } {
@@ -1204,7 +1208,10 @@ export class ChildSessionManager {
       const archived = this._archived.get(to);
       if (archived) {
         if (archived.mode !== "persistent") {
-          return new ToolResult({ content: `Agent '${to}' is a one-shot agent and cannot be revived.` });
+          return ToolResult.error(
+            ToolErrorCode.CommandDenied,
+            `Agent '${to}' is a one-shot agent and cannot be revived.`,
+          );
         }
         try {
           await this._reviveArchivedChild(archived);
@@ -1214,11 +1221,11 @@ export class ChildSessionManager {
             content,
             timestamp: Date.now(),
           });
-          if (delivered.isError) return delivered;
-          return new ToolResult({ content: `Agent '${to}' revived from archive and message sent.` });
+          if (delivered.status === "error") return delivered;
+          return ToolResult.success(`Agent '${to}' revived from archive and message sent.`);
         } catch (e) {
-          const reason = e instanceof Error ? e.message : String(e);
-          return new ToolResult({ content: `Failed to revive agent '${to}': ${reason}` });
+          const reason = errorMessage(e);
+          return ToolResult.error(ToolErrorCode.Unknown, `Failed to revive agent '${to}': ${reason}`);
         }
       }
     }
@@ -1248,7 +1255,7 @@ export class ChildSessionManager {
 
     // 从磁盘恢复日志
     const session = handle.session;
-    if (!session) throw new Error(`freshly instantiated child '${record.id}' has no session`);
+    if (!session) throw new SystemError(`freshly instantiated child '${record.id}' has no session`);
     session.restoreFromLog(loaded.meta, repaired.entries, loaded.idAllocator);
     session.recoverRewindIfNeeded();
     handle.lifecycle = "idle";
@@ -1293,7 +1300,7 @@ export class ChildSessionManager {
         }
         loaded = { ...loaded, entries: repaired.entries };
       } catch (e) {
-        const reason = e instanceof Error ? e.message : String(e);
+        const reason = errorMessage(e);
         warnings.push(`Failed to load child session '${record.id}': ${reason}`);
         this._restoreFailures.set(record.id, "log_unavailable");
         continue;
@@ -1308,9 +1315,9 @@ export class ChildSessionManager {
           ({ agent } = this.deps.createFromPath(this.deps.resolveTemplatePath(record.template), record.id, persistedSelection));
         }
       } catch (e) {
-        const reason = e instanceof Error ? e.message : String(e);
+        const reason = errorMessage(e);
         warnings.push(`Failed to prepare child session '${record.id}': ${reason}`);
-        this._restoreFailures.set(record.id, e instanceof RoleModelResolutionError ? "model_unavailable" : "template_missing");
+        this._restoreFailures.set(record.id, isRoleModelResolutionError(e) ? "model_unavailable" : "template_missing");
         continue;
       }
 
@@ -1345,7 +1352,7 @@ export class ChildSessionManager {
           { numericId: record.numericId, order: record.order },
         );
         const session = handle.session;
-        if (!session) throw new Error("freshly instantiated child has no session");
+        if (!session) throw new SystemError("freshly instantiated child has no session");
         session.restoreFromLog(loaded.meta, loaded.entries, loaded.idAllocator);
         session.recoverRewindIfNeeded();
         handle.lifecycle = record.lifecycle;
@@ -1395,7 +1402,7 @@ export class ChildSessionManager {
         if (savedOk) session.finalizeRewindJournal();
         this._freezeAndRelease(handle, savedOk);
       } catch (e) {
-        const reason = e instanceof Error ? e.message : String(e);
+        const reason = errorMessage(e);
         warnings.push(`Failed to restore child session '${record.id}': ${reason}`);
         this._restoreFailures.set(record.id, "log_unavailable");
       }

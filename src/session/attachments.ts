@@ -10,7 +10,8 @@ import { resolve } from "node:path";
 import { processFileAttachments } from "../attachments/index.js";
 import { parseReferences } from "../attachments/index.js";
 import { hasFiles as fileAttachHasFiles, hasImages as fileAttachHasImages } from "../attachments/index.js";
-import { SafePathError, safePath } from "../security/index.js";
+import { isSafePathError, safePath } from "../security/index.js";
+import { errorMessage } from "../lib/index.js";
 
 /** 附件处理所需的会话侧状态。 */
 export interface AttachmentContext {
@@ -40,8 +41,8 @@ export async function processAttachments(
         allowCreate: true,
       });
     } catch (e) {
-      if (!(e instanceof SafePathError)) continue;
-      if (e.code !== "PATH_OUTSIDE_SCOPE" && e.code !== "PATH_SYMLINK_ESCAPES_SCOPE") continue;
+      if (!isSafePathError(e)) continue;
+      if (e.details.reason !== "PATH_OUTSIDE_SCOPE" && e.details.reason !== "PATH_SYMLINK_ESCAPES_SCOPE") continue;
       const lexicalTarget = e.details.resolvedPath || resolve(ctx.projectRoot, raw);
       explicitAttachmentRoots.add(resolve(lexicalTarget));
     }
@@ -89,7 +90,7 @@ export async function processAttachments(
   } catch (e) {
     console.warn(
       `File attachment processing failed; continuing without attachments: ${
-        e instanceof Error ? e.message : String(e)
+        errorMessage(e)
       }`,
     );
     return userInput;

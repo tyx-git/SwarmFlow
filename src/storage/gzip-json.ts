@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGzip, createGunzip, gunzipSync, gzipSync } from "node:zlib";
+import { SystemError, errorMessage } from "../lib/index.js";
 
 export function writeGzipJson(file: string, value: unknown): void {
   writeFileSync(file, gzipSync(Buffer.from(JSON.stringify(value))));
@@ -62,7 +63,7 @@ function tempPath(file: string): string {
 
 function jsonLine(value: unknown): string {
   const json = JSON.stringify(value);
-  if (json === undefined) throw new TypeError("Archive envelope records must be JSON serializable.");
+  if (json === undefined) throw new SystemError("Archive envelope records must be JSON serializable.");
   return `${json}\n`;
 }
 
@@ -125,20 +126,20 @@ function parseEnvelope<TIndex>(file: string): ParsedEnvelope<TIndex> {
   const lastLineEnd = text.endsWith("\n") ? text.length - 1 : text.length;
   const trailerStart = text.lastIndexOf("\n", lastLineEnd - 1) + 1;
   if (firstNewline < 0 || trailerStart <= firstNewline || lastLineEnd <= trailerStart) {
-    throw new Error("Archive envelope is incomplete.");
+    throw new SystemError("Archive envelope is incomplete.");
   }
 
   const header = JSON.parse(text.slice(0, firstNewline)) as Partial<EnvelopeHeader>;
   if (header.kind !== "header" || header.format !== "swarmflow-archive" || header.version !== 1) {
-    throw new Error("Archive envelope header is invalid.");
+    throw new SystemError("Archive envelope header is invalid.");
   }
   if (typeof header.checkpointId !== "string" || header.checkpointId.length === 0) {
-    throw new Error("Archive envelope checkpoint id is invalid.");
+    throw new SystemError("Archive envelope checkpoint id is invalid.");
   }
 
   const trailer = JSON.parse(text.slice(trailerStart, lastLineEnd)) as Partial<EnvelopeTrailer<TIndex>>;
   if (trailer.kind !== "trailer" || !("index" in trailer)) {
-    throw new Error("Archive envelope trailer is invalid.");
+    throw new SystemError("Archive envelope trailer is invalid.");
   }
   return {
     checkpointId: header.checkpointId,
@@ -150,14 +151,14 @@ function parseEnvelope<TIndex>(file: string): ParsedEnvelope<TIndex> {
 
 function parseStreamEnvelopeHeader(record: unknown): string {
   if (typeof record !== "object" || record === null) {
-    throw new Error("Archive envelope header is invalid.");
+    throw new SystemError("Archive envelope header is invalid.");
   }
   const header = record as Partial<EnvelopeHeader>;
   if (header.kind !== "header" || header.format !== "swarmflow-archive" || header.version !== 1) {
-    throw new Error("Archive envelope header is invalid.");
+    throw new SystemError("Archive envelope header is invalid.");
   }
   if (typeof header.checkpointId !== "string" || header.checkpointId.length === 0) {
-    throw new Error("Archive envelope checkpoint id is invalid.");
+    throw new SystemError("Archive envelope checkpoint id is invalid.");
   }
   return header.checkpointId;
 }
@@ -187,8 +188,8 @@ export async function readGzipJsonlEnvelopeSelectedAsync<TEntry, TIndex>(
       try {
         record = JSON.parse(line);
       } catch (error) {
-        throw new Error(
-          `Archive envelope record is invalid (${error instanceof Error ? error.message : String(error)}).`,
+        throw new SystemError(
+          `Archive envelope record is invalid (${errorMessage(error)}).`,
         );
       }
 
@@ -196,9 +197,9 @@ export async function readGzipJsonlEnvelopeSelectedAsync<TEntry, TIndex>(
         checkpointId = parseStreamEnvelopeHeader(record);
         continue;
       }
-      if (sawTrailer) throw new Error("Archive envelope has data after trailer.");
+      if (sawTrailer) throw new SystemError("Archive envelope has data after trailer.");
       if (typeof record !== "object" || record === null) {
-        throw new Error("Archive envelope entry is invalid.");
+        throw new SystemError("Archive envelope entry is invalid.");
       }
       const envelopeRecord = record as Partial<EnvelopeEntry> & Partial<EnvelopeTrailer<TIndex>>;
       if (envelopeRecord.kind === "entry" && "value" in envelopeRecord) {
@@ -212,7 +213,7 @@ export async function readGzipJsonlEnvelopeSelectedAsync<TEntry, TIndex>(
         sawTrailer = true;
         continue;
       }
-      throw new Error("Archive envelope entry is invalid.");
+      throw new SystemError("Archive envelope entry is invalid.");
     }
   } finally {
     lines.close();
@@ -220,7 +221,7 @@ export async function readGzipJsonlEnvelopeSelectedAsync<TEntry, TIndex>(
   }
 
   if (checkpointId === undefined || !sawTrailer) {
-    throw new Error("Archive envelope is incomplete.");
+    throw new SystemError("Archive envelope is incomplete.");
   }
   return { checkpointId, entries, index: index as TIndex };
 }
@@ -251,7 +252,7 @@ export function readGzipJsonlEnvelope<TEntry, TIndex>(file: string): GzipJsonlEn
     if (!line.trim()) continue;
     const record = JSON.parse(line) as Partial<EnvelopeEntry>;
     if (record.kind !== "entry" || !("value" in record)) {
-      throw new Error("Archive envelope entry is invalid.");
+      throw new SystemError("Archive envelope entry is invalid.");
     }
     entries.push(record.value as TEntry);
   }

@@ -9,6 +9,7 @@ import {
   toMarkdownTable,
   type XmlElement,
 } from "./ooxml.js";
+import { SystemError } from "../lib/index.js";
 
 const BUILTIN_DATE_NUMFMT_IDS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
 
@@ -55,7 +56,7 @@ export async function convertXlsx(filePath: string): Promise<string> {
   const { readXml } = await loadZipXml(filePath);
 
   const workbook = await readXml("xl/workbook.xml");
-  if (!workbook) throw new Error("Invalid XLSX: missing xl/workbook.xml");
+  if (!workbook) throw new SystemError("Invalid XLSX: missing xl/workbook.xml");
 
   const date1904 = byLocalName(workbook, "workbookPr")[0]?.getAttribute("date1904");
   const epochOffsetDays = date1904 === "1" || date1904 === "true"

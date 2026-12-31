@@ -7,6 +7,7 @@
  * 文件共用一份权威名册。
  */
 
+import { SystemError, ErrorCode, errorMessage } from "../lib/index.js";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
@@ -58,11 +59,17 @@ export interface SubagentSettings {
   roles: Partial<Record<AgentRole, SubagentRoleSettings>>;
 }
 
-export class SubagentSettingsLoadError extends Error {
-  constructor(path: string, detail: string) {
-    super(`Cannot restore sub-agent role settings from '${path}': ${detail}`);
-    this.name = "SubagentSettingsLoadError";
-  }
+/** `SubagentSettings` 的 `details`。 */
+export interface SubagentSettingsErrorDetails {
+  path: string;
+}
+
+/** 构造一次子代理角色配置读取失败。 */
+export function subagentSettingsLoadError(path: string, detail: string): SystemError {
+  return new SystemError(`Cannot restore sub-agent role settings from '${path}': ${detail}`, {
+    code: ErrorCode.SubagentSettings,
+    details: { path },
+  });
 }
 
 /** 项目目录下当前会话的子代理配置路径。 */
@@ -83,26 +90,26 @@ export function loadSubagentSettings(path: string): SubagentSettings | undefined
     text = readFileSync(path, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw new SubagentSettingsLoadError(path, error instanceof Error ? error.message : String(error));
+    throw subagentSettingsLoadError(path, errorMessage(error));
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new SubagentSettingsLoadError(path, `invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
+    throw subagentSettingsLoadError(path, `invalid JSON: ${errorMessage(error)}`);
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new SubagentSettingsLoadError(path, "the document must be an object");
+    throw subagentSettingsLoadError(path, "the document must be an object");
   }
   const raw = parsed as Record<string, unknown>;
   if (raw.version !== 1 || !raw.roles || typeof raw.roles !== "object" || Array.isArray(raw.roles)) {
-    throw new SubagentSettingsLoadError(path, "expected version 1 with a roles object");
+    throw subagentSettingsLoadError(path, "expected version 1 with a roles object");
   }
   const roles: Partial<Record<AgentRole, SubagentRoleSettings>> = {};
   for (const [role, value] of Object.entries(raw.roles as Record<string, unknown>)) {
     if (!isAgentRoleId(role) || !isRoleSettings(value)) {
-      throw new SubagentSettingsLoadError(path, `invalid settings for role '${role}'`);
+      throw subagentSettingsLoadError(path, `invalid settings for role '${role}'`);
     }
     roles[role] = { ...(value as SubagentRoleSettings) };
   }

@@ -18,6 +18,7 @@
 
 import languageTable from "../../assets/ui-texts/language.json" with { type: "json" };
 import { DEFAULT_UI_LANGUAGE, type UiLanguage } from "../env.js";
+import { SystemError } from "../lib/index.js";
 
 export { DEFAULT_UI_LANGUAGE, UI_LANGUAGES, type UiLanguage } from "../env.js";
 
@@ -63,7 +64,7 @@ function section(language: UiLanguage): Record<string, unknown> {
   const record = languageTable as unknown as Record<string, Record<string, unknown>>;
   const value = record[SECTIONS[language]];
   if (!value) {
-    throw new Error(`language.json: missing "${SECTIONS[language]}" section`);
+    throw new SystemError(`language.json: missing "${SECTIONS[language]}" section`);
   }
   return value;
 }
@@ -108,7 +109,7 @@ export function createUiText(language: UiLanguage = DEFAULT_UI_LANGUAGE): UiText
     get(path, vars) {
       const value = lookup(lang, path);
       if (value === undefined) {
-        throw new Error(`language.json: missing [${SECTIONS[lang]}].${path.join(".")}`);
+        throw new SystemError(`language.json: missing [${SECTIONS[lang]}].${path.join(".")}`);
       }
       return fillTemplate(value, vars);
     },

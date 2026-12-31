@@ -27,6 +27,7 @@ import type { AskRequest } from "./ask.js";
 import type { SessionLog } from "./log.js";
 import type { TurnLifecycleEvent } from "./turn-types.js";
 import { MAX_ACTIVATIONS_PER_TURN } from "../env.js";
+import { errorMessage, ErrorCode } from "../lib/index.js";
 
 /** 激活循环所需的会话侧成员（B 策略下由 Session 公开）。 */
 export interface ActivationHost {
@@ -803,7 +804,7 @@ export async function runTurnActivationLoop(host: ActivationHost,
           if (!compactCommitted) {
             host._truncateCompactAttemptEntries(logLenBefore);
           }
-          if (compactCommitted && (compactErr as { code?: unknown })?.code === "E_COMPACT_NO_REDUCTION") {
+          if (compactCommitted && (compactErr as { code?: unknown })?.code === ErrorCode.CompactNoReduction) {
             host._compactTerminatedThisTurn = true;
           }
           if (activeSignal.aborted || host._isCompactAbortError(compactErr)) {
@@ -863,7 +864,7 @@ export async function runTurnActivationLoop(host: ActivationHost,
     // 恰好写一次（_turnInner / _resumeActivationStage）。
     const aborted = activeSignal.aborted;
     if (!aborted) {
-      loopError = err instanceof Error ? err.message : String(err);
+      loopError = errorMessage(err);
       turnEndStatus = "error";
     }
     throw err;

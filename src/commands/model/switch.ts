@@ -8,6 +8,7 @@ import {
 } from "./persistence.js";
 import { pickResolvedModelSelection } from "./selection-flow.js";
 import { type CommandContext } from "../types.js";
+import { SystemError, errorMessage } from "../../lib/index.js";
 
 function parseModelArgs(args: string): { target: string } {
   const tokens = args.trim().split(/\s+/).filter(Boolean);
@@ -15,14 +16,14 @@ function parseModelArgs(args: string): { target: string } {
   const rest = tokens.slice(1);
   const inlineKeySyntax = rest.some((t) => t.startsWith("key=") || t.startsWith("api_key="));
   if (inlineKeySyntax || rest.length === 1) {
-    throw new Error(
+    throw new SystemError(
       "Inline API keys in `/model` are no longer supported.\n" +
       "Use `/provider` to add or update credentials for common providers, or to register custom endpoints for Anthropic Messages, OpenAI Chat Completions, OpenAI Responses, and Gemini generateContent.\n" +
       "Run `swarmflow init` only for the first-time configuration wizard.",
     );
   }
   if (rest.length > 0) {
-    throw new Error(
+    throw new SystemError(
       "Invalid /model arguments.\n" +
       "Use a config name or provider:model (for example `openai:gpt-5.4`).",
     );
@@ -75,7 +76,7 @@ export async function cmdModel(ctx: CommandContext, args: string): Promise<void>
     const { selectedConfigName } = resolvedSelection;
 
     if (!persistRuntimeModelConfig(ctx, resolvedSelection)) {
-      throw new Error("The selected runtime model could not be persisted; the session model was not changed.");
+      throw new SystemError("The selected runtime model could not be persisted; the session model was not changed.");
     }
 
     // 适当地切换活动运行时；会话历史记录保持完整。
@@ -86,7 +87,7 @@ export async function cmdModel(ctx: CommandContext, args: string): Promise<void>
       || activeConfig.provider !== resolvedSelection.modelProvider
       || activeConfig.model !== resolvedSelection.modelId
     ) {
-      throw new Error(
+      throw new SystemError(
         `Model switch did not take effect: expected ${resolvedSelection.modelProvider}/${resolvedSelection.modelId}`,
       );
     }
@@ -101,6 +102,6 @@ export async function cmdModel(ctx: CommandContext, args: string): Promise<void>
     persistModelSelection(ctx);
     ctx.autoSave();
   } catch (e) {
-    ctx.showMessage(`Failed to switch model: ${e instanceof Error ? e.message : String(e)}`);
+    ctx.showMessage(`Failed to switch model: ${errorMessage(e)}`);
   }
 }

@@ -11,6 +11,7 @@ import { isCredentialConfigured, resolveCredentialSlot, type Config, type ModelA
 import type { ModelResolutionSession } from "../session/index.js";
 import { describeModel } from "./presentation.js";
 import { DEFAULT_CONTEXT_LENGTH } from "../env.js";
+import { SystemError } from "../lib/index.js";
 
 /** 模型条目接口 */
 export type ModelEntryLike = {
@@ -109,7 +110,7 @@ export function resolveModelSelection(
 
   const parsed = parseProviderModelTarget(target);
   if (!parsed) {
-    throw new Error(
+    throw new SystemError(
       "Invalid model target. Use config name or provider:model (e.g. openai:gpt-5.4).",
     );
   }
@@ -130,14 +131,14 @@ export function resolveModelSelection(
 
     if (!hasProviderApiKey(parsed.provider, providerEntry)) {
       if (parsed.provider === "openai-codex") {
-        throw new Error(
+        throw new SystemError(
           "Not logged in to OpenAI (ChatGPT).\n" +
           "Run 'swarmflow oauth' to log in with your ChatGPT account.",
         );
       }
       const preset = findProviderPreset(parsed.provider);
       const apiKeyName = providerApiKeyName(parsed.provider);
-      throw new Error(
+      throw new SystemError(
         `Missing API key for provider '${parsed.provider}'${preset ? ` (${preset.name})` : ""}.` +
         `\nSet ${apiKeyName} in ~/.swarmflow/.env (run 'swarmflow init').` +
         `\nTip: select ${parsed.provider}:${parsed.model} in /model to import or paste a key.`,
@@ -213,8 +214,8 @@ export function resolvePersistedModelSelection(
   if (configResolutionError) {
     throw configResolutionError instanceof Error
       ? configResolutionError
-      : new Error(String(configResolutionError));
+      : new SystemError(String(configResolutionError));
   }
 
-  throw new Error("Saved session is missing persisted model identity.");
+  throw new SystemError("Saved session is missing persisted model identity.");
 }

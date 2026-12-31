@@ -10,6 +10,7 @@ import { createUserMessage as createUserMessageEntry } from "../context/index.js
 import type { TaskStore } from "../tasks/index.js";
 import type { DeliverMessageResult, MessageEnvelope } from "./tree-types.js";
 import type { SessionLog } from "./log.js";
+import { SystemError } from "../lib/index.js";
 
 /** 投递与排空所需的会话侧成员（B 策略下由 Session 公开）。 */
 export interface InboxHost {
@@ -324,7 +325,7 @@ export function drainInboxAsEntries(host: InboxHost): number {
         // 不变量：user_input 到达时 _deliverMessage 会同步填好这些字段，
         // 排空时不应遇到未准备好的消息。
         if (msg.inputIndex === undefined || !msg.inputId || !msg.contextId) {
-          throw new Error(
+          throw new SystemError(
             "user_input must have inputId/inputIndex/contextId by drain time " +
             "(set in _deliverMessage). Got: " + JSON.stringify({
               inputId: msg.inputId,

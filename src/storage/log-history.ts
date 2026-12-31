@@ -19,6 +19,7 @@ import {
 } from "./log-jsonl.js";
 import { retainArchivedMeta } from "./archive.js";
 import { SCAN_BLOCK_BYTES, TUI_HISTORY_PAGE_BYTES, TUI_HISTORY_PAGE_ENTRIES } from "../env.js";
+import { errorMessage } from "../lib/index.js";
 
 export { HISTORY_PAGE_CACHE_BYTES, TUI_HISTORY_PAGE_BYTES, TUI_HISTORY_PAGE_ENTRIES } from "../env.js";
 
@@ -171,7 +172,7 @@ export class TuiHistoryPager {
         try {
           record = parseRecordLine(line);
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
+          const message = errorMessage(error);
           if (firstLine && !this.endsWithNewline) {
             // 文件尾半条记录；仅当扫描起点就是文件尾时可能发生。
             this.repairedTail = true;

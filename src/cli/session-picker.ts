@@ -12,7 +12,7 @@ import { join, relative, resolve } from "node:path";
 
 
 
-import { getSwarmflowHomeDir } from "../lib/index.js";
+import { getSwarmflowHomeDir, errorMessage } from "../lib/index.js";
 import { createUiText } from "../ui/index.js";
 import { getUiLanguage } from "../config/index.js";
 import { PROJECTS_DIR } from "../env.js";
@@ -189,7 +189,7 @@ export async function maybeHandleResumeFlag(
     try {
       process.chdir(found.projectPath);
     } catch (e) {
-      console.error(`Error: failed to chdir to ${found.projectPath}: ${e instanceof Error ? e.message : String(e)}`);
+      console.error(`Error: failed to chdir to ${found.projectPath}: ${errorMessage(e)}`);
       process.exit(1);
     }
   }

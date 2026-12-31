@@ -4,6 +4,7 @@
  * Modified for SwarmFlow: TypeScript port; heredoc/shell invocation omitted.
  */
 
+import { SystemError, ErrorCode } from "../../../../lib/index.js";
 import {
   BEGIN_PATCH_MARKER,
   END_PATCH_MARKER,
@@ -34,23 +35,38 @@ export type Hunk =
 
 export type ParseErrorKind = "invalid_patch" | "invalid_hunk";
 
-export class ParseError extends Error {
-  readonly kind: ParseErrorKind;
-  readonly lineNumber?: number;
-
-  constructor(kind: ParseErrorKind, message: string, lineNumber?: number) {
-    super(message);
-    this.name = "ParseError";
-    this.kind = kind;
-    if (lineNumber !== undefined) this.lineNumber = lineNumber;
-  }
+/** `PatchParse` 的 `details`：错误类别 + 出错的补丁行号（整补丁级错误没有行号）。 */
+export interface PatchParseErrorDetails {
+  kind: ParseErrorKind;
+  lineNumber?: number;
 }
 
-export function formatParseError(error: ParseError): string {
-  if (error.kind === "invalid_patch") {
+/** 构造一次补丁解析失败。 */
+export function patchParseError(
+  kind: ParseErrorKind,
+  message: string,
+  lineNumber?: number,
+): SystemError {
+  return new SystemError(message, {
+    code: ErrorCode.PatchParse,
+    details: lineNumber === undefined ? { kind } : { kind, lineNumber },
+  });
+}
+
+/** 判定补丁解析失败。 */
+export function isPatchParseError(
+  err: unknown,
+): err is SystemError & { details: PatchParseErrorDetails } {
+  return err instanceof SystemError && err.code === ErrorCode.PatchParse;
+}
+
+export function formatParseError(
+  error: SystemError & { details: PatchParseErrorDetails },
+): string {
+  if (error.details.kind === "invalid_patch") {
     return `Invalid patch: ${error.message}`;
   }
-  return `Invalid patch hunk on line ${error.lineNumber ?? 0}: ${error.message}`;
+  return `Invalid patch hunk on line ${error.details.lineNumber ?? 0}: ${error.message}`;
 }
 
 interface HunkHeader {
@@ -135,12 +151,12 @@ function stripSeparatorBlankLines(lines: readonly string[]): string[] {
   return result;
 }
 
-function invalidPatch(message: string): ParseError {
-  return new ParseError("invalid_patch", message);
+function invalidPatch(message: string): SystemError {
+  return patchParseError("invalid_patch", message);
 }
 
-function invalidHunk(message: string, lineNumber: number): ParseError {
-  return new ParseError("invalid_hunk", message, lineNumber);
+function invalidHunk(message: string, lineNumber: number): SystemError {
+  return patchParseError("invalid_hunk", message, lineNumber);
 }
 
 type Mode =
@@ -453,7 +469,7 @@ function pushContextLine(chunk: UpdateFileChunk, line: string): void {
   chunk.newLines.push(line);
 }
 
-/** 解析完整补丁；错误以 ParseError 抛出，文案与 codex 保持一致。 */
+/** 解析完整补丁；解析失败以 `ErrorCode.PatchParse` 抛出，文案与 codex 保持一致。 */
 export function parsePatch(patch: string): Hunk[] {
   const rawLines = splitPatchLines(patch);
   const first = rawLines[0]?.trim();
